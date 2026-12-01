@@ -1093,7 +1093,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 </header>
 <aside id="panel">
  <div class="route-bar">
-  <div class="rb-top"><input id="projTitle" class="proj-title edit-only" aria-label="Nome do projeto" title="Nome do projeto (clique para editar)"><span id="statusPill" class="pill" title="Situação da roteirização da rota aberta">Rascunho</span><button id="btnStale" class="sm edit-only" data-act="trace" title="A rota mudou (edição, colega ou cerca) e o traçado não foi refeito. Nada é recalculado sozinho." hidden>↻ Recalcular</button><button id="btnUndo" class="sm edit-only" data-act="undo" title="Desfazer a última edição (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button></div>
+  <div class="rb-top"><button id="cenBtn" class="sm" data-act="cenOpen" hidden></button><input id="projTitle" class="proj-title edit-only" aria-label="Nome do projeto" title="Nome do projeto (clique para editar)"><span id="statusPill" class="pill" title="Situação da roteirização da rota aberta">Rascunho</span><button id="btnStale" class="sm edit-only" data-act="trace" title="A rota mudou (edição, colega ou cerca) e o traçado não foi refeito. Nada é recalculado sozinho." hidden>↻ Recalcular</button><button id="btnUndo" class="sm edit-only" data-act="undo" title="Desfazer a última edição (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button></div>
   <div class="row"><select id="routeSel" aria-label="Rota atual"></select><button class="sm edit-only" data-act="routeMenu" title="Nova rota, duplicar, criar volta, excluir">⋯ Rotas</button></div>
   <div id="routeMeta" class="route-meta"></div>
  </div>
@@ -1119,7 +1119,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.1.2';
+const APP_VERSION='3.2.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1326,6 +1326,31 @@ const saveNow=async()=>{if(READONLY)return;try{await IDB.set('state',JSON.parse(
 const scheduleSave=debounce(saveNow,700);
 function setSaveState(t){const el=$('saveState');if(el)el.textContent=t;}
 async function saveBaseSets(){try{await IDB.set('baseSets',BASESETS);if(typeof syncNote==='function')syncNote();}catch{toast('Não foi possível guardar a base importada neste navegador.','warn');}}
+
+/* ---- 3.2.0: cenários de planejamento (base dividida, LIVE.fmt 2). S é sempre o cenário aberto; trocar = gravar este,
+   guardar uma versão automática e carregar o outro do servidor (só o aberto é baixado) ---- */
+let CEN=null;   /* {id,nome,frente,criado,por} do cenário aberto; null = base no formato antigo, sem link ou sem o Planejamento */
+function cenEntra(t,base=t){UNDO.length=0;UNDO_NEW=[];updUndo();LOCK.mine='';liveApply(t);liveSetBase(base);S.cur=0;try{localStorage.setItem('rota-studio-cenario',t.m.id);}catch{}
+ CMD.all=null;renderAll();if(typeof fitRoute==='function')fitRoute();toast('🗂 Cenário aberto: '+(CEN?.nome||''),'ok');
+ return liveGet('base=versao&'+presQ()).then(livePres).catch(()=>{});}   /* avisa na hora: solta o cadeado da rota do cenário anterior */
+const cenNaoGravou=()=>{toast('Não consegui gravar o cenário aberto no servidor — nada foi trocado. Tente de novo em instantes.','bad',9000);return false;};
+async function cenAbrir(id){if(LIVE.fmt!==2||!id||id===CEN?.id)return false;if(!await liveFlush())return cenNaoGravou();
+ const j=await liveGet('base=cenario&id='+encodeURIComponent(id)).catch(e=>({erro:e.message}));if(!j?.ok){toast('Não consegui abrir o cenário: '+(j?.erro||'erro'),'bad',9000);return false;}
+ await snapTake('antes de trocar de cenário',true);LIVE.rev['cen:'+id]=+j.rev||0;await cenEntra({...LIVE.base,s:j.dados?.s||{},m:j.dados?.meta||{id,nome:id}});return true;}
+/* novo vazio (opcional: garagem, destinos e configurações deste) ou duplicado (tudo, com ids de rota novos — o cadeado é por rota) */
+async function cenNovo(nome,frente,o={}){nome=String(nome||'').trim().slice(0,80);if(!nome){toast('Dê um nome ao cenário.','warn');return false;}
+ if(LIVE.fmt!==2||!can('plan'))return false;if(!await liveFlush())return cenNaoGravou();await snapTake('antes de criar cenário',true);
+ const{ui,cur,...a}=S;let s;
+ if(o.dup){s=clone(a);const M={};for(const r of s.routes||[]){M[r.id]=uid('r');r.id=M[r.id];}for(const r of s.routes||[])if(r.pair)r.pair=M[r.pair]||r.pair;s.del={};}
+ else{const{ui:_u,cur:_c,...n}=newState();s=n;if(o.copiar){s.garage=clone(a.garage);s.places=clone(a.places);s.cfg=clone(a.cfg);}}
+ s.title=nome;const m={id:uid('c'),nome,frente:String(frente||'').slice(0,80),criado:nowIso(),por:ident()?.email||userName()||''};LIVE.rev['cen:'+m.id]=0;
+ await cenEntra({...LIVE.base,s,m},{...LIVE.base,s:{},m:null});await liveSave(true);return true;}   /* base sem o cenário: a gravação cria (rev 0) */
+function cenRenomear(nome,frente){if(!CEN)return;const n=String(nome??CEN.nome).trim().slice(0,80)||CEN.nome;CEN={...CEN,nome:n,frente:String(frente??CEN.frente??'').slice(0,80)};renderRouteBar();liveLater();}
+async function cenArquivar(id){const x=(LIVE.cens||[]).find(c=>c.id===id);if(!x||id===CEN?.id)return false;
+ const j=await livePost({acao:'cenario-apagar',id,rev:+x.rev||0}).catch(e=>({erro:e.message}));if(!j?.ok){toast('Não arquivou: '+(j?.erro||'erro'),'bad',9000);return false;}
+ toast('Cenário “'+(x.nome||id)+'” arquivado — fica guardado no servidor e o administrador pode restaurar.','ok',8000);await cenLista().catch(()=>{});return true;}
+async function cenRestaurar(id){const j=await livePost({acao:'cenario-restaurar',id}).catch(e=>({erro:e.message}));if(!j?.ok){toast('Não restaurou: '+(j?.erro||'erro'),'bad',9000);return false;}
+ toast('Cenário restaurado.','ok');await cenLista().catch(()=>{});return true;}
 
 /* ---- desfazer ---- */
 const UNDO=[];
@@ -2716,7 +2741,7 @@ function mergeBaseSets(data){if(!Array.isArray(data?.baseSets))return;if(CAT_REA
 /* restaurar backup: a Base ativa vem junto (substitui, junta ou mantém) e o backup restaurado conta como cópia de segurança */
 function impCatApply(bcat,data){const m=$('impCatMode')?.value||'keep';if(bcat&&m==='replace')catReplace(bcat);else if(bcat&&m==='merge'){const c=catMerge(bcat);catLog('importar','base','','backup: '+c.add+' novo(s)');catChanged({base:true});}
  const t=Date.parse(data?.savedAt||'');if(t&&t>LAST_BACKUP&&t<=Date.now()){LAST_BACKUP=t;IDB.set('lastBackup',t).catch(()=>{});renderBackupPill();}}
-function importProject(data,file){try{if(data?.kind==='rota-studio-base'){catImportPackage(data,file);return;}if(data?.kind==='rota-studio-vistorias'){fieldImportResults(data,file);return;}if(data?.kind==='rota-studio-acomp'){acompImport(data,file);return;}if(data?.kind==='rota-studio-campo'){toast(file+': este é um pacote de campo — abra no Estúdio de Rotas Campo (celular).','warn',8000);return;}
+function importProject(data,file){try{if(data?.kind==='rota-studio-cenario')data={...data.s};if(data?.kind==='rota-studio-base'){catImportPackage(data,file);return;}if(data?.kind==='rota-studio-vistorias'){fieldImportResults(data,file);return;}if(data?.kind==='rota-studio-acomp'){acompImport(data,file);return;}if(data?.kind==='rota-studio-campo'){toast(file+': este é um pacote de campo — abra no Estúdio de Rotas Campo (celular).','warn',8000);return;}
  if(data?.v===2&&Array.isArray(data.routes)){const bcat=data.cat&&data.cat.kind==='rota-studio-base'?data.cat:null;data={...data};delete data.cat;mergeBaseSets(data);delete data.baseSets;dialog('Abrir projeto',`<p><b>${esc(file)}</b> contém ${data.routes.length} rota(s) de planejamento${bcat?' e uma Base ativa com '+Object.keys(bcat.routes||{}).length+' viagem(ns) e '+Object.keys(bcat.points||{}).length+' ponto(s)':''}.</p>${bcat?`<label class="field"><span>Base ativa (linhas, pontos e vistorias)</span><select id="impCatMode"><option value="replace" ${catPristine()?'selected':''}>Usar a Base do backup no lugar da deste navegador</option><option value="merge" ${catPristine()?'':'selected'}>Juntar as duas (pontos a até 3 m e viagens iguais não duplicam)</option><option value="keep">Manter só a Base deste navegador</option></select></label><p class="muted small">${catPristine()?'A Base deste navegador ainda não tem alterações suas — a do backup entra no lugar.':'A Base deste navegador tem alterações suas: por segurança o padrão é juntar.'}</p>`:''}`,[['Cancelar',null],['Juntar às rotas atuais',()=>{impCatApply(bcat,data);const rs=data.routes.map(r=>({...r,id:uid('r')}));toPlan(),S.routes.push(...rs);for(const f of data.fences||[])if(!S.fences.some(x=>x.id===f.id))S.fences.push(f);S.cur=S.routes.length-rs.length;changed({fit:true});}],['Substituir projeto',()=>{if(!confirm('Substituir todo o projeto atual? Baixe um backup antes, se precisar.'))return false;impCatApply(bcat,data);S=Object.assign(newState(),data);normalizeState();UNDO.length=0;updUndo();changed({fit:true});}]]);return;}
  if(data?.format==='rota-studio'&&Array.isArray(data.routes)){const rs=data.routes.map(fromV1Route);toPlan(),S.routes.push(...rs);if(data.garage&&validLL({lat:num(data.garage.lat),lon:num(data.garage.lon)})&&data.garage.enabled&&!S.garage.confirmed){S.garage={...S.garage,name:data.garage.name||'Garagem',lat:num(data.garage.lat),lon:num(data.garage.lon),confirmed:true};}S.cur=S.routes.length-rs.length;toast(rs.length+' rota(s) convertida(s) da V1. Passagens obrigatórias viraram desvios do trecho (não são mais pontos).','ok',9000);changed({fit:true});return;}
  throw new Error('formato de projeto não reconhecido');}catch(e){toast(file+': '+e.message,'bad');}}
@@ -6165,28 +6190,29 @@ function sstPageHtml(d){const v=d.v,o=v?.sst,line=d.line,cb=on=>`<i class="chkbo
  <div class="footwrap"><div class="ev"><b>EVIDÊNCIAS:</b> ${v.np||0} foto(s) do ponto${ph.length>1?ph.slice(1).map(t=>`<img src="${t}" alt="Foto">`).join(''):''}${vl}</div>${foot}</div></section>`;}
 function sstDocHtml(title,pages,col,fonts){col=col||pubCfg().color||'#0f3b5f';fonts=fonts??PUB_FONTS;
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${fonts}<style>
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#e9edf2;font:9.5px/1.24 Barlow,Arial,sans-serif;color:#15202b}.pg{display:block;width:297mm;margin:10px auto;background:#fff;padding:6mm;box-shadow:0 2px 14px #0002}.pg>*+*{margin-top:5px}
-header{display:flex;align-items:center;gap:10px;border-bottom:3px solid ${col};padding-bottom:3px}header img{height:28px;max-width:130px;object-fit:contain}header .t{flex:1}h1{font:700 16px "Barlow Condensed",Arial;margin:0;color:${col}}header small{color:#55616e}
-.box{border:1px solid #d6dde6;border-radius:7px;overflow:hidden;min-width:0}.box h2{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;background:${col};color:#fff;font:700 11.5px "Barlow Condensed",Arial;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px}
-.r1,.r2{display:flex;align-items:stretch;gap:5px}.r1>.ph{flex:0 0 24%;min-width:0}.r1>.w34{flex:0 0 34%}.r1>.col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:5px}.col .grow{flex:1}.r1.rp>.box{flex:1}.w54{flex:54 1 0}.w46{flex:46 1 0}.w31{flex:31 1 0}.w69{flex:69 1 0}.w100{flex:1 1 0}
-.ph{width:100%;height:118px;object-fit:cover;border-radius:7px;border:1px solid #d6dde6}.ph.none{display:flex;align-items:center;justify-content:center;background:#f2f4f7;color:#8a97a5}
-table{width:100%;border-collapse:collapse}.kv,.tb{font-size:9px;line-height:1.2}.kv th,.kv td{border-bottom:1px solid #e3e8ee;padding:2px 5px;text-align:left;vertical-align:top}.kv th{width:36%;background:#f6f8fa;font-weight:600}
-.cls{display:flex;gap:4px;padding:4px}.cb{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;border:1.2px solid #d6dde6;border-radius:6px;padding:2px 3px;text-align:center;font-weight:600;font-size:8.5px;line-height:1.1;color:#55616e}.cb.on.ok{background:#dcfce7;border-color:#16a34a;color:#14532d}.cb.on.warn{background:#fef3c7;border-color:#d97706;color:#78350f}.cb.on.bad{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}.cb.on{background:#eef2f6;border-color:#64748b;color:#15202b}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#e9edf2;font:11px/1.36 Barlow,Arial,sans-serif;color:#15202b}.pg{display:block;width:297mm;margin:10px auto;background:#fff;padding:6mm;box-shadow:0 2px 14px #0002}.pg>*+*{margin-top:8px}
+header{display:flex;align-items:center;gap:12px;border-bottom:3px solid ${col};padding-bottom:5px}header img{height:34px;max-width:150px;object-fit:contain}header .t{flex:1}h1{font:700 19px "Barlow Condensed",Arial;margin:0;color:${col}}header small{color:#55616e}
+.box{border:1px solid #d6dde6;border-radius:7px;overflow:hidden;min-width:0}.box h2{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;background:${col};color:#fff;font:700 12.5px "Barlow Condensed",Arial;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px}
+.r1,.r2{display:flex;align-items:stretch;gap:8px}.r1>.ph{flex:0 0 24%;min-width:0}.r1>.w34{flex:0 0 34%}.r1>.col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px}.col .grow{flex:1}.r1.rp>.box{flex:1}.w54{flex:54 1 0}.w46{flex:46 1 0}.w31{flex:34 1 0}.w69{flex:66 1 0}.w100{flex:1 1 0}
+.ph{width:100%;height:156px;object-fit:cover;border-radius:7px;border:1px solid #d6dde6}.ph.none{display:flex;align-items:center;justify-content:center;background:#f2f4f7;color:#8a97a5}
+table{width:100%;border-collapse:collapse}.kv,.tb{font-size:10px;line-height:1.28}.kv th,.kv td{border-bottom:1px solid #e3e8ee;padding:4px 7px;text-align:left;vertical-align:top}.kv th{width:36%;background:#f6f8fa;font-weight:600}
+.cls{display:flex;gap:5px;padding:6px}.cb{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;border:1.2px solid #d6dde6;border-radius:6px;padding:4px 4px;text-align:center;font-weight:600;font-size:9.5px;line-height:1.1;color:#55616e}.cb.on.ok{background:#dcfce7;border-color:#16a34a;color:#14532d}.cb.on.warn{background:#fef3c7;border-color:#d97706;color:#78350f}.cb.on.bad{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}.cb.on{background:#eef2f6;border-color:#64748b;color:#15202b}
 .chkbox{display:inline-block;flex:0 0 auto;width:9px;height:9px;border:1.2px solid currentColor;border-radius:2px;vertical-align:-1px;margin-right:3px;position:relative}.cb .chkbox{margin:0}.chkbox.on{background:currentColor}.chkbox.on::after{content:"";position:absolute;left:2px;top:-.5px;width:2.5px;height:5.5px;border:solid #fff;border-width:0 1.3px 1.3px 0;transform:rotate(45deg)}
-.obs{padding:3px 7px;background:#fffbeb}.tb th,.tb td{border:1px solid #e3e8ee;padding:2px 5px;text-align:left;vertical-align:top}.tb th{background:#f6f8fa}.mu{color:#8a97a5}.tb .tp{white-space:nowrap;width:1%;overflow-wrap:normal}
-.mxw{display:flex;gap:5px;padding:4px}.mxw>.mx{flex:1.15 1 0;min-width:0}.mxw>.res{flex:1 1 0;min-width:0;align-self:flex-start}.mx td,.mx th{border:1px solid #fff;padding:1px;text-align:center;font-size:8.5px;line-height:1.1}.mx td{height:14px;font:800 9px Arial}.mx .pl{text-align:left;white-space:nowrap}.mx .ax{width:12px;padding:0;background:none}.mx .ax span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}
+.obs{padding:6px 8px;background:#fffbeb}.tb th,.tb td{border:1px solid #e3e8ee;padding:5px 8px;text-align:left;vertical-align:top}.tb th{background:#f6f8fa}.mu{color:#8a97a5}.tb .tp{white-space:nowrap;width:1%;overflow-wrap:normal}
+.mxw{display:flex;gap:8px;padding:6px}.mxw>.mx{flex:1.15 1 0;min-width:0}.mxw>.res{flex:1 1 0;min-width:0;align-self:flex-start}.mx td,.mx th{border:1px solid #fff;padding:1px;text-align:center;font-size:9px;line-height:1.1}.mx td{height:20px;font:800 9.5px Arial}.mx .pl{text-align:left;white-space:nowrap}.mx .ax{width:12px;padding:0;background:none}.mx .ax span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}
 .m1{background:#86efac}.m2{background:#fde047}.m3{background:#fb923c}.m4{background:#ef4444;color:#fff}.res .hd{background:${col};color:#fff;text-align:left}
-.pill{display:inline-block;border-radius:6px;padding:0 7px;font-weight:700}.pill.ok{background:#dcfce7;color:#14532d}.pill.warn{background:#fde68a;color:#78350f}.pill.bad{background:#fecaca;color:#7f1d1d}.pill.sm{font-size:9px;letter-spacing:0;text-transform:none;border-radius:5px}.sfin{font:600 9.5px Barlow,Arial;letter-spacing:0;text-transform:none}
-.par{padding:3px 7px}.par p{margin:1px 0 4px}.par ul{margin:1px 0;padding-left:15px}.tb td,.kv td,li,p,.obs{overflow-wrap:anywhere}.mline{border:1px solid #d6dde6;border-radius:7px;padding:2px 7px;background:#f6f8fa}
-.r2.stack{flex-direction:column}.r2.stack>*{flex:none}.pg.split .r2{display:block}.pg.split .r2>*+*{margin-top:5px}.pg.split .box,.pg.split .mline{break-inside:avoid;page-break-inside:avoid}.pg.split .footwrap{break-before:avoid;page-break-before:avoid}
-.dense{font-size:8.5px;line-height:1.18}.dense>*+*{margin-top:3px}.dense .kv,.dense .tb{font-size:8.5px;line-height:1.18}.dense .kv th,.dense .kv td,.dense .tb th,.dense .tb td{padding:1px 4px}.dense .ph{height:104px}.dense .box h2{padding:1px 6px}.dense .par{padding:2px 6px}.dense .par ul{padding-left:13px}
-.footwrap{break-inside:avoid;page-break-inside:avoid}.ev{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #d6dde6;border-radius:7px;padding:2px 7px}.ev img{height:34px;border-radius:4px}.ev .vl{margin-left:auto;color:#55616e}
+.pill{display:inline-block;border-radius:6px;padding:0 7px;font-weight:700}.pill.ok{background:#dcfce7;color:#14532d}.pill.warn{background:#fde68a;color:#78350f}.pill.bad{background:#fecaca;color:#7f1d1d}.pill.sm{font-size:10px;letter-spacing:0;text-transform:none;border-radius:5px}.sfin{font:600 10.5px Barlow,Arial;letter-spacing:0;text-transform:none}
+.par{padding:6px 8px}.par p{margin:2px 0 6px}.par ul{margin:2px 0;padding-left:15px}.tb td,.kv td,li,p,.obs{overflow-wrap:anywhere}.mline{border:1px solid #d6dde6;border-radius:7px;padding:4px 8px;background:#f6f8fa}
+.r2.stack{flex-direction:column}.r2.stack>*{flex:none}.pg.split .r2{display:block}.pg.split .r2>*+*{margin-top:5px}.pg.split .r2,.pg.split .r3{break-inside:auto;page-break-inside:auto}.pg.split .mline{break-inside:avoid;page-break-inside:avoid}.pg.split .footwrap{break-before:avoid;page-break-before:avoid}
+.pg.compact{font-size:10px;line-height:1.28}.pg.compact>*+*{margin-top:6px}.compact .r1,.compact .r2,.compact .mxw,.compact .col{gap:6px}.compact .kv,.compact .tb{font-size:9.4px;line-height:1.26}.compact .kv th,.compact .kv td,.compact .tb th,.compact .tb td{padding:3px 6px}.compact .ph{height:136px}.compact .mx td{height:17px}.compact .box h2{padding:2px 7px}.compact .par,.compact .obs{padding:3px 6px}
+.pg.dense{font-size:9.2px;line-height:1.22}.pg.dense>*+*{margin-top:5px}.dense .r1,.dense .r2,.dense .mxw,.dense .col{gap:5px}.dense .kv,.dense .tb{font-size:8.8px;line-height:1.2}.dense .kv th,.dense .kv td,.dense .tb th,.dense .tb td{padding:2px 5px}.dense .ph{height:118px}.dense .mx td{height:14px}.dense .box h2{padding:1px 6px}.dense .par ul{padding-left:13px}
+.footwrap{break-inside:avoid;page-break-inside:avoid}.ev{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #d6dde6;border-radius:7px;padding:4px 8px}.ev img{height:38px;border-radius:4px}.ev .vl{margin-left:auto;color:#55616e}
 .pend{border:2px dashed #d97706;border-radius:10px;background:#fffbeb;padding:16px;font-size:14px}.pend b{font-size:18px;color:#b45309}
-footer{border-top:1px solid #d7dde4;padding-top:3px;margin-top:5px;font-size:9px;color:#55616e}
+footer{border-top:1px solid #d7dde4;padding-top:4px;margin-top:6px;font-size:10px;color:#55616e}
 .pr{position:fixed;right:14px;top:14px;font:600 14px Arial;padding:10px 14px;border:0;border-radius:10px;background:${col};color:#fff;cursor:pointer}
-@media print{body{background:#fff}.pr{display:none}.pg{width:auto;height:auto;margin:0;padding:0;box-shadow:none;break-after:page;page-break-after:always}.pg:last-of-type{break-after:auto;page-break-after:auto}.box{overflow:visible}header,.r1,.r2,.mxw,.tb tr,.par li{break-inside:avoid;page-break-inside:avoid}.box h2,.par b{break-after:avoid;page-break-after:avoid}}@page{size:A4 landscape;margin:6mm}
-</style></head><body><button class="pr" onclick="print()">Imprimir / PDF</button>${pages.join('')}<script>(function(){var H=740;function h(p){return p.lastElementChild.getBoundingClientRect().bottom-p.firstElementChild.getBoundingClientRect().top}
-function fit(){var P=document.querySelectorAll('.pg'),i,p,a,z,k;for(i=0;i<P.length;i++){p=P[i];p.classList.remove('dense','split');p.style.zoom='';a=h(p);if(a<=H)continue;p.classList.add('dense');a=h(p);if(a<=H)continue;z=Math.max(.86,H/a);p.style.zoom=z;for(k=0;k<8&&h(p)>H&&z>.86;k++){z=Math.max(.86,z-.01);p.style.zoom=z}if(h(p)>H){p.style.zoom='';p.classList.add('split')}}}
+@media print{body{background:#fff}.pg.fit1{display:flex;flex-direction:column;min-height:194mm}.pg.fit1>.footwrap{margin-top:auto}.fit1 .r3{flex:1 1 auto}.pr{display:none}.pg{width:auto;height:auto;margin:0;padding:0;box-shadow:none;break-after:page;page-break-after:always}.pg:last-of-type{break-after:auto;page-break-after:auto}.box{overflow:visible}header,.r1,.r2,.mxw,.tb tr,.par li{break-inside:avoid;page-break-inside:avoid}.box h2,.par b{break-after:avoid;page-break-after:avoid}}@page{size:A4 landscape;margin:6mm}
+</style></head><body><button class="pr" onclick="print()">Imprimir / PDF</button>${pages.join('')}<script>(function(){var H=735;function h(p){return p.lastElementChild.getBoundingClientRect().bottom-p.firstElementChild.getBoundingClientRect().top}
+function fit(){var P=document.querySelectorAll('.pg'),i,p,a,z;for(i=0;i<P.length;i++){p=P[i];p.classList.remove('compact','dense','split','fit1');p.style.zoom='';if(h(p)<=H){p.classList.add('fit1');continue}p.classList.add('compact');if(h(p)<=H){p.classList.add('fit1');continue}p.classList.add('dense');a=h(p);if(a<=H){p.classList.add('fit1');continue}if(a<=H*1.08){z=Math.max(.92,H/a);p.style.zoom=z;if(h(p)<=H){p.classList.add('fit1');continue}}p.style.zoom='';p.classList.remove('dense');p.classList.add('split')}}
 document.addEventListener('DOMContentLoaded',fit);window.addEventListener('load',fit);window.addEventListener('beforeprint',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})();${'</'+'script>'}</body></html>`;}
 async function sstBuild(rid,pid){const rt=CAT.routes[rid];if(!rt)return null;const P=sstPoints(rt).map((x,i,a)=>({...x,tot:a.length})),list=pid?P.filter(x=>x.p.id===pid):P,pages=[],miss=[];photoRetry(list.flatMap(x=>sstOf(x.p.id)?.photos||[]));if(list.some(x=>(sstOf(x.p.id)?.photos||[]).length))showProgress('Buscando as fotos das vistorias…');try{for(const x of list)pages.push(await sstPage(rt,x,miss));}finally{hideProgress();}
  const line=sstLine(rt),title=pid?`${line} ${rt.dir} — ponto ${list[0]?.n} ${list[0]?.p.code||''}`:`${line} ${rt.dir} — vistorias de segurança`;if(miss.length)toast('⚠ '+miss.length+' ponto(s) com foto registrada que não carregou: '+miss.slice(0,6).join(', ')+(miss.length>6?'…':'')+'. Confira a internet e o link do script e gere de novo.','warn',12000);return{rt,line,title,html:sstDocHtml('Vistoria de segurança · '+title,pages),n:list.length,pend:list.filter(x=>!sstOf(x.p.id)).length,list,miss};}
@@ -6614,7 +6640,26 @@ async function runRecalc(r,force){const lkBy=LIVE.on?lockBy(r.id):'';if(lkBy){if
 function renderStatus(){const r=cur(),el=$('statusPill');if(!el)return;let t='Sem rota',c='';if(r){const tt=totals(r);if(CALCULATING.has(r.id)){t='Calculando…';c='calc';}else if(!r.calc){t='Rascunho';}else if(isStale(r)){t='Desatualizada';c='stale';}else if(tt.warn||tt.fence){t='Traçada com alertas';c='stale';}else{t='Traçada';c='ok';}}el.textContent=READONLY?'Somente leitura':t;el.className='pill '+c;const b=$('btnStale');if(b)b.hidden=READONLY||c!=='stale'||!r||!r.calc||!isStale(r)||CALCULATING.has(r.id);}
 function renderTop(){const lg=document.querySelector('.rail-logo');if(lg){const t='Estúdio de Rotas · '+APP_VERSION+' · Paracatu · by Davi';lg.dataset.tip=t;lg.setAttribute('aria-label',t);}const pt=$('projTitle');if(pt&&document.activeElement!==pt)pt.value=S.title||'';renderStatus();renderShell();}
 const routeOptTxt=r=>(r.plan?.aid&&S.atends?.[r.plan.aid]?(S.atends[r.plan.aid].nveh>1?'Veículo '+r.plan.veh+' · ':'')+r.dir:(r.group&&!r.name.includes(r.group)?r.group+' · ':'')+r.name)+lockTag(r.id);
-function renderRouteBar(){const sel=$('routeSel');const opt=(r,i)=>`<option value="${i}" ${i===S.cur?'selected':''}>${esc(routeOptTxt(r))}</option>`;
+/* 3.2.0: botão “🗂 Cenário ▾” no topo do Planejamento (só com a base dividida e quem tem o Planejamento) */
+function cenBtn(){const b=$('cenBtn');if(!b)return;const on=LIVE.fmt===2&&can('plan')&&!READONLY;b.hidden=!on;if(on){b.textContent='🗂 '+(CEN?.nome||'Cenário')+' ▾';b.title='Cenário de planejamento aberto'+(CEN?.frente?' · '+CEN.frente:'')+' — trocar, criar, duplicar ou arquivar';}}
+async function cenOpen(){if(LIVE.fmt!==2){toast('Os cenários de planejamento aparecem depois que o administrador dividir a base (Configurações → Manutenção).','warn',8000);return;}
+ await cenLista().catch(e=>toast('Não consegui listar os cenários: '+e.message,'warn'));cenDlg();}
+function cenDlg(){const L=LIVE.cens||[],at=L.filter(x=>!x.arquivado),ar=L.filter(x=>x.arquivado),adm=!!AUTH.g&&can('admin'),fr=Object.entries(CAT.frentes||{}).map(([k,f])=>f?.name||k);
+ const fo=v=>'<option value="">— sem frente —</option>'+fr.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('');
+ const row=x=>{const ab=x.id===CEN?.id;return`<tr><td><b>${esc(x.nome||x.id)}</b>${ab?' <span class="pill ok">aberto</span>':''}${x.frente?`<br><small class="muted">${esc(x.frente)}</small>`:''}</td><td class="r">${x.nRotas??'—'}</td><td class="r">${x.nPax??'—'}</td><td><small>${x.at?esc(fmtDT(x.at)):''}${x.by?' · '+esc(x.by):''}</small></td>
+  <td class="r">${x.arquivado?(adm?`<button class="sm" data-act="cenRest" data-id="${esc(x.id)}">Restaurar</button>`:''):`${ab?'':`<button class="sm" data-act="cenAbrir" data-id="${esc(x.id)}">Abrir</button> `}<button class="sm" data-act="cenArq" data-id="${esc(x.id)}" ${ab?'disabled title="Abra outro cenário antes de arquivar este"':''}>Arquivar</button>`}</td></tr>`;};
+ const tb=rs=>`<div class="scn-wrap"><table class="t"><thead><tr><th>Cenário</th><th class="r">Rotas</th><th class="r">Passageiros</th><th>Atualizado</th><th></th></tr></thead><tbody>${rs.map(row).join('')}</tbody></table></div>`;
+ dialog('Cenários de planejamento',`<p class="small muted">Cada cenário é um Planejamento inteiro (rotas, atendimentos, garagem, destinos, cercas e configurações). Só o cenário aberto é baixado; a Base ativa é a mesma para todos.</p>
+ <div class="sec"><h3>Cenário aberto</h3><div class="row"><label>Nome <input id="cenNome" maxlength="80" value="${esc(CEN?.nome||'')}"></label><label>Frente <select id="cenFrente">${fo(CEN?.frente||'')}</select></label><button class="sm" data-act="cenDup">⧉ Duplicar este cenário</button></div></div>
+ ${at.length?tb(at):'<p class="muted">Nenhum cenário no servidor ainda.</p>'}
+ ${ar.length?`<details><summary>Arquivados (${ar.length})${adm?'':' — só o administrador restaura'}</summary>${tb(ar)}</details>`:''}
+ <div class="sec"><h3>＋ Novo cenário</h3><div class="row"><label>Nome <input id="cenNovoNome" maxlength="80" placeholder="ex.: Estudo turno C"></label><label>Frente <select id="cenNovoFrente">${fo(CEN?.frente||'')}</select></label></div>
+ <label class="check"><input type="checkbox" id="cenCopiar" checked> Copiar garagem, destinos e configurações do cenário aberto</label><div class="row"><button class="primary" data-act="cenNovoGo">Criar e abrir</button></div></div>`);
+ const ren=()=>cenRenomear($('cenNome').value,$('cenFrente').value);$('cenNome').onchange=ren;$('cenFrente').onchange=ren;}
+const CEN_ACT={cenOpen:()=>cenOpen(),cenAbrir:el=>{$('dlg').close();return cenAbrir(el.dataset.id);},cenArq:el=>cenArquivar(el.dataset.id).then(ok=>{if(ok)cenDlg();}),cenRest:el=>cenRestaurar(el.dataset.id).then(ok=>{if(ok)cenDlg();}),
+ cenDup:()=>{$('dlg').close();return cenNovo((CEN?.nome||'Cenário')+' (cópia)',CEN?.frente,{dup:true});},
+ cenNovoGo:()=>{const n=$('cenNovoNome').value.trim();if(!n){toast('Dê um nome ao cenário.','warn');$('cenNovoNome').focus();return;}const f=$('cenNovoFrente').value,c=$('cenCopiar').checked;$('dlg').close();return cenNovo(n,f,{copiar:c});}};
+function renderRouteBar(){cenBtn();const sel=$('routeSel');const opt=(r,i)=>`<option value="${i}" ${i===S.cur?'selected':''}>${esc(routeOptTxt(r))}</option>`;
  let h='',seen=new Set();S.routes.forEach((r,i)=>{const A=r.plan?.aid&&S.atends?.[r.plan.aid];if(!A){h+=opt(r,i);return;}if(seen.has(A.id))return;seen.add(A.id);h+=`<optgroup label="🚌 ${esc(A.name)} · ${A.nveh} veículo(s)">${S.routes.map((x,j)=>[x,j]).filter(([x])=>x.plan?.aid===A.id).map(([x,j])=>opt(x,j)).join('')}</optgroup>`;});
  sel.innerHTML=S.routes.length?h:'<option>Nenhuma rota — importe ou abra uma rota vigente</option>';sel.disabled=!S.routes.length;sel.title=sel.selectedOptions[0]?.textContent||'';const r=cur(),m=$('routeMeta');
  /* 3.0.1: com os cartões do atendimento à vista, o seletor “Veículo N · IDA” é repetido — sai; trocar de rota fica no ⋯ */
@@ -7010,7 +7055,16 @@ const HELP=[
 <li>Clicar em <b>↻ Recalcular</b> numa rota com cadeado de outra pessoa avisa quem está editando (só ela recalcula). Rota apagada por outra pessoa some para todos e não volta; atendimento que ficou sem rota sai sozinho.</li>
 <li>Com a base viva não há lembrete de backup: o servidor guarda uma cópia por dia. O backup manual fica em 💾 Dados, só para o administrador. A pasta local do Drive virou opcional (💾 Dados → Avançado).</li>
 <li>Se duas pessoas mexem na mesma rota no mesmo segundo, o script dá a rota a uma só e a outra recebe o aviso; o que já tinha ido é juntado como sempre (a versão deste computador vale para o mesmo campo, com aviso).</li>
-<li>Com mais alguém conectado, as alterações chegam a cada ~5 s (sozinho, a cada 15 s).</li></ul>`},
+<li>Com mais alguém conectado, as alterações chegam a cada ~5 s (sozinho, a cada 15 s).</li>
+<li><b>Base dividida</b> (3.2): depois que o administrador divide a base (Configurações → Manutenção), ela fica em partes — Base ativa, vistorias e acompanhamentos, cópias de trabalho e um arquivo por <b>cenário de planejamento</b>. Cada gravação manda só a parte que mudou e cada computador baixa só o que mudou e o cenário aberto. Na lista de quem está usando aparece também o cenário (🗂) de cada pessoa. Quem estava com a aba aberta na hora da divisão passa sozinho para o formato novo, sem perder o que estava fazendo.</li></ul>`},
+{id:'p-cenplan',m:'plan',t:'Cenários de planejamento (vários Planejamentos na base viva)',k:'cenario de planejamento estudo planejamento atual novo cenario duplicar arquivar restaurar trocar de cenario base dividida formato 2 manutencao dividir a base voltar ao formato antigo',at:['dlg:cenarios de planejamento'],b:`
+<p>Com a base dividida (3.2), o Planejamento pode ter <b>vários cenários</b>: cada um é um Planejamento inteiro (rotas, atendimentos, garagem, destinos, cercas e configurações). O botão <b>🗂 Nome do cenário ▾</b> no alto do painel abre a janela dos cenários; o Ctrl K também lista os cenários.</p>
+<ul><li><b>Abrir</b>: grava o cenário atual, guarda uma versão automática e carrega o outro. Só o cenário aberto é baixado. A Base ativa (linhas, pontos, vistorias) é a mesma em todos.</li>
+<li><b>＋ Novo cenário</b>: começa vazio; marque “Copiar garagem, destinos e configurações” para aproveitar os do aberto. <b>⧉ Duplicar</b> copia tudo, com rotas novas (o cadeado de rota não passa de um cenário para o outro).</li>
+<li><b>Renomear</b>: troque o nome ou a frente no alto da janela. <b>Arquivar</b> tira da lista (quem criou ou o administrador); nada é apagado — o administrador vê os arquivados e pode <b>Restaurar</b>.</li>
+<li>Na divisão, o Planejamento de hoje vira o cenário <b>“Planejamento atual”</b>. Nomes e endereços de passageiros ficam só no arquivo do cenário, que só quem tem o Planejamento recebe.</li>
+<li><b>Administrador</b>: Configurações → Manutenção → <b>🗂 Dividir a base</b> mostra a prévia (tamanho de cada parte e a conferência de ida e volta neste navegador) antes de aplicar; o servidor guarda uma cópia selada antes. <b>↩ Voltar ao formato antigo</b> junta tudo com um cenário escolhido e grava o arquivo único de novo (os outros cenários ficam guardados).</li>
+<li>Backup .json e versões automáticas continuam no formato de sempre (projeto + Base ativa) e abrem em qualquer versão.</li></ul>`},
 {id:'g-login',m:'geral',t:'Entrar com o Google, perfis e usuários',k:'login google entrar conta perfil permissao admin analista seguranca campo usuarios cadastro liberar pedido reconciliar historico legado github pages',at:['dlg:usuarios e permissoes','dlg:reconciliar historico'],b:`
 <p>Desde a 2.18 dá para <b>entrar com o Google</b> (no Estúdio e no app de campo). Quem confere o login é o servidor, e é o cadastro dele que diz o perfil. O mesmo e-mail pode entrar em vários aparelhos.</p>
 <ul><li><b>ADMIN</b>: tudo, mais usuários e reconciliação. <b>ANALISTA</b>: Planejamento, Base, Divulgação e consulta/tratativa do campo. <b>SEGURANCA</b>: só vistorias de segurança (no Estúdio e no campo). <b>CAMPO</b> (líder e instrutor): acompanhamentos de rota e vistorias no app.</li>
@@ -7806,12 +7860,99 @@ async function syncWrite(){if(LIVE.on||!SYNC.dir||SYNC.hold||READONLY)return;if(
   Object.assign(SYNC,{lastMod:(await fh.getFile()).lastModified,wid,hash:h,at,by,err:''});if(SYNC_GAS())SYNC.gasAt=Date.now();await syncSetMeta();noteBackup();wrote=true;}
  catch(e){if(!syncLost(e))SYNC.err='Não gravou na pasta: '+e.message;}
  finally{SYNC.busy=false;renderSyncPill();if(SYNC.again){SYNC.again=false;syncLater();}if(wrote&&!pubCfg().noAuto)syncPubLater();if(wrote)campoLater();}}
+/* ===================== 3.2.0 — base dividida em partes (Reforma Fase B) =====================
+ No servidor (formato 2) a base viva fica em 4 tipos de arquivo: catalogo (Base ativa sem vistorias, acompanhamentos e cópias de trabalho),
+ registros (vistorias e acompanhamentos), trabalho (cópia de trabalho de cada versão de itinerário) e cenarios/<id> (um Planejamento inteiro).
+ Na memória NADA muda: CAT e S continuam inteiros. baseDividir/baseJuntar são puras (sem rede nem DOM) e só convertem no armazenamento.
+ A posição das chaves é preservada com marcadores no catálogo: insp/acomps = '@registros' e versions[].work = '@trabalho'.
+ O cenário guarda o S em "s" (o S tem a chave "v", que colidiria com a versão da parte). Backup .json e versões automáticas continuam
+ no formato 1 juntado (é o CAT/S da memória). */
+const PT_REG='@registros',PT_TRAB='@trabalho',PT_CATK=['baseSets','cat','savedAt','app','sync'],PT_FIXAS=['catalogo','registros','trabalho'];
+const ptObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const ptVid=(v,i)=>v?.id!=null?String(v.id):'#'+i;
+/* doc = formato 1 (o arquivo base.json / backup) → {catalogo, registros, trabalho, cen} */
+function baseDividir(doc,meta){const s={},cg={v:2},reg={v:2},w={};let cat;
+ for(const k of Object.keys(doc||{})){if(k==='cat'){cg.cat=null;cat=doc.cat;}else if(PT_CATK.includes(k))cg[k]=doc[k];else s[k]=doc[k];}
+ if(ptObj(cat)){const c={};
+  for(const k of Object.keys(cat)){
+   if(k==='insp'||k==='acomps'){reg[k]=cat[k];c[k]=PT_REG;}
+   else if(k==='routes'&&ptObj(cat.routes)){const R={};
+    for(const[rid,rt]of Object.entries(cat.routes)){if(!ptObj(rt)||!Array.isArray(rt.versions)){R[rid]=rt;continue;}
+     R[rid]={...rt,versions:rt.versions.map((v,i)=>{if(!ptObj(v)||v.work==null)return v;(w[rid]||(w[rid]={}))[ptVid(v,i)]=v.work;return{...v,work:PT_TRAB};})};}
+    c.routes=R;}
+   else c[k]=cat[k];}
+  cg.cat=c;}
+ else if('cat' in cg)cg.cat=cat;
+ return{catalogo:cg,registros:reg,trabalho:{v:2,w},cen:{kind:'rota-studio-cenario',v:2,meta:meta||null,s}};}
+/* volta ao formato 1. Parte que falta: sem registros, insp/acomps ficam de fora (normCat completa); sem o work de uma versão, ela abre
+   pelos stops (work:null, caminho que já existe). work de versão que não existe é descartado (vai para "avisos"). */
+function baseJuntar(p,avisos=[]){const cg=p?.catalogo||{},reg=p?.registros||{},W=p?.trabalho?.w||{},o={...(p?.cen?.s||{})},used=new Set();
+ for(const k of Object.keys(cg)){if(k==='v')continue;if(k!=='cat'||!ptObj(cg.cat)){o[k]=cg[k];continue;}
+  const c={};
+  for(const k2 of Object.keys(cg.cat)){const x=cg.cat[k2];
+   if(x===PT_REG){if(reg[k2]!==undefined)c[k2]=reg[k2];}
+   else if(k2==='routes'&&ptObj(x)){const R={};
+    for(const[rid,rt]of Object.entries(x)){if(!ptObj(rt)||!Array.isArray(rt.versions)){R[rid]=rt;continue;}
+     R[rid]={...rt,versions:rt.versions.map((v,i)=>{if(v?.work!==PT_TRAB)return v;const id=ptVid(v,i),wk=W[rid]?.[id];used.add(rid+'\n'+id);return{...v,work:wk===undefined?null:wk};})};}
+    c.routes=R;}
+   else c[k2]=x;}
+  for(const k2 of['insp','acomps'])if(!(k2 in cg.cat)&&reg[k2]!==undefined)c[k2]=reg[k2];   /* catálogo sem marcador: no fim */
+  o.cat=c;}
+ for(const[rid,m]of Object.entries(W))for(const id of Object.keys(m||{}))if(!used.has(rid+'\n'+id))avisos.push(rid+'/'+id);
+ if(avisos.length)console.warn('trabalho de versão inexistente descartado:',avisos.length);
+ return o;}
+/* memória ({s,b,c,m} do liveDoc) ⇄ partes. m = cabeçalho do cenário aberto (CEN) */
+const ptPartes=d=>baseDividir({...(d?.s||{}),baseSets:d?.b,cat:d?.c??null},d?.m||null);
+function ptDocDe(P){const x=liveFromFile(baseJuntar(P)),o={s:x.s,b:x.b,c:x.c};if(P?.cen?.meta)o.m=P.cen.meta;return o;}
+/* índice do cenário (vai para o script; só contagens, nunca nomes de passageiros) */
+function cenMeta(s,m=CEN){const R=Array.isArray(s?.routes)?s.routes:[];return{nome:String(m?.nome||'').slice(0,80),frente:String(m?.frente||'').slice(0,80),nRotas:R.length,nPax:R.reduce((n,r)=>n+(r?.stops||[]).reduce((k,x)=>k+(Array.isArray(x?.pax)?x.pax.length:0),0),0)};}
+/* quem pode gravar cada parte (o script confere de novo, parte a parte) */
+const ptPode=p=>p==='cen'?can('plan'):p==='trabalho'?can('base'):p==='registros'?can('base')||can('sst')||can('acomp'):can('base')||can('pub')||can('sst')||can('acomp');
+async function ptSha(t){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));let b='';for(const x of h)b+=String.fromCharCode(x);return btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+const ptKb=n=>Math.round(n/1024).toLocaleString('pt-BR')+' KB';
+
+/* ---------- Manutenção (ADMIN): dividir a base / voltar ao formato antigo ---------- */
+let MIG=null;
+async function migOpen(){if(!AUTH.g||!can('admin')){toast('Só o administrador, depois de entrar com o Google.','warn');return;}
+ if(!liveUrl()){toast('Sem o link do script não há base viva para dividir.','warn');return;}
+ if(LIVE.fmt===2){toast('A base já está dividida (formato 2).','ok');return;}
+ const o=compOld();if(o.who.length){dialog('🗂 Dividir a base — bloqueado',`<p>⚠ Há aba aberta do Estúdio abaixo da versão <b>${esc(o.min)}</b>. Peça para darem <b>F5</b>:</p><ul>${o.who.map(n=>'<li>'+esc(n)+'</li>').join('')}</ul>`);return;}
+ if(liveDirty())await liveSave(true);
+ const j=await liveGet('base=ler').catch(e=>({erro:e.message}));if(j?.migrada){toast('A base já foi dividida por outra pessoa.','ok');await livePull(true).catch(()=>{});return;}
+ if(!j?.ok||j.vazio){toast('Não consegui ler a base'+(j?.erro?': '+j.erro:' (vazia).'),'bad',9000);return;}
+ const id=uid('c'),meta={id,nome:'Planejamento atual',frente:'',criado:nowIso(),por:ident()?.email||userName()||''},P=baseDividir(j.dados,meta);
+ const ok=JSON.stringify(baseJuntar(P))===JSON.stringify(j.dados);
+ if(!ok){dialog('🗂 Dividir a base',`<p class="bad-t">⚠ A divisão não voltou idêntica neste navegador. Nada foi enviado. Avise o suporte.</p>`);return;}
+ const partes=[];for(const k of[...PT_FIXAS,'cen']){const t=JSON.stringify(P[k]);partes.push({id:k==='cen'?'cen:'+id:k,conteudo:t,sha256:await ptSha(t),...(k==='cen'?{meta:cenMeta(P.cen.s,meta)}:{})});}
+ const pv=await livePost({acao:'migrar',partes:partes.map(({conteudo,...x})=>({...x,kb:Math.round(conteudo.length/1024)}))}).catch(e=>({erro:e.message}));
+ if(!pv?.ok){toast('Prévia recusada: '+(pv?.erro||'erro'),'bad',9000);return;}
+ MIG={ver:pv.ver,partes};const tot=JSON.stringify(j.dados).length;
+ dialog('🗂 Dividir a base viva',`<p>Prévia — nada mudou ainda. A base de <b>${ptKb(tot)}</b> vira 4 arquivos (a ida e volta foi conferida neste navegador: <b>idêntica</b>):</p>
+ <table class="t"><thead><tr><th>Parte</th><th class="r">Tamanho</th></tr></thead><tbody>${partes.map(x=>`<tr><td>${esc(x.id==='cen:'+id?'Cenário “Planejamento atual”':x.id)}</td><td class="r">${ptKb(x.conteudo.length)}</td></tr>`).join('')}</tbody></table>
+ <p class="small muted">Antes de gravar, o servidor guarda uma cópia selada da base (SHA-256) em base/backups/. O arquivo antigo fica congelado e dá para voltar (Manutenção → Voltar ao formato antigo). Quem estiver conectado na versão ${esc(APP_VERSION)} passa sozinho para o formato novo, sem perder o que estava fazendo.</p>`,[['Cancelar',null],['Dividir agora',()=>{migRun();}]]);}
+async function migRun(){if(!MIG)return;const j=await livePost({acao:'migrar',aplicar:true,ver:MIG.ver,partes:MIG.partes}).catch(e=>({erro:e.message}));MIG=null;
+ if(!j?.ok){toast('Não dividiu: '+(j?.erro||'erro')+' — a base continua no formato antigo.','bad',12000);return;}
+ toast(j.ja?'A base já estava dividida.':'✓ Base dividida. Cópia selada: base/backups/'+(j.backup||''),'ok',14000);liveFmt({fmt:2});await livePull(true).catch(e=>{LIVE.err=e.message;});renderAll();}
+async function desmigOpen(){if(!AUTH.g||!can('admin')){toast('Só o administrador, depois de entrar com o Google.','warn');return;}
+ if(LIVE.fmt!==2){toast('A base já está no formato antigo.','ok');return;}
+ const L=(await cenLista().catch(()=>[])).filter(x=>!x.arquivado);if(!L.length){toast('Nenhum cenário ativo para levar de volta.','warn');return;}
+ dialog('↩ Voltar ao formato antigo',`<p>Junta Base ativa, vistorias, acompanhamentos e cópias de trabalho com <b>um</b> cenário e grava de novo o arquivo único (formato 1). O servidor guarda antes uma cópia de cada parte em base/backups/.</p>
+ <label>Cenário que volta como Planejamento <select id="desmigCen">${L.map(x=>`<option value="${esc(x.id)}" ${x.id===CEN?.id?'selected':''}>${esc(x.nome||x.id)}</option>`).join('')}</select></label>
+ ${L.length>1?`<p class="warn-t small">⚠ Os outros ${L.length-1} cenário(s) ficam guardados no servidor, mas não aparecem no formato antigo: ${L.filter(x=>x.id!==CEN?.id).map(x=>esc(x.nome||x.id)).join(', ')}.</p>`:''}
+ <p class="small muted">Depois: voltar o script para a implantação anterior e o Estúdio para a 3.1.3 (todos com F5).</p>`,[['Cancelar',null],['Voltar ao formato antigo',()=>{desmigRun($('desmigCen').value);}]]);}
+async function desmigRun(cid){if(liveDirty())await liveSave(true);
+ try{const P={};for(const k of PT_FIXAS){const j=await liveGet('base=parte&id='+k);if(!j?.ok)throw new Error(j?.erro||k);P[k]=j.dados||{v:2};}
+  const c=await liveGet('base=cenario&id='+encodeURIComponent(cid));if(!c?.ok)throw new Error(c?.erro||'cenário');P.cen=c.dados;
+  const d=ptDocDe(P),j=await livePost({acao:'desmigrar',aplicar:true,conteudo:liveFile(d)});if(!j?.ok)throw new Error(j?.erro||'o script não aceitou');
+  toast('✓ Base de volta ao formato antigo (versão '+j.ver+'). Cópias das partes: base/backups/'+(j.backup||''),'ok',14000);liveFmt({fmt:1});await livePull(true);renderAll();}
+ catch(e){toast('Não voltou: '+e.message+' — nada mudou no servidor.','bad',12000);}}
+const PT_ACT={migOpen:()=>migOpen(),desmigOpen:()=>desmigOpen()};
 /* ===================== 2.13 — Base viva: várias pessoas ao mesmo tempo =====================
  Com o link do script configurado, os dados do projeto ficam num único arquivo (base/Rota Studio - base.json) que SÓ o script grava,
  com número de versão e trava. Cada computador guarda a última versão que recebeu (LIVE.base). Ao gravar, se alguém gravou antes,
  junta item a item (versão recebida × a deste computador × a nova do servidor) e grava de novo — ninguém sobrescreve o trabalho do outro.
  A cada 15 s confere se há versão nova. O arquivo antigo “Rota Studio - dados.json” deixa de ser lido e gravado (abas antigas só mexem nele). */
-const LIVE={on:false,ver:0,base:null,busy:false,again:false,err:'',at:'',by:'',on2:[],last:0,t:0,warnName:false};
+const LIVE={on:false,ver:0,base:null,busy:false,again:false,err:'',at:'',by:'',on2:[],last:0,t:0,warnName:false,fmt:1,rev:{},cens:[],cenRevs:{}};   /* 3.2.0: fmt 2 = base dividida em partes (88e_partes); rev = revisão de cada parte recebida */
 const liveUrl=()=>{const u=(typeof pubUrl==='function'?pubUrl():'')||(DIST?document.documentElement.dataset.gas||'':'');return isGasUrl(u)&&CAT_READY&&!READONLY?u:'';};
 const liveGet=q=>{const u=liveUrl();return fetch(u+(u.includes('?')?'&':'?')+q+'&t='+encodeURIComponent(campoKey())+(AUTH.g?'&g='+encodeURIComponent(AUTH.g):'')).then(r=>r.json()).then(authSeen);};
 /* 2.17 — presença (quem está em qual tela/rota) e cadeado otimista por rota. O script guarda o cadeado 60 s e cada consulta renova;
@@ -7823,7 +7964,7 @@ let LOCK_ACT=Date.now();['pointerdown','keydown','wheel'].forEach(t=>addEventLis
 function lockWant(){const r=MOD==='plan'?cur():null;return r&&!document.hidden&&Date.now()-LOCK_ACT<LOCK_IDLE&&!lockBy(r.id)?r.id:'';}
 function lockW(){if(!LOCK.w){try{LOCK.w=sessionStorage.getItem('rs-aba')||'';}catch{}if(!LOCK.w){LOCK.w=uid('w');try{sessionStorage.setItem('rs-aba',LOCK.w);}catch{}}}return LOCK.w;}
 function presQ(){const r=MOD==='plan'?cur():null;LOCK.mine=lockWant();
- return 'quem='+encodeURIComponent(userName()||'sem nome')+'&e='+encodeURIComponent(ident()?.email||'')+'&w='+lockW()+'&v='+APP_VERSION+'&onde='+MOD+(r?'&rid='+encodeURIComponent(r.id)+'&rn='+encodeURIComponent(String(r.name||'').slice(0,60)):'')+'&trava='+encodeURIComponent(LOCK.mine);}
+ return 'quem='+encodeURIComponent(userName()||'sem nome')+'&e='+encodeURIComponent(ident()?.email||'')+'&w='+lockW()+'&v='+APP_VERSION+'&onde='+MOD+(r?'&rid='+encodeURIComponent(r.id)+'&rn='+encodeURIComponent(String(r.name||'').slice(0,60)):'')+'&trava='+encodeURIComponent(LOCK.mine)+(CEN?'&cen='+encodeURIComponent(CEN.id)+'&cn='+encodeURIComponent(String(CEN.nome||'').slice(0,60)):'');}
 function livePres(v){LIVE.on2=v?.on||[];if(v?.min)LIVE.min=v.min;if(!v?.pres)return;const me=lockW();LOCK.pres=v.pres.filter(p=>p.w!==me);LOCK.locks=v.locks||{};LOCK.got=LOCK.pingAt=Date.now();
  if(v.trava&&!v.trava.ok&&LOCK.mine){toast('🔒 '+(v.trava.n||'Outra pessoa')+' pegou esta rota antes — a partir de agora ela fica em modo leitura para você.','warn');LOCK.mine='';}renderLock();}
 /* nome de quem tem o cadeado da rota (vazio = livre ou é deste computador/aba); informação velha (> 70 s sem resposta) não trava */
@@ -7855,7 +7996,7 @@ function liveFast(){setTimeout(async()=>{try{if(LIVE.on&&!LIVE.old&&!LIVE.busy){
  else if(w!==LOCK.mine||(w&&Date.now()-LOCK.pingAt>20e3))await liveGet('base=versao&'+presQ()).then(livePres);}}catch{}liveFast();},5000);}
 addEventListener('pagehide',()=>{if(!LOCK.mine||!LIVE.on)return;LOCK.mine='';try{const u=liveUrl();fetch(u+(u.includes('?')?'&':'?')+'base=versao&'+presQ()+'&t='+encodeURIComponent(campoKey()),{keepalive:true});}catch{}});
 const livePost=b=>fetch(liveUrl(),{method:'POST',body:JSON.stringify({t:campoKey(),g:AUTH.g||undefined,app:APP_VERSION,by:userName()||'',email:ident()?.email||'',mat:ident()?.mat||'',...b})}).then(r=>r.json()).then(authSeen);
-function liveDoc(){const{ui,cur,...s}=S;return{s,b:BASESETS,c:CAT_READY?CAT:null};}
+function liveDoc(){const{ui,cur,...s}=S,d={s,b:BASESETS,c:CAT_READY?CAT:null};if(CEN)d.m=CEN;return d;}
 const liveFile=d=>JSON.stringify({...d.s,baseSets:d.b,cat:d.c,savedAt:nowIso(),app:'Estúdio de Rotas '+APP_VERSION,sync:{by:userName()||''}});
 const liveFromFile=x=>{const{cat,baseSets,savedAt,app,sync,ui,cur,...s}=x||{};return{s,b:Array.isArray(baseSets)?baseSets:[],c:cat||null};};
 /* igualdade por conteúdo (ordem das chaves não importa; undefined = ausente) */
@@ -7883,7 +8024,10 @@ function m3(b,m,t,p,cf){if(deq(m,t))return m;if(deq(m,b))return t;if(deq(t,b))re
   for(const x of m)if(!t.some(y=>y.id===x.id)&&!(B.has(x.id)&&deq(x,B.get(x.id))))o.push(x);
   return o;}
  cf.push(p);return m;}
-function liveMerge(b,m,t,cf){const r={s:m3(b?.s,m.s,t.s,'s',cf),b:m3(b?.b,m.b,t.b,'b',cf),c:m.c||t.c?m3(b?.c,m.c,t.c,'c',cf):null};
+/* 3.2.0: junta parte a parte (catálogo, registros, trabalho, cenário) — uma versão nova num computador e a cópia de trabalho mexida no outro não brigam */
+function liveMerge(b,m,t,cf){const B=ptPartes(b||{}),M=ptPartes(m),T=ptPartes(t),q=(k,x,p)=>m3(B[k]?.[x],M[k]?.[x],T[k]?.[x],p,cf);
+ const r=ptDocDe({catalogo:{v:2,baseSets:q('catalogo','baseSets','b'),cat:M.catalogo.cat||T.catalogo.cat?q('catalogo','cat','c'):null},registros:{v:2,insp:q('registros','insp','c.insp'),acomps:q('registros','acomps','c.acomps')},
+  trabalho:{v:2,w:q('trabalho','w','w')},cen:{meta:q('cen','meta','m'),s:q('cen','s','s')}});
  if(r.s?.del&&Array.isArray(r.s.routes)){const D=r.s.del;r.s.routes=r.s.routes.filter(x=>!D[x?.id]);if(r.s.atends){const u=new Set(r.s.routes.map(x=>x.plan?.aid).filter(Boolean));for(const k of Object.keys(r.s.atends))if(!u.has(k)&&!(m.s?.atends?.[k]&&!b?.s?.atends?.[k]))delete r.s.atends[k];}}
  /* dois pontos novos com o mesmo código (criados ao mesmo tempo): o deste computador ganha um código novo */
  if(r.c?.points&&t.c?.points){const seen=new Map();for(const p of Object.values(r.c.points)){if(!p?.code)continue;const o=seen.get(p.code);if(o&&o!==p.id){const mine=t.c.points[p.id]?o:p.id;r.c.points[mine]={...r.c.points[mine],code:''};}else seen.set(p.code,p.id);}}
@@ -7891,7 +8035,7 @@ function liveMerge(b,m,t,cf){const r={s:m3(b?.s,m.s,t.s,'s',cf),b:m3(b?.b,m.b,t.
 /* coloca no ar uma versão (do servidor ou juntada) sem perder a rota aberta nem a tela */
 function liveApply(d){const curId=cur()?.id,ui=S.ui,c0=S.cur;SYNC.applying=true;
  try{const x=JSON.parse(JSON.stringify(d));S=Object.assign(newState(),x.s,{ui});const i=S.routes.findIndex(r=>r.id===curId);S.cur=i>=0?i:Math.max(0,Math.min(c0||0,S.routes.length-1));normalizeState();
-  if(x.c){CAT=normCat(x.c);catAssignCodes();}BASESETS=Array.isArray(x.b)?x.b:[];
+  if(x.c){CAT=normCat(x.c);catAssignCodes();}BASESETS=Array.isArray(x.b)?x.b:[];if(x.m)CEN=x.m;
   IDB.set('baseSets',BASESETS).catch(()=>{});REPO.save(CAT).catch(()=>{});IDB.set('state',JSON.parse(JSON.stringify(S))).catch(()=>{});
   buildBase();renderBase(true);if(MAP)renderFences();renderAll();renderNet();renderBoard();}
  finally{SYNC.applying=false;}}
@@ -7901,14 +8045,15 @@ function liveTomb(){const B=LIVE.base?.s;if(!B)return;const now=Date.now(),ids=n
  for(const r of B.routes||[])if(r?.id&&!ids.has(r.id)&&!D[r.id])D[r.id]=now;
  for(const k of Object.keys(D))if(ids.has(k)||now-D[k]>30*864e5)delete D[k];
  const used=new Set(S.routes.map(r=>r.plan?.aid).filter(Boolean));for(const[k,a]of Object.entries(S.atends||{}))if(!used.has(k)&&now-(Date.parse(a?.updated||a?.created||'')||0)>6e5)delete S.atends[k];}
-const liveSetBase=d=>{LIVE.base=JSON.parse(JSON.stringify(d));IDB.set('liveBase',{ver:LIVE.ver,doc:LIVE.base}).catch(()=>{});};
+const liveSetBase=d=>{LIVE.base=JSON.parse(JSON.stringify(d));IDB.set('liveBase',{ver:LIVE.ver,fmt:LIVE.fmt,rev:LIVE.rev,doc:LIVE.base}).catch(()=>{});};
 const liveDirty=()=>!!LIVE.base&&!deq(liveDoc(),LIVE.base);
 /* não mexe nos dados enquanto a pessoa está no meio de algo (janela aberta, arrastando, desenhando) */
 const liveWaitUI=()=>RECALC.size>0||CALCULATING.size>0||!!document.querySelector('dialog[open]')||(typeof PTR_DOWN!=='undefined'&&PTR_DOWN)||(typeof MODE!=='undefined'&&MODE.type&&MODE.type!=='idle');
 /* busca a versão do servidor; se este computador também mudou, junta */
 async function livePull(force){if(!liveUrl())return false;
- if(!force){const v=await liveGet('base=versao&'+presQ());if(!v?.ok)throw new Error(v?.erro||'o script não respondeu');if(v.min&&verLt(APP_VERSION,v.min)){liveOld(v.min);return false;}livePres(v);if(v.ver<=LIVE.ver){LIVE.err='';renderSyncPill();return false;}}
- const j=await liveGet('base=ler');if(!j?.ok)throw new Error(j?.erro||'o script não respondeu (atualize o script: 💾 Dados → ⬇ Script do link)');
+ if(!force||LIVE.fmt===2){const v=await liveGet('base=versao&'+presQ());if(!v?.ok)throw new Error(v?.erro||'o script não respondeu');if(v.min&&verLt(APP_VERSION,v.min)){liveOld(v.min);return false;}livePres(v);liveFmt(v);
+  if(LIVE.fmt===2)return livePull2(v);if(!force&&v.ver<=LIVE.ver){LIVE.err='';renderSyncPill();return false;}}
+ const j=await liveGet('base=ler');if(j?.migrada){liveFmt({fmt:2});return livePull(true);}if(!j?.ok)throw new Error(j?.erro||'o script não respondeu (atualize o script: 💾 Dados → ⬇ Script do link)');
  if(j.vazio){LIVE.ver=0;if(!LIVE.base)LIVE.base={s:{},b:[],c:null};return true;}   /* servidor sem base: este computador envia a sua */
  const t=liveFromFile(j.dados);let res=t,cf=[];
  if(!LIVE.base){if(hasWork())await snapTake('antes da base viva (servidor)',true);}           /* 1ª vez neste computador: vale a do servidor; a daqui fica em 🕘 Versões */
@@ -7920,9 +8065,15 @@ async function livePull(force){if(!liveUrl())return false;
 async function liveSave(now){if(!liveUrl()||!LIVE.on)return;if(LIVE.busy){LIVE.again=true;return;}
  const wait=now?0:6000-(Date.now()-LIVE.last);if(wait>0){clearTimeout(LIVE.t);LIVE.t=setTimeout(()=>liveSave(),wait);return;}
  if(!LIVE.base)return;LIVE.busy=true;renderSyncPill(true);let wrote=false;
- try{liveTomb();for(let k=0;k<4;k++){const d=liveDoc();if(deq(d,LIVE.base))break;
-   const j=await livePost({acao:'base-gravar',base:LIVE.ver,conteudo:liveFile(d),resumo:liveDiff(LIVE.base,d)});
-   if(j?.ok){LIVE.ver=j.ver;LIVE.at=j.at;LIVE.by=userName()||'';LIVE.last=Date.now();liveSetBase(d);LIVE.err='';wrote=true;break;}
+ try{liveTomb();for(let k=0;k<4;k++){const d=liveDoc();if(deq(d,LIVE.base))break;let j;
+   if(LIVE.fmt===2){const B=ptPartes(LIVE.base),P=ptPartes(d),id=p=>p==='cen'?'cen:'+CEN.id:p,ids=[...PT_FIXAS,'cen'].filter(p=>(p!=='cen'||CEN?.id)&&!deq(P[p],B[p])&&ptPode(p));
+    if(!ids.length){liveSetBase(d);break;}   /* só mudou o que este perfil não grava: fica aqui; na próxima leitura vale a do servidor */
+    j=await livePost({acao:'partes-gravar',partes:ids.map(p=>({id:id(p),rev:+(LIVE.rev[id(p)]||0),conteudo:JSON.stringify(P[p]),...(p==='cen'?{meta:cenMeta(d.s)}:{})})),resumo:liveDiff(LIVE.base,d)});
+    if(j?.ok){Object.assign(LIVE.rev,j.revs||{});LIVE.at=j.at;LIVE.by=userName()||'';LIVE.last=Date.now();liveSetBase(d);LIVE.err='';wrote=true;break;}
+    if(j?.migrada===false){liveFmt({fmt:1});await livePull(true);continue;}}
+   else{j=await livePost({acao:'base-gravar',base:LIVE.ver,conteudo:liveFile(d),resumo:liveDiff(LIVE.base,d)});
+    if(j?.ok){LIVE.ver=j.ver;LIVE.at=j.at;LIVE.by=userName()||'';LIVE.last=Date.now();liveSetBase(d);LIVE.err='';wrote=true;break;}
+    if(j?.migrada){liveFmt({fmt:2});await livePull(true);continue;}}   /* ponte: a base foi dividida enquanto esta aba trabalhava — divide a base antiga, junta e grava sem perder nada */
    if(j?.antiga){liveOld(j.min||'nova');break;}if(j?.conflito||j?.ocupado){await livePull(true);continue;}if(j?.travada){lockRevert(j);continue;}
    throw new Error(j?.erro||'o script não gravou');}}
  catch(e){LIVE.err=e.message;}
@@ -7932,11 +8083,39 @@ const liveLater=debounce(()=>{if(!liveWaitUI())liveSave();else setTimeout(liveLa
 async function liveTick(){if(LIVE.old||!LIVE.on||LIVE.busy||liveWaitUI())return;if(document.hidden){campoCaixa();return;}
  try{if(liveDirty()){await liveSave();livePing();}else await livePull(false);campoCaixa();}catch(e){LIVE.err=e.message;renderSyncPill();}}
 async function liveStart(){if(!liveUrl()||LIVE.on||LIVE.old)return;LIVE.on=true;srvKeys();
- try{const k=await IDB.get('liveBase');if(k?.doc){LIVE.base=k.doc;LIVE.ver=k.ver||0;}}catch{}
+ try{const k=await IDB.get('liveBase');if(k?.doc){LIVE.base=k.doc;LIVE.ver=k.ver||0;LIVE.fmt=k.fmt===2?2:1;LIVE.rev=k.rev||{};if(k.doc.m)CEN=k.doc.m;}}catch{}
  try{const v=await liveGet('base=versao&'+presQ());if(v?.min&&verLt(APP_VERSION,v.min)){liveOld(v.min);return;}livePres(v);}catch{}
  renderSyncPill();identCheck();
  try{await livePull(true);if(liveDirty())await liveSave(true);}catch(e){LIVE.err=e.message;renderSyncPill();}
  intelSync();setInterval(liveTick,15000);liveFast();document.addEventListener('visibilitychange',()=>{if(!document.hidden)liveTick();});setTimeout(campoCaixa,3000);}
+/* 3.2.0 — formato 2: a cada consulta vêm as revisões das partes; baixa só as que mudaram e o cenário aberto (os outros cenários nunca) */
+function liveFmt(v){const f=v?.fmt===2?2:1;if(f===LIVE.fmt)return;LIVE.fmt=f;if(f===2)LIVE.rev={};else CEN=null;if(typeof renderRouteBar==='function'&&$('routeSel'))renderRouteBar();}
+async function cenLista(){const j=await liveGet('base=cenarios');if(!j?.ok)throw new Error(j?.erro||'o script não entregou os cenários');LIVE.cens=j.itens||[];CMD.all=null;return LIVE.cens;}
+/* cenário que este computador abre: o último aberto aqui; senão o mais recente */
+async function cenEscolher(cens){const ids=Object.keys(cens||{});if(!ids.length)return'';let s='';try{s=localStorage.getItem('rota-studio-cenario')||'';}catch{}if(ids.includes(s))return s;
+ const L=await cenLista().catch(()=>[]);return L.filter(x=>!x.arquivado&&ids.includes(x.id)).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]?.id||ids[0];}
+let PT_AVISO=false;
+async function livePull2(v){const R=LIVE.rev,P=v.partes||{},cens=v.cen||{};LIVE.cenRevs=cens;
+ if(Object.keys(cens).some(id=>!LIVE.cens.some(x=>x.id===id)))cenLista().catch(()=>{});
+ const kb=v.kb||{};if(!PT_AVISO&&(Object.values(kb).some(n=>n>7000)||kb.registros>5000)){PT_AVISO=true;toast('⚠ Uma parte da base passou do limite de aviso ('+Object.entries(kb).map(([k,n])=>k+' '+ptKb(n*1024)).join(' · ')+'). Avise o administrador: está na hora de dividir os acompanhamentos por mês.','warn',12000);}
+ const need=PT_FIXAS.filter(p=>!LIVE.base||+(P[p]||0)>+(R[p]||0));
+ let cid=CEN?.id&&cens[CEN.id]!=null?CEN.id:'';
+ if(!cid&&can('plan')){cid=await cenEscolher(cens);if(!cid&&!CEN)CEN={id:uid('c'),nome:'Planejamento',frente:'',criado:nowIso(),por:ident()?.email||userName()||''};}   /* nenhum cenário no servidor: o deste computador vira o primeiro */
+ const novo=!!cid&&(cid!==CEN?.id||!LIVE.base||+cens[cid]>+(R['cen:'+cid]||0));
+ if(!need.length&&!novo){LIVE.err='';renderSyncPill();return false;}
+ const B=LIVE.base?ptPartes(LIVE.base):{},T={...B},got={};
+ for(const p of need){const j=await liveGet('base=parte&id='+p);if(!j?.ok)throw new Error(j?.erro||'o script não entregou '+p);got[p]=+j.rev||0;T[p]=j.vazio?{v:2}:j.dados;if(j.at>LIVE.at){LIVE.at=j.at;LIVE.by=j.by||'';}}
+ if(novo){const j=await liveGet('base=cenario&id='+encodeURIComponent(cid));if(!j?.ok)throw new Error(j?.erro||'o script não entregou o cenário');got['cen:'+cid]=+j.rev||0;T.cen=j.dados;}
+ const t=ptDocDe(T);let res=t,cf=[];
+ if(!LIVE.base){if(hasWork())await snapTake('antes da base viva (servidor)',true);}
+ else{liveTomb();if(liveDirty()){let m=liveDoc(),b=LIVE.base;
+   if(CEN?.id&&cid&&CEN.id!==cid){await snapTake('cenário '+(CEN.nome||'')+' saiu do servidor',true);m={...m,s:t.s,m:t.m};b={...b,s:t.s,m:t.m};}   /* o cenário aberto aqui foi arquivado: não mistura com outro */
+   res=liveMerge(b,m,t,cf);}}
+ liveApply(res);Object.assign(R,got);liveSetBase(t);LIVE.err='';if(cid)try{localStorage.setItem('rota-studio-cenario',cid);}catch{}
+ if(cf.length)toast('Você e outra pessoa alteraram o mesmo item ('+cf.length+' ponto(s) de conflito): ficou a alteração deste computador. A versão do outro fica nas versões diárias.','warn',9000);
+ renderSyncPill();if(!deq(liveDoc(),t))liveLater();return true;}
+/* espera a gravação em curso, grava e diz se ficou tudo no servidor */
+async function liveFlush(){for(let k=0;k<60&&LIVE.busy;k++)await new Promise(r=>setTimeout(r,500));if(liveDirty())await liveSave(true);return!liveDirty();}
 /* 2.13.2: aba com versão abaixo da mínima do script → para de gravar e pede para recarregar (o trabalho local não se perde: volta junto na versão nova) */
 const verLt=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0);}return false;};
 function liveOld(min){if(LIVE.old)return;LIVE.old=true;LIVE.on=false;clearTimeout(LIVE.t);renderSyncPill();
@@ -8183,11 +8362,11 @@ function presOpen(){let el=$('presPop');if(el){el.remove();return;}el=document.c
  const off=e=>{if(!el.isConnected){document.removeEventListener('pointerdown',off,true);return;}if(!el.contains(e.target)&&!e.target.closest?.('#syncPill')){el.remove();document.removeEventListener('pointerdown',off,true);}};setTimeout(()=>document.addEventListener('pointerdown',off,true),0);
  el.addEventListener('keydown',e=>{if(e.key==='Escape'){el.remove();$('syncPill')?.focus();}});}
 function presRender(){const el=$('presPop');if(!el)return;const r=MOD==='plan'?cur():null;
- const L=[{n:userName()||'Você',pf:AUTH.perfil,mod:MOD,rid:r?.id||'',rn:r?.name||'',eu:true,lk:!!LOCK.mine},...LOCK.pres.map(p=>({...p,lk:!!p.rid&&LOCK.locks[p.rid]?.w===p.w}))];
+ const L=[{n:userName()||'Você',pf:AUTH.perfil,mod:MOD,rid:r?.id||'',rn:r?.name||'',cn:CEN?.nome||'',eu:true,lk:!!LOCK.mine},...LOCK.pres.map(p=>({...p,lk:!!p.rid&&LOCK.locks[p.rid]?.w===p.w}))];
  const ini=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><b>${LIVE.err?'⚠':'🟢'} Ao vivo · ${L.length} ${L.length>1?'conectados':'conectado'}</b><button class="sm" data-act="presClose" aria-label="Fechar" title="Fechar">✕</button></div>
- <ul style="list-style:none;margin:0;padding:0;display:grid;gap:9px">${L.map(p=>`<li style="display:flex;gap:10px;align-items:center"><span aria-hidden="true" style="flex:none;width:32px;height:32px;border-radius:50%;background:${p.eu?'#2563eb':'#0d9488'};color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px">${esc(ini(p.n))}</span><span style="min-width:0"><b>${esc(p.n||'sem nome')}</b>${p.eu?' <span class="muted">(você)</span>':''}${p.pf?` <span class="pill" style="font-size:11px;padding:1px 6px">${esc(p.pf)}</span>`:''}<br><span class="small muted">${esc(MOD_TXT[p.mod]||p.mod||'—')}${p.mod==='plan'&&p.rn?' · '+esc(p.rn):''}${p.lk?' · 🔒 editando':p.mod==='plan'&&p.rid?' · 👁 vendo':''}</span></span></li>`).join('')}</ul>
- <p class="small muted" style="margin:10px 0 6px">Base versão ${LIVE.ver}${LIVE.at?' · gravada '+fmtDT(LIVE.at)+(LIVE.by?' por '+esc(LIVE.by):''):''}. O servidor guarda uma cópia por dia.${LIVE.err?'<br><span class="warn-t">⚠ '+esc(LIVE.err)+'</span>':''}</p><button class="sm" data-act="presDados">💾 Dados, link do cliente e cópias…</button>`;}
+ <ul style="list-style:none;margin:0;padding:0;display:grid;gap:9px">${L.map(p=>`<li style="display:flex;gap:10px;align-items:center"><span aria-hidden="true" style="flex:none;width:32px;height:32px;border-radius:50%;background:${p.eu?'#2563eb':'#0d9488'};color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px">${esc(ini(p.n))}</span><span style="min-width:0"><b>${esc(p.n||'sem nome')}</b>${p.eu?' <span class="muted">(você)</span>':''}${p.pf?` <span class="pill" style="font-size:11px;padding:1px 6px">${esc(p.pf)}</span>`:''}<br><span class="small muted">${esc(MOD_TXT[p.mod]||p.mod||'—')}${p.mod==='plan'&&p.cn?' · 🗂 '+esc(p.cn):''}${p.mod==='plan'&&p.rn?' · '+esc(p.rn):''}${p.lk?' · 🔒 editando':p.mod==='plan'&&p.rid?' · 👁 vendo':''}</span></span></li>`).join('')}</ul>
+ <p class="small muted" style="margin:10px 0 6px">${LIVE.fmt===2?'Base dividida · cenário '+esc(CEN?.nome||'—'):'Base versão '+LIVE.ver}${LIVE.at?' · gravada '+fmtDT(LIVE.at)+(LIVE.by?' por '+esc(LIVE.by):''):''}. O servidor guarda uma cópia por dia.${LIVE.err?'<br><span class="warn-t">⚠ '+esc(LIVE.err)+'</span>':''}</p><button class="sm" data-act="presDados">💾 Dados, link do cliente e cópias…</button>`;}
 function renderSyncPill(writing){const el=$('syncPill');if(!el)return;if(READONLY){el.hidden=true;return;}let t='💾 Dados',c='',ti='Dados: pasta compartilhada no Google Drive, link do cliente, backup e versões';
  if(LIVE.on){const oth=(LIVE.on2||[]).filter(n=>n&&n!==(userName()||'sem nome'));const nP=LOCK.got?new Set(LOCK.pres.map(p=>p.n).filter(n=>n&&n!==(userName()||'sem nome'))).size:oth.length;t=LIVE.err?'⚠ Ao vivo':(writing||LIVE.busy?'☁ Gravando…':'🟢 Ao vivo')+(nP?' · '+(nP+1)+' pessoas':'');c=LIVE.err?'bad':'ok';ti=(LIVE.err?'Sem conexão com o script do link ('+LIVE.err+'): as alterações ficam neste computador e vão sozinhas quando voltar. ':'Base viva — versão '+LIVE.ver+(LIVE.at?', gravada '+fmtDT(LIVE.at)+(LIVE.by?' por '+LIVE.by:''):'')+'. ')+(LOCK.pres.length?'Também usando agora: '+LOCK.pres.map(p=>p.n+' ('+(p.mod==='plan'?'Planejamento'+(p.rn?' · '+p.rn:''):p.mod==='base'?'Base':p.mod==='pub'?'Divulgação':p.mod==='acomp'?'Acompanhamentos':p.mod)+(LOCK.locks[p.rid]?.w===p.w?' · 🔒 editando':'')+')').join(', ')+'. ':oth.length?'Também usando agora: '+oth.join(', ')+'. ':'')+'Clique para ver quem está usando agora.';}
  else if(SYNC.need){t='🔄 Reconectar pasta do Drive (1 clique)';c='warn';ti='Clique para permitir que o Estúdio de Rotas use de novo a pasta “'+SYNC.name+'”';}
@@ -8356,7 +8535,7 @@ function adotar_() {
    Os dados do projeto ficam num único arquivo (base/Rota Studio - base.json) que SÓ este script grava, com número de versão
    e trava: quem tenta gravar a partir de uma versão velha recebe "conflito", junta as alterações (no computador) e grava de novo.
    Versões antigas do Estúdio de Rotas não gravam aqui (BASE_MIN). Cópia diária em versoes/ (guarda 30). */
-const BASE_MIN = '3.1.0', APP_MIN = '2.13.2', BASE_NOME = 'Rota Studio - base.json';  // versão mínima da ferramenta e do app: abaixo disso pedem para recarregar
+const BASE_MIN = '3.2.0', APP_MIN = '2.13.2', BASE_NOME = 'Rota Studio - base.json';  // versão mínima da ferramenta e do app: abaixo disso pedem para recarregar
 function raiz_() { return DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next(); }
 function baseArq_() { return ultimo_(sub_(raiz_(), 'base'), BASE_NOME); }
 function baseVer_() { const pr = PropertiesService.getScriptProperties(); return { ver: +(pr.getProperty('BASE_VER') || 0), at: pr.getProperty('BASE_AT') || '', by: pr.getProperty('BASE_BY') || '' }; }
@@ -8381,7 +8560,7 @@ function presenca2_(p) {
     const P = JSON.parse(c.get('PRES2') || '{}'), L = JSON.parse(c.get('TRAVAS') || '{}');
     Object.keys(L).forEach(function (k) { if (L[k].exp < agora) delete L[k]; });
     if (got && w && n) {
-      P[w] = { n: n, w: w, v: String(p.v || '').slice(0, 12), pf: String((p.u && p.u.perfil) || '').slice(0, 20), mod: String(p.onde || '').slice(0, 20), rid: String(p.rid || '').slice(0, 40), rn: String(p.rn || '').slice(0, 60), t: agora };
+      P[w] = { n: n, w: w, v: String(p.v || '').slice(0, 12), pf: String((p.u && p.u.perfil) || '').slice(0, 20), mod: String(p.onde || '').slice(0, 20), rid: String(p.rid || '').slice(0, 40), rn: String(p.rn || '').slice(0, 60), cen: String(p.cen || '').slice(0, 40), cn: String(p.cn || '').slice(0, 60), t: agora };
       Object.keys(L).forEach(function (k) { if (L[k].w === w && k !== rid) delete L[k]; });
       if (rid) { const x = L[rid]; if (!x || x.w === w) { L[rid] = { n: n, w: w, e: e, exp: agora + TRAVA_MS }; res.trava = { ok: true }; } else res.trava = { ok: false, n: x.n }; }
     }
@@ -8527,6 +8706,8 @@ function admin_(d, u) {
     }
     if (d.acao === 'chaves-gravar') return chavesGravar_(d, u);
     if (d.acao === 'compactar') return compactarBase_(d, u);
+    if (d.acao === 'migrar') return migrar_(d, u);
+    if (d.acao === 'desmigrar') return desmigrar_(d, u);
     return json_({ ok: false, erro: 'pedido desconhecido' });
   } finally { lk.releaseLock(); }
 }
@@ -8625,6 +8806,7 @@ function velhos_(u) {
 /* chamado por admin_ (já com a trava do script) */
 function compactarBase_(d, u) {
   const vl = velhos_(u); if (vl.length) return json_({ ok: false, velhos: vl, erro: 'há aba aberta com versão antiga do Estúdio (abaixo de ' + BASE_MIN + ') — peça para dar F5: ' + vl.join(', ') });
+  if (fmt_() === 2) return compactarPartes_(d, u);
   const f = baseArq_(), v = baseVer_(); if (!f || !v.ver) return json_({ ok: false, erro: 'base vazia' });
   const pasta = sub_(raiz_(), 'base'), fa = ultimo_(pasta, 'arquivo-merges.json'), txt = f.getBlob().getDataAsString('UTF-8');
   let arq = null; try { arq = fa ? JSON.parse(fa.getBlob().getDataAsString('UTF-8')) : null; } catch (x) { return json_({ ok: false, erro: 'arquivo-merges.json ilegível — nada foi mudado' }); }
@@ -8681,8 +8863,12 @@ function baseGet_(p, a) {
   if (p.base === 'historico') return historico_(p);
   if (p.base === 'chaves') return chaves_(p.u);
   if (p.base === 'inteligencia') return intelLer_();
-  if (p.base === 'versao') { const v = baseVer_(), x = presenca2_(p); return json_({ ok: true, ver: v.ver, at: v.at, by: v.by, on: presenca_(p.quem), min: BASE_MIN, pres: x.pres, locks: x.locks, trava: x.trava }); }
+  if (p.base === 'versao') { const v = baseVer_(), x = presenca2_(p), o = { ok: true, ver: v.ver, at: v.at, by: v.by, on: presenca_(p.quem), min: BASE_MIN, pres: x.pres, locks: x.locks, trava: x.trava, fmt: fmt_() }; if (o.fmt === 2) { const q = partesVer_(p); o.partes = q.partes; o.kb = q.kb; if (q.cen) o.cen = q.cen; } return json_(o); }
+  if (p.base === 'parte') return parteLer_(p);
+  if (p.base === 'cenarios') return cenarios_(p);
+  if (p.base === 'cenario') return cenarioLer_(p);
   if (p.base === 'ler') {
+    if (fmt_() === 2) return json_({ ok: false, migrada: true, min: BASE_MIN, erro: 'a base foi dividida — recarregue o Estúdio (Ctrl+F5)' });
     const v = baseVer_(), f = baseArq_();
     if (!f || !v.ver) return json_({ ok: true, ver: 0, vazio: true });
     let dados = f.getBlob().getDataAsString('UTF-8');
@@ -8693,6 +8879,7 @@ function baseGet_(p, a) {
 }
 function baseGravar_(d, u) {
   if (!verOk_(d.app)) return json_({ ok: false, antiga: true, min: BASE_MIN, erro: 'versão antiga do Estúdio de Rotas — feche esta aba e abra de novo (Ctrl+F5)' });
+  if (fmt_() === 2) return json_({ ok: false, migrada: true, min: BASE_MIN, erro: 'a base foi dividida — recarregue o Estúdio (Ctrl+F5)' });
   let txt = String(d.conteudo || '');
   if (txt.length < 100 || txt.charAt(0) !== '{') return json_({ ok: false, erro: 'conteúdo inválido' });
   const lk = LockService.getScriptLock();
@@ -8726,6 +8913,205 @@ function baseGravar_(d, u) {
     return json_({ ok: true, ver: v.ver + 1, at: at });
   } catch (x) { return json_({ ok: false, erro: 'não gravou (' + x.message + ')' }); }
   finally { lk.releaseLock(); }
+}
+/* ===== 3.2.0 — base dividida em partes (formato 2) =====
+   BASE_FMT = 1 (base.json único) | 2 (base/catalogo.json, registros.json, trabalho.json e base/cenarios/<id>.json). Dividir e voltar
+   é feito pelo Estúdio do ADMIN (migrar/desmigrar): aqui só se confere, guarda cópia selada e grava — o script não precisa conhecer o formato.
+   Cada parte tem a sua rev (ScriptProperties PT_<parte>; PT_cen_<id> = índice do cenário: nome, frente, contagens, autor). base.json fica congelado. */
+const PT_FIXAS = ['catalogo', 'registros', 'trabalho'], PT_MAX = 9.0e6;
+function fmt_() { return +(PropertiesService.getScriptProperties().getProperty('BASE_FMT') || 1) === 2 ? 2 : 1; }
+function ptK_(id) { id = String(id || ''); if (PT_FIXAS.indexOf(id) >= 0) return id; const m = /^cen:([A-Za-z0-9_-]{1,40})$/.exec(id); return m ? 'cen_' + m[1] : ''; }
+function ptInfo_(k) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PT_' + k) || 'null'); } catch (x) { return null; } }
+function ptSet_(k, o) { PropertiesService.getScriptProperties().setProperty('PT_' + k, JSON.stringify(o)); }
+function ptPasta_(k, arq) { const b = sub_(raiz_(), 'base'); if (k.indexOf('cen_') !== 0) return b; const c = sub_(b, 'cenarios'); return arq ? sub_(c, 'arquivados') : c; }
+function ptNome_(k) { return k.indexOf('cen_') === 0 ? k.slice(4) + '.json' : k + '.json'; }
+function ptArq_(k, arq) { return ultimo_(ptPasta_(k, arq), ptNome_(k)); }
+function ptGrava_(k, txt) { const f = ptArq_(k); if (f) { f.setContent(txt); return f; } return ptPasta_(k).createFile(ptNome_(k), txt, 'application/json'); }
+function ptTxt_(k) { const f = ptArq_(k); return f ? f.getBlob().getDataAsString('UTF-8') : ''; }
+function cenIdx_() { const P = PropertiesService.getScriptProperties().getProperties(), o = []; Object.keys(P).forEach(function (k) { if (k.indexOf('PT_cen_') !== 0) return; try { const x = JSON.parse(P[k]); x.id = k.slice(7); o.push(x); } catch (e) {} }); return o; }
+/* índice sem dado de pessoa: só texto curto (80, sem controle nem < >) e contagens */
+function txt80_(s) { return String(s == null ? '' : s).split('').filter(function (c) { return c.charCodeAt(0) > 31 && c !== '<' && c !== '>'; }).join('').replace(/\\s+/g, ' ').trim().slice(0, 80); }
+function num_(n) { n = Math.floor(+n || 0); return n < 0 ? 0 : n > 1e6 ? 1e6 : n; }
+function sha_(t) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8)).replace(/=+$/, ''); }
+function quando_() { return Utilities.formatDate(new Date(), 'GMT-3', 'yyyy-MM-dd_HHmmss'); }
+function partesVer_(p) {
+  const o = { partes: {}, kb: {} };
+  PT_FIXAS.forEach(function (k) { const i = ptInfo_(k) || {}; o.partes[k] = +i.rev || 0; o.kb[k] = +i.kb || 0; });
+  if (!p.u || permDe_(p.u).plan) { o.cen = {}; cenIdx_().forEach(function (x) { if (!x.arquivado) o.cen[x.id] = +x.rev || 0; }); }
+  return o;
+}
+function parteLer_(p) {
+  const k = ptK_(p.id); if (PT_FIXAS.indexOf(k) < 0) return json_({ ok: false, erro: 'parte inválida' });
+  const f = ptArq_(k), i = ptInfo_(k) || {};
+  if (!f) return json_({ ok: true, id: k, rev: +i.rev || 0, vazio: true });
+  return ContentService.createTextOutput('{"ok":true,"id":' + JSON.stringify(k) + ',"rev":' + (+i.rev || 0) + ',"at":' + JSON.stringify(i.at || '') + ',"by":' + JSON.stringify(i.by || '') + ',"dados":' + f.getBlob().getDataAsString('UTF-8') + '}').setMimeType(ContentService.MimeType.JSON);
+}
+function cenarios_(p) {
+  if (p.u && !permDe_(p.u).plan) return negado_('ver os cenários do Planejamento');
+  return json_({ ok: true, itens: cenIdx_().map(function (x) { return { id: x.id, rev: +x.rev || 0, nome: x.nome || '', frente: x.frente || '', at: x.at || '', by: x.by || '', nRotas: x.nRotas || 0, nPax: x.nPax || 0, kb: x.kb || 0, arquivado: !!x.arquivado }; }) });
+}
+function cenarioLer_(p) {
+  if (p.u && !permDe_(p.u).plan) return negado_('ver os cenários do Planejamento');
+  const k = ptK_('cen:' + (p.id || '')), i = k ? ptInfo_(k) : null;
+  if (!i) return json_({ ok: false, erro: 'cenário não encontrado' });
+  if (i.arquivado) return json_({ ok: false, arquivado: true, erro: 'cenário arquivado — peça ao administrador para restaurar' });
+  const f = ptArq_(k); if (!f) return json_({ ok: false, erro: 'arquivo do cenário não encontrado' });
+  return ContentService.createTextOutput('{"ok":true,"id":' + JSON.stringify(k.slice(4)) + ',"rev":' + (+i.rev || 0) + ',"dados":' + f.getBlob().getDataAsString('UTF-8') + '}').setMimeType(ContentService.MimeType.JSON);
+}
+/* cópia do dia antes de gravar por cima: versoes/AAAA-MM-DD/<parte>.json (só as partes gravadas no dia), guarda 30 dias */
+function ptDia_(k) {
+  const f = ptArq_(k); if (!f) return;
+  const vs = sub_(raiz_(), 'versoes'), hoje = Utilities.formatDate(new Date(), 'GMT-3', 'yyyy-MM-dd'), nm = (k.indexOf('cen_') === 0 ? 'cenario-' : '') + ptNome_(k), it0 = vs.getFoldersByName(hoje);
+  let d = it0.hasNext() ? it0.next() : null;
+  if (!d) {
+    d = vs.createFolder(hoje); const ds = [], it = vs.getFolders(); while (it.hasNext()) { const x = it.next(); if (/^\\d{4}-\\d\\d-\\d\\d$/.test(x.getName())) ds.push(x); }
+    ds.sort(function (a, b) { return a.getName() < b.getName() ? -1 : 1; }); for (let i = 0; i < ds.length - 30; i++) ds[i].setTrashed(true);
+  }
+  if (!d.getFilesByName(nm).hasNext()) f.makeCopy(nm, d);
+}
+/* gravação parte a parte: confere TODAS as revs antes de gravar qualquer uma. Perfil limitado: filtro de chaves parte a parte
+   (SEGURANCA → registros.insp + catalogo.points/log; acomp → registros.acomps + catalogo.acomp/log; pub → catalogo.pub/frentes);
+   parte fora do perfil (trabalho, cen:*) recusa o pedido inteiro — nada é gravado. */
+function partesGravar_(d, u) {
+  if (!verOk_(d.app)) return json_({ ok: false, antiga: true, min: BASE_MIN, erro: 'versão antiga do Estúdio de Rotas — feche esta aba e abra de novo (Ctrl+F5)' });
+  if (fmt_() !== 2) return json_({ ok: false, migrada: false, erro: 'a base ainda não foi dividida' });
+  const L = Array.isArray(d.partes) ? d.partes : []; if (!L.length || L.length > 8) return json_({ ok: false, erro: 'pedido sem partes' });
+  const P = u ? permDe_(u) : null, email = String((u && u.email) || d.email || '').toLowerCase();
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(25000)) return json_({ ok: false, ocupado: true, erro: 'servidor ocupado — tentando de novo' });
+  try {
+    const it = [], conf = [], visto = {};
+    for (let n = 0; n < L.length; n++) {
+      const x = L[n] || {}, k = ptK_(x.id), txt = String(x.conteudo || '');
+      if (!k || visto[k]) return json_({ ok: false, erro: 'parte inválida: ' + String(x.id).slice(0, 60) }); visto[k] = 1;
+      if (txt.charAt(0) !== '{') return json_({ ok: false, erro: 'conteúdo inválido em ' + x.id });
+      if (txt.length > PT_MAX) return json_({ ok: false, teto: true, id: x.id, erro: 'a parte ' + x.id + ' passou de 9 MB (' + (txt.length / 1048576).toFixed(1) + ' MB) — nada foi gravado. Avise o administrador.' });
+      const i = ptInfo_(k), rev = i ? +i.rev || 0 : 0;
+      if (i && i.arquivado) return json_({ ok: false, arquivado: true, id: x.id, erro: 'este cenário foi arquivado — abra outro' });
+      if (+x.rev !== rev) conf.push({ id: x.id, rev: rev });
+      it.push({ id: x.id, k: k, txt: txt, i: i, rev: rev, meta: x.meta || {} });
+    }
+    if (conf.length) return json_({ ok: false, conflito: conf });
+    for (let n = 0; n < it.length; n++) {
+      const x = it[n];
+      if (x.k.indexOf('cen_') === 0) {
+        if (P && !P.plan) return negado_('gravar cenários do Planejamento');
+        const tr = travasOutros_(email);
+        if (tr) { const a = x.rev ? JSON.parse(ptTxt_(x.k) || '{}') : {}, v = travaViolada_(tr, JSON.parse(x.txt).s || {}, a.s || {}); if (v) return json_({ ok: false, travada: true, rid: v.rid, n: v.n, rn: v.rn, erro: 'a rota ' + v.rn + ' está em edição por ' + v.n }); }
+      } else if (P && !P.base) {
+        if (x.k === 'trabalho') return negado_('gravar as cópias de trabalho da Base');
+        const ks = x.k === 'registros' ? [].concat(P.sst ? ['insp'] : [], P.acomp ? ['acomps'] : []) : [].concat(P.pub ? ['pub', 'frentes'] : [], P.sst ? ['points', 'log'] : [], P.acomp ? ['acomp', 'log'] : []);
+        if (!ks.length) return negado_(x.k === 'registros' ? 'gravar vistorias e acompanhamentos' : 'gravar a Base ativa');
+        const a = JSON.parse(ptTxt_(x.k) || '{"v":2}'), nv = JSON.parse(x.txt);
+        if (x.k === 'registros') ks.forEach(function (c) { if (c in nv) a[c] = nv[c]; });
+        else { const nc = nv.cat || {}; a.cat = a.cat || {}; ks.forEach(function (c) { if (c in nc) a.cat[c] = nc[c]; }); }
+        x.txt = JSON.stringify(a);
+      }
+    }
+    const at = new Date().toISOString(), by = String(d.by || (u && u.nome) || '').slice(0, 60), revs = {};
+    it.forEach(function (x) {
+      ptDia_(x.k); ptGrava_(x.k, x.txt);
+      const o = { rev: x.rev + 1, at: at, by: by, kb: Math.round(x.txt.length / 1024) };
+      if (x.k.indexOf('cen_') === 0) { const m = x.meta, i = x.i || {}; o.nome = txt80_(m.nome || i.nome || x.k.slice(4)); o.frente = txt80_(m.frente != null ? m.frente : i.frente); o.nRotas = num_(m.nRotas); o.nPax = num_(m.nPax); o.por = i.por || email; o.criado = i.criado || at; o.arquivado = false; }
+      ptSet_(x.k, o); revs[x.id] = o.rev;
+    });
+    histAdd_({ fmt: 2, partes: it.map(function (x) { return x.id; }), at: at, by: String(d.by || '').slice(0, 80), email: String(d.email || '').slice(0, 120), mat: String(d.mat || '').slice(0, 30), itens: Array.isArray(d.resumo) ? d.resumo.slice(0, 61) : [] });
+    return json_({ ok: true, revs: revs, at: at });
+  } catch (x) { return json_({ ok: false, erro: 'não gravou (' + x.message + ')' }); }
+  finally { lk.releaseLock(); }
+}
+/* arquivar (quem criou ou ADMIN) nunca apaga: move para cenarios/arquivados e marca no índice. Restaurar: só ADMIN */
+function cenApagar_(d, u) {
+  const k = ptK_('cen:' + (d.id || '')), lk = LockService.getScriptLock(); if (!k) return json_({ ok: false, erro: 'cenário inválido' });
+  if (!lk.tryLock(20000)) return json_({ ok: false, ocupado: true, erro: 'servidor ocupado — tente de novo' });
+  try {
+    const i = ptInfo_(k); if (!i) return json_({ ok: false, erro: 'cenário não encontrado' }); if (i.arquivado) return json_({ ok: true, ja: true });
+    if (u && !permDe_(u).admin && i.por !== u.email) return negado_('arquivar cenário criado por outra pessoa (só quem criou ou o administrador)');
+    if (+d.rev !== (+i.rev || 0)) return json_({ ok: false, conflito: [{ id: 'cen:' + d.id, rev: +i.rev || 0 }], erro: 'o cenário mudou — atualize a lista' });
+    const f = ptArq_(k); if (f) f.moveTo(ptPasta_(k, true));
+    i.arquivado = true; i.arqAt = new Date().toISOString(); i.arqPor = String((u && u.email) || d.email || '').toLowerCase(); ptSet_(k, i);
+    histAdd_({ fmt: 2, at: i.arqAt, by: String(d.by || '').slice(0, 80), email: String(d.email || '').slice(0, 120), mat: String(d.mat || '').slice(0, 30), itens: [{ t: 'Cenário', a: 'arquivou', n: i.nome || k.slice(4) }] });
+    return json_({ ok: true });
+  } finally { lk.releaseLock(); }
+}
+function cenRestaurar_(d, u) {
+  const k = ptK_('cen:' + (d.id || '')), lk = LockService.getScriptLock(); if (!k) return json_({ ok: false, erro: 'cenário inválido' });
+  if (!lk.tryLock(20000)) return json_({ ok: false, ocupado: true, erro: 'servidor ocupado — tente de novo' });
+  try {
+    const i = ptInfo_(k); if (!i) return json_({ ok: false, erro: 'cenário não encontrado' }); if (!i.arquivado) return json_({ ok: true, ja: true });
+    const f = ptArq_(k, true); if (!f) return json_({ ok: false, erro: 'arquivo do cenário não está em cenarios/arquivados' });
+    f.moveTo(ptPasta_(k)); i.arquivado = false; delete i.arqAt; delete i.arqPor; ptSet_(k, i);
+    histAdd_({ fmt: 2, at: new Date().toISOString(), by: u.nome, email: u.email, mat: u.mat, itens: [{ t: 'Cenário', a: 'restaurou', n: i.nome || k.slice(4) }] });
+    return json_({ ok: true });
+  } finally { lk.releaseLock(); }
+}
+/* migrar (dentro do admin_, já com a trava): prévia confere; aplicar = cópia selada do base.json, grava as partes, relê e confere o
+   SHA-256 de cada uma e só POR ÚLTIMO BASE_FMT=2. Falha antes disso: continua formato 1, base.json intocado; tentar de novo sobrescreve. */
+function migrar_(d, u) {
+  if (fmt_() === 2) return json_({ ok: true, ja: true });
+  const vl = velhos_(u); if (vl.length) return json_({ ok: false, velhos: vl, erro: 'há aba aberta com versão antiga do Estúdio (abaixo de ' + BASE_MIN + ') — peça para dar F5: ' + vl.join(', ') });
+  const f = baseArq_(), v = baseVer_(); if (!f || !v.ver) return json_({ ok: false, erro: 'base vazia — nada para dividir' });
+  const L = Array.isArray(d.partes) ? d.partes : [], ks = L.map(function (x) { return ptK_(x && x.id); });
+  if (L.length !== 4 || PT_FIXAS.some(function (k) { return ks.indexOf(k) < 0; }) || ks.filter(function (k) { return k.indexOf('cen_') === 0; }).length !== 1) return json_({ ok: false, erro: 'a divisão precisa de catalogo, registros, trabalho e um cenário' });
+  if (!d.aplicar) return json_({ ok: true, previa: true, ver: v.ver, atualKb: Math.round(f.getSize() / 1024) });
+  if (+d.ver !== v.ver) return json_({ ok: false, erro: 'a base mudou depois da prévia (versão ' + v.ver + ') — faça a prévia de novo' });
+  for (let n = 0; n < L.length; n++) {
+    const t = String(L[n].conteudo || '');
+    if (t.charAt(0) !== '{') return json_({ ok: false, erro: 'conteúdo inválido em ' + L[n].id });
+    if (t.length > PT_MAX) return json_({ ok: false, teto: true, erro: 'a parte ' + L[n].id + ' passou de 9 MB — nada foi mudado' });
+    if (sha_(t) !== String(L[n].sha256 || '').replace(/=+$/, '')) return json_({ ok: false, erro: 'a parte ' + L[n].id + ' chegou diferente do que o navegador mandou — nada foi mudado' });
+  }
+  const txt = f.getBlob().getDataAsString('UTF-8'), h = sha_(txt), nm = 'Rota Studio - base antes de dividir ' + quando_() + '.json';
+  const cp = f.makeCopy(nm, sub_(sub_(raiz_(), 'base'), 'backups')); cp.setDescription('sha256:' + h + ' · versão ' + v.ver + ' · ' + (u ? u.email : 'chave'));   // cópia selada ANTES de mexer
+  if (cp.getBlob().getDataAsString('UTF-8').length !== txt.length) return json_({ ok: false, erro: 'a cópia de segurança não conferiu — nada foi mudado' });
+  L.forEach(function (x, n) { ptGrava_(ks[n], String(x.conteudo)); });
+  for (let n = 0; n < L.length; n++) if (sha_(ptTxt_(ks[n])) !== sha_(String(L[n].conteudo))) return json_({ ok: false, erro: 'a parte ' + L[n].id + ' não conferiu depois de gravada — a base continua no formato antigo; tente de novo' });
+  const at = new Date().toISOString(), by = String((u && u.nome) || d.by || '').slice(0, 60), revs = {};
+  L.forEach(function (x, n) {
+    const k = ks[n], i = ptInfo_(k) || {}, o = { rev: (+i.rev || 0) + 1, at: at, by: by, kb: Math.round(String(x.conteudo).length / 1024) };   // rev só sobe (uma volta e nova divisão não confundem quem guardou rev antiga)
+    if (k.indexOf('cen_') === 0) { const m = x.meta || {}; o.nome = txt80_(m.nome || 'Planejamento atual'); o.frente = txt80_(m.frente); o.nRotas = num_(m.nRotas); o.nPax = num_(m.nPax); o.por = String((u && u.email) || d.email || '').toLowerCase(); o.criado = at; o.arquivado = false; }
+    ptSet_(k, o); revs[x.id] = o.rev;
+  });
+  f.setDescription('congelado — formato 2 desde ' + at + ' (base dividida em partes; não editar)');
+  PropertiesService.getScriptProperties().setProperty('BASE_FMT', '2');   // por último: a virada
+  histAdd_({ fmt: 2, at: at, by: by, email: u ? u.email : '', mat: u ? u.mat : '', itens: [{ t: 'Base', a: 'dividiu', n: Math.round(txt.length / 1024) + ' KB em ' + L.length + ' partes' }] });
+  return json_({ ok: true, backup: nm, sha256: h, revs: revs });
+}
+/* volta ao formato 1 (o Estúdio junta catálogo + registros + trabalho + um cenário): cópia de todas as partes antes, base.json novo, BASE_VER+1 */
+function desmigrar_(d, u) {
+  if (fmt_() !== 2) return json_({ ok: false, erro: 'a base não está dividida' });
+  const txt = String(d.conteudo || ''); if (txt.length < 100 || txt.charAt(0) !== '{') return json_({ ok: false, erro: 'conteúdo inválido' });
+  if (txt.length > 9.5e6) return json_({ ok: false, teto: true, erro: 'a base juntada passou de 9,5 MB — não cabe no arquivo único' });
+  if (!d.aplicar) return json_({ ok: true, previa: true, kb: Math.round(txt.length / 1024) });
+  const bk = sub_(sub_(sub_(raiz_(), 'base'), 'backups'), 'partes antes de voltar ao formato 1 ' + quando_());
+  PT_FIXAS.forEach(function (k) { const g = ptArq_(k); if (g) g.makeCopy(ptNome_(k), bk); });
+  cenIdx_().forEach(function (x) { const g = ptArq_('cen_' + x.id, !!x.arquivado); if (g) g.makeCopy('cenario-' + x.id + '.json', bk); });
+  let f = baseArq_(); if (f) f.setContent(txt); else f = sub_(raiz_(), 'base').createFile(BASE_NOME, txt, 'application/json'); f.setDescription('');
+  const v = baseVer_(), at = new Date().toISOString();
+  PropertiesService.getScriptProperties().setProperties({ BASE_VER: String(v.ver + 1), BASE_AT: at, BASE_BY: String('Volta ao formato 1 · ' + ((u && u.nome) || '')).slice(0, 60), BASE_FMT: '1' });
+  histAdd_({ ver: v.ver + 1, at: at, by: u ? u.nome : '', email: u ? u.email : '', mat: u ? u.mat : '', itens: [{ t: 'Base', a: 'voltou ao formato antigo', n: Math.round(txt.length / 1024) + ' KB' }] });
+  return json_({ ok: true, ver: v.ver + 1, backup: bk.getName() });
+}
+/* compactar no formato 2: trilhas em registros, unificações antigas no catálogo (atendimentos sem rota saem sozinhos no Estúdio) */
+function compactarPartes_(d, u) {
+  const pasta = sub_(raiz_(), 'base'), fa = ultimo_(pasta, 'arquivo-merges.json'), fc = ptArq_('catalogo'), fr = ptArq_('registros');
+  if (!fc || !fr) return json_({ ok: false, erro: 'base vazia' });
+  const ic = ptInfo_('catalogo') || {}, ir = ptInfo_('registros') || {}, ver = (+ic.rev || 0) + '.' + (+ir.rev || 0);
+  let arq = null; try { arq = fa ? JSON.parse(fa.getBlob().getDataAsString('UTF-8')) : null; } catch (x) { return json_({ ok: false, erro: 'arquivo-merges.json ilegível — nada foi mudado' }); }
+  const tc = fc.getBlob().getDataAsString('UTF-8'), tr = fr.getBlob().getDataAsString('UTF-8'), C = JSON.parse(tc), R = JSON.parse(tr), cat = C.cat || {};
+  const r = compactar_({ cat: { meta: cat.meta, acomps: R.acomps, frentes: cat.frentes } }, arq), nc = JSON.stringify(C), nr = JSON.stringify(R), rel = r.rel;   // mesmos objetos: compactar_ mexe direto em C e R
+  rel.antes = tc.length + tr.length; rel.depois = nc.length + nr.length;
+  if (!d.aplicar) return json_({ ok: true, previa: true, ver: ver, rel: rel });
+  if (nc === tc && nr === tr) return json_({ ok: true, nada: true, ver: ver, rel: rel });
+  if (String(d.ver) !== ver) return json_({ ok: false, erro: 'a base mudou depois da prévia — faça a prévia de novo' });
+  const bk = sub_(sub_(pasta, 'backups'), 'antes de compactar ' + quando_()), h = sha_(tc + tr);
+  const c1 = fc.makeCopy('catalogo.json', bk), c2 = fr.makeCopy('registros.json', bk); c1.setDescription('sha256:' + sha_(tc)); c2.setDescription('sha256:' + sha_(tr));
+  if (c1.getBlob().getDataAsString('UTF-8').length !== tc.length || c2.getBlob().getDataAsString('UTF-8').length !== tr.length) return json_({ ok: false, erro: 'a cópia de segurança não conferiu — nada foi mudado' });
+  const ta = JSON.stringify(r.arq); if (fa) fa.setContent(ta); else pasta.createFile('arquivo-merges.json', ta, 'application/json');
+  const at = new Date().toISOString(), by = String('Compactação · ' + u.nome).slice(0, 60);
+  if (nc !== tc) { ptGrava_('catalogo', nc); ptSet_('catalogo', { rev: (+ic.rev || 0) + 1, at: at, by: by, kb: Math.round(nc.length / 1024) }); }
+  if (nr !== tr) { ptGrava_('registros', nr); ptSet_('registros', { rev: (+ir.rev || 0) + 1, at: at, by: by, kb: Math.round(nr.length / 1024) }); }
+  histAdd_({ fmt: 2, at: at, by: u.nome, email: u.email, mat: u.mat, itens: [{ t: 'Base', a: 'compactou', n: Math.round(rel.antes / 1024) + ' → ' + Math.round(rel.depois / 1024) + ' KB' }] });
+  return json_({ ok: true, ver: ver, rel: rel, backup: bk.getName(), sha256: h });
 }
 /* caixa do campo: o que o celular envia fica em campo/caixa até um Estúdio de Rotas aberto importar.
    Cada arquivo entregue fica "reservado" 10 min (descrição) para dois computadores não importarem ao mesmo tempo; nada é apagado. */
@@ -8892,10 +9278,13 @@ function doPost(e) {
   if (!a.ok) return json_({ ok: false, erro: a.erro, auth: true, pedido: !!a.pedido });
   const u = a.u, pode = function (k) { return !u || !!permDe_(u)[k]; };
   if (d.acao === 'auth') return u ? json_({ ok: true, email: u.email, nome: u.nome, mat: u.mat, perfil: u.perfil, perm: permDe_(u), modo: authModo_() }) : json_({ ok: false, erro: 'entre com o Google' });
-  if (/^(usuarios-|reconciliar$|legado$|compactar$|chaves-gravar$)/.test(String(d.acao || ''))) return u && permDe_(u).admin ? admin_(d, u) : json_({ ok: false, negado: true, erro: 'só o administrador' });
+  if (/^(usuarios-|reconciliar$|legado$|compactar$|chaves-gravar$|migrar$|desmigrar$)/.test(String(d.acao || ''))) return u && permDe_(u).admin ? admin_(d, u) : json_({ ok: false, negado: true, erro: 'só o administrador' });
   if (d.acao === 'inteligencia-gravar') return ['plan', 'base'].some(pode) ? intelGravar_(d) : negado_('gravar a inteligência de rotas');
   if (d.acao === 'usuario') return usuario_(d);
   if (d.acao === 'base-gravar') return ['plan', 'base', 'pub', 'acomp', 'sst'].some(pode) ? baseGravar_(d, u) : negado_('gravar a base');
+  if (d.acao === 'partes-gravar') return ['plan', 'base', 'pub', 'acomp', 'sst'].some(pode) ? partesGravar_(d, u) : negado_('gravar a base');
+  if (d.acao === 'cenario-apagar') return pode('plan') ? cenApagar_(d, u) : negado_('arquivar cenários do Planejamento');
+  if (d.acao === 'cenario-restaurar') return u && permDe_(u).admin ? cenRestaurar_(d, u) : json_({ ok: false, negado: true, erro: 'só o administrador restaura cenários' });
   if (d.acao === 'gravar' && d.nome === 'Rota Studio - dados.json') return json_({ ok: false, erro: 'versão antiga do Estúdio de Rotas — feche esta aba e abra de novo (Ctrl+F5)' });
   if (d.acao === 'gravar') return ['plan', 'base', 'pub', 'sst'].some(pode) ? gravar_(d) : negado_('gravar arquivos');
   if (!d.dados || ['rota-studio-acomp', 'rota-studio-vistorias'].indexOf(d.dados.kind) < 0) return json_({ ok: false, erro: 'arquivo não reconhecido' });
@@ -8933,7 +9322,8 @@ function cfgConta(){const id=ident();
  <div class="sec"><h3>📜 Histórico de alterações</h3><p class="small muted">Quem alterou o quê e quando — todas as pessoas, no Planejamento e na Base ativa.</p><div class="row"><button class="primary" data-act="histOpen">📜 Abrir o histórico</button><button data-act="recebOpen">📥 Recebidos do campo</button></div></div>
  <p class="small muted">Estúdio de Rotas <b>${esc(APP_VERSION)}</b> · Paracatu · by Davi</p>`;}
 const cfgEquipe=()=>`<div class="sec"><h3>👥 Usuários e permissões</h3><p class="small muted">Quem entra com o Google, o perfil de cada um (ADMIN, ANALISTA, SEGURANCA, CAMPO) e a matriz de permissões.</p><div class="row"><button class="primary" data-act="usrOpen">👥 Usuários e permissões</button></div></div>`;
-const cfgManut=()=>`<div class="sec"><h3>🔗 Reconciliar histórico</h3><p class="small muted">Liga cadastros antigos (nome e matrícula) ao e-mail oficial do Google. Mostra a prévia antes de aplicar.</p><button data-act="reconOpen">🔗 Reconciliar histórico</button></div>
+const cfgManut=()=>`<div class="sec"><h3>🗂 Base dividida em partes</h3><p class="small muted">${LIVE.fmt===2?'A base está dividida (formato 2): catálogo, registros, trabalho e um arquivo por cenário de planejamento. Cada gravação mexe só na parte que mudou.':'A base está no formato antigo (um arquivo só). Dividir faz cada gravação mexer só na parte que mudou e libera vários cenários de planejamento.'} Sempre com prévia e cópia selada no servidor.</p><div class="row">${LIVE.fmt===2?'<button data-act="desmigOpen">↩ Voltar ao formato antigo</button>':'<button data-act="migOpen">🗂 Dividir a base (prévia)</button>'}</div></div>
+ <div class="sec"><h3>🔗 Reconciliar histórico</h3><p class="small muted">Liga cadastros antigos (nome e matrícula) ao e-mail oficial do Google. Mostra a prévia antes de aplicar.</p><button data-act="reconOpen">🔗 Reconciliar histórico</button></div>
  <div class="sec"><h3>🧹 Compactar a base</h3><p class="small muted">O servidor guarda uma cópia selada antes e tira o que não é mais usado. Só com todas as abas na versão atual.</p><button data-act="compOpen">🧹 Compactar a base</button></div>`;
 function openConfig(k){if(!CFG_TABS.some(x=>x[0]===k)||!cfgTabOk(k))k='conta';
  if(k==='integ')return openProviders();if(k==='dados')return openDados();
@@ -8942,12 +9332,13 @@ function openConfig(k){if(!CFG_TABS.some(x=>x[0]===k)||!cfgTabOk(k))k='conta';
 const CMD={q:'',i:0,list:[]};
 function cmdItems(){const L=[],ed=!READONLY;
  MODS.filter(([k])=>modOk(k)).forEach(([k,l])=>L.push({t:l,s:'Ir para o módulo',ic:k,go:()=>setMod(k)}));
+ if(LIVE.fmt===2&&can('plan'))for(const x of LIVE.cens||[])if(!x.arquivado&&x.id!==CEN?.id)L.push({t:x.nome||x.id,s:'Cenário de planejamento'+(x.frente?' · '+x.frente:''),ic:'plan',go:()=>{if(MOD!=='plan')setMod('plan');cenAbrir(x.id);}});
  S.routes.forEach((r,i)=>L.push({t:r.name,s:'Rota no Planejamento · '+(r.dir||''),ic:'route',go:()=>{if(MOD!=='plan')setMod('plan');const sel=$('routeSel');sel.value=String(i);sel.dispatchEvent(new Event('change'));}}));
  if(CAT_READY){const seen=new Set();for(const rt of Object.values(CAT.routes)){if(rt.status==='arquivada')continue;const code=rt.code||rt.name||'';
    L.push({t:[code,rt.dir,rt.time].filter(Boolean).join(' · '),s:'Viagem da Base · '+[rt.client,rt.name].filter(Boolean).join(' · '),ic:'trip',go:()=>{setMod('base');catShow(rt);}});
    if(code&&!seen.has(code)){seen.add(code);L.push({t:'Linha '+code,s:'Filtrar a lista de linhas da Base',ic:'linhas',go:()=>{CAT_F.q=code;CAT_VIEW='linhas';setMod('base');renderAll();}});}}
   for(const p of Object.values(CAT.points))L.push({t:[p.code,p.name].filter(Boolean).join(' · '),s:'Ponto'+(p.dir?' '+p.dir:'')+(p.oldCodes?.length?' · antigo '+p.oldCodes.join(', '):'')+(p.bairro?' · '+p.bairro:''),ic:'pontos',go:()=>{setMod('base');catPtShow(p);}});}
- const A=[['Importar arquivo (KML, planilha, backup)','import','upload',ed],['Converter planilha de endereços','importSheet','sheet',ed],['🎯 Cenários de otimização','scenarios','spark',ed&&MOD==='plan'&&!!S.routes.length],['↻ Recalcular o traçado da rota','trace','route',ed&&MOD==='plan'&&!!S.routes.length],['↶ Desfazer','undo','save',ed],['Nova rota vazia','newRoute','plan',ed],['Configurações','config','gear',true],['Dados e base viva','dados','dados',ed],['Central de dúvidas','help','help',true],['Recolher ou abrir o painel  [','panelToggle','side',true],['Atalhos do teclado  ?','keys','help',true]];
+ const A=[['Importar arquivo (KML, planilha, backup)','import','upload',ed],['Converter planilha de endereços','importSheet','sheet',ed],['🎯 Cenários de otimização','scenarios','spark',ed&&MOD==='plan'&&!!S.routes.length],['↻ Recalcular o traçado da rota','trace','route',ed&&MOD==='plan'&&!!S.routes.length],['↶ Desfazer','undo','save',ed],['Nova rota vazia','newRoute','plan',ed],['🗂 Cenários de planejamento','cenOpen','plan',ed&&LIVE.fmt===2&&can('plan')],['Configurações','config','gear',true],['Dados e base viva','dados','dados',ed],['Central de dúvidas','help','help',true],['Recolher ou abrir o painel  [','panelToggle','side',true],['Atalhos do teclado  ?','keys','help',true]];
  for(const [t,a,i,ok] of A)if(ok)L.push({t,s:'Ação',ic:i,go:()=>ACT[a]?.({dataset:{}})});
  return L;}
 function cmdFilter(q){const w=norm(q).split(/\s+/).filter(Boolean),all=CMD.all||(CMD.all=cmdItems());if(!w.length)return all.filter(x=>x.s==='Ação'||x.s==='Ir para o módulo').slice(0,40);
@@ -9015,7 +9406,7 @@ function routeMenu(ev){const r=cur();const go=i=>{S.cur=i;SEL.stop=null;SEL.leg=
 function addRoute(r){if(MOD!=='plan')setMod('plan');S.routes.push(r);S.cur=S.routes.length-1;SEL.stop=null;changed({fit:true});setTab('stops');}
 async function traceAll(){const list=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked!==false),keep=cur();for(const r of list){showProgress('Traçando '+(list.indexOf(r)+1)+'/'+list.length+': '+r.name);await runRecalc(r,!r.calc||isStale(r));}hideProgress();if(keep&&S.routes.includes(keep))S.cur=S.routes.indexOf(keep);renderAll();toast(list.length+' rota(s) traçada(s).','ok');}
 const selectedExport=()=>{const boxes=qsa('[data-exp]');if(!boxes.length)return[...S.routes];const sel=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked);if(!sel.length)toast('Marque ao menos uma rota na lista.','warn');return sel;};
-const ACT={...AI_ACT,...SHELL_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
+const ACT={...AI_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
  mod:el=>setMod(el.dataset.m),
  board:()=>{if(MOD!=='base')setMod('base');BOARD_ON=!BOARD_ON;renderBoard();},boardCsv:()=>boardCsv(),boardPrint:()=>{document.body.classList.add('bdprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('bdprint'),500);},100);},
  catNetFit:()=>{LY.temp?.clearLayers();NET_ACT.netFit();},
