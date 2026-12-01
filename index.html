@@ -1071,6 +1071,9 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 .atsub{white-space:normal;overflow:visible;text-overflow:clip}
 .fstep .fl small{white-space:normal;overflow:visible;text-overflow:clip}
 #map .leaflet-top.leaflet-right .leaflet-control{margin-top:12px;margin-right:12px}
+/* ---- 3.3.0 · progresso do motor: barra e Cancelar ---- */
+.progress .pbar{display:inline-block;width:120px;height:6px;border-radius:3px;background:#e5eaf0;overflow:hidden}.progress .pbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}.progress .pbar[hidden],.progress #progressCancel[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.progress .pbar i{transition:none}}
 </style></head><body>
 <aside id="rail" class="rail" aria-label="Navegação principal">
  <button type="button" class="rail-logo" data-tip="Estúdio de Rotas" aria-label="Estúdio de Rotas"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="6" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M7.7 6h7.8a3.8 3.8 0 0 1 0 7.6H8.5a3.8 3.8 0 0 0 0 7.6h7.8"/></svg></button>
@@ -1102,7 +1105,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <main id="mapWrap">
  <div id="map"></div>
  <div id="modeBar" class="modebar" hidden></div>
- <div id="progress" class="progress" hidden><span class="spin"></span><span id="progressText"></span></div>
+ <div id="progress" class="progress" hidden><span class="spin"></span><span id="progressText" aria-live="polite"></span><span id="progressBar" class="pbar" role="progressbar" aria-label="Andamento do cálculo" aria-valuemin="0" aria-valuemax="100" hidden><i></i></span><b id="progressPct" class="small"></b><button id="progressCancel" class="sm" data-act="motorCancel" hidden>Cancelar</button></div>
  <div id="metrics" class="metrics"></div>
 </main>
 <div id="toast" class="toast" aria-live="polite"></div>
@@ -1116,10 +1119,307 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 
 <script id="baseData" type="application/json">[]</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script id="workerSrc" type="text/plain">'use strict';
+/* ===================== Utilidades ===================== */
+const APP_VERSION='3.3.0';
+/* lotação padrão das viagens (2.8: 42 lugares) */
+const CAP_DEF=42;
+/* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
+const DIR_COLOR={IDA:'#2563eb',VOLTA:'#14b8a6'},DIR_INK={IDA:'#1d4ed8',VOLTA:'#0d9488'},IDLE_COLOR='#262b33',IDLE_DASH='9 7';
+const dirColor=d=>d==='VOLTA'?DIR_COLOR.VOLTA:DIR_COLOR.IDA;
+/* data de hoje no fuso do computador (AAAA-MM-DD) para nomes de arquivo */
+const todayIso=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function mixWhite(hex,f){const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||''));if(!m)return hex;const n=parseInt(m[1],16);return '#'+[n>>16&255,n>>8&255,n&255].map(v=>Math.round(v+(255-v)*f).toString(16).padStart(2,'0')).join('');}
+const VALHALLA='https://valhalla1.openstreetmap.de';
+const OSRM_HOSTS=['https://router.project-osrm.org','https://routing.openstreetmap.de/routed-car'];
+const NOMINATIM='https://nominatim.openstreetmap.org';
+const CDN={jszip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'};
+const PARACATU={lat:-17.2215,lon:-46.8745};
+const VIEWBOX='-47.05,-17.05,-46.70,-17.40';
+
+const $=id=>document.getElementById(id);
+const qsa=(s,el=document)=>[...el.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=(p='i')=>p+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const nf=(v,d=1)=>Number.isFinite(+v)&&v!==null&&v!==''?(+v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const clone=o=>JSON.parse(JSON.stringify(o));
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+function num(v){if(typeof v==='number')return v;const n=Number(String(v??'').trim().replace(',','.'));return Number.isFinite(n)?n:NaN;}
+
+/* ---- geodesia ---- */
+const R_EARTH=6371008.8;
+function distM(a,b){const t=Math.PI/180,x=(b.lat-a.lat)*t,y=(b.lon-a.lon)*t,h=Math.sin(x/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(y/2)**2;return 2*R_EARTH*Math.asin(Math.min(1,Math.sqrt(h)));}
+const distKm=(a,b)=>distM(a,b)/1000;
+const pt=(lat,lon)=>({lat,lon});
+const A2P=a=>({lat:a[0],lon:a[1]});
+function validLL(p){return !!p&&typeof p.lat==='number'&&typeof p.lon==='number'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180&&!(p.lat===0&&p.lon===0);}
+function lineKm(c){let s=0;for(let i=1;i<c.length;i++)s+=distM(A2P(c[i-1]),A2P(c[i]));return s/1000;}
+/* projeção local em metros (válida para a região de Paracatu) */
+const LAT0=-17.22,LON0=-46.87,KX=111320*Math.cos(LAT0*Math.PI/180),KY=110574;
+const XY=(lat,lon)=>[(lon-LON0)*KX,(lat-LAT0)*KY];
+const LLfromXY=(x,y)=>[LAT0+y/KY,LON0+x/KX];
+function segProj(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=t<0?0:t>1?1:t;const x=ax+t*dx,y=ay+t*dy;return{t,x,y,d:Math.hypot(px-x,py-y),len:Math.sqrt(l2)};}
+/* projeta um ponto numa linha [[lat,lon]]; devolve índice do segmento, t, distância e posição acumulada (m) */
+function projectOnLine(p,coords){const[px,py]=XY(p.lat,p.lon);let best=null,acc=0;for(let i=1;i<coords.length;i++){const[ax,ay]=XY(...coords[i-1]),[bx,by]=XY(...coords[i]);const r=segProj(px,py,ax,ay,bx,by);if(!best||r.d<best.d)best={i,t:r.t,d:r.d,s:acc+r.t*r.len};acc+=r.len;}return best;}
+/* geometria de polígonos (anel [[lon,lat],...]) */
+function pointInRing(lat,lon,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/((yj-yi)||1e-12)+xi))inside=!inside;}return inside;}
+function segsCross(a,b,c,d){const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);const d1=o(c,d,a),d2=o(c,d,b),d3=o(a,b,c),d4=o(a,b,d);return((d1>0)!==(d2>0))&&((d3>0)!==(d4>0));}
+function ringBBox(ring){let a=[Infinity,Infinity,-Infinity,-Infinity];for(const[x,y]of ring){a[0]=Math.min(a[0],x);a[1]=Math.min(a[1],y);a[2]=Math.max(a[2],x);a[3]=Math.max(a[3],y);}return a;}
+/* linha [[lat,lon]] cruza ou entra no anel? (ignora pontas dentro, tratadas à parte) */
+function lineHitsRing(coords,ring,bb=ringBBox(ring)){for(let i=0;i<coords.length;i++){const[la,lo]=coords[i];if(lo>=bb[0]&&lo<=bb[2]&&la>=bb[1]&&la<=bb[3]&&pointInRing(la,lo,ring))return true;if(i){const a=[coords[i-1][1],coords[i-1][0]],b=[lo,la];if(Math.max(a[0],b[0])<bb[0]||Math.min(a[0],b[0])>bb[2]||Math.max(a[1],b[1])<bb[1]||Math.min(a[1],b[1])>bb[3])continue;for(let k=1;k<ring.length;k++)if(segsCross(a,b,ring[k-1],ring[k]))return true;}}return false;}
+function circleRing(p,r=12,n=10){const out=[];const[cx,cy]=XY(p.lat,p.lon);for(let k=0;k<n;k++){const a=2*Math.PI*k/n,[la,lo]=LLfromXY(cx+r*Math.cos(a),cy+r*Math.sin(a));out.push([+lo.toFixed(7),+la.toFixed(7)]);}out.push(out[0]);return out;}
+/* faixa (corredor) em torno de uma polilinha [[lat,lon]], meia-largura w (m) */
+function corridorRing(coords,w=7){const P=coords.map(c=>XY(c[0],c[1]));if(P.length<2)return null;const left=[],right=[];for(let i=0;i<P.length;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)];let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;let ex=0,ey=0;if(i===0){ex=-dx*w;ey=-dy*w;}if(i===P.length-1){ex=dx*w;ey=dy*w;}left.push([P[i][0]-dy*w+ex,P[i][1]+dx*w+ey]);right.push([P[i][0]+dy*w+ex,P[i][1]-dx*w+ey]);}const ring=[...left,...right.reverse()].map(([x,y])=>{const[la,lo]=LLfromXY(x,y);return[+lo.toFixed(7),+la.toFixed(7)];});ring.push(ring[0]);return ring;}
+function ringCentroid(ring){let x=0,y=0;const n=ring.length-1||1;for(let i=0;i<n;i++){x+=ring[i][0];y+=ring[i][1];}return{lat:y/n,lon:x/n};}
+
+/* ---- polyline (precisão 5 ou 6) ---- */
+function decodePoly(str,prec=6){const f=10**prec,out=[];let i=0,lat=0,lon=0;while(i<str.length){let b,sh=0,res=0;do{b=str.charCodeAt(i++)-63;res|=(b&31)<<sh;sh+=5;}while(b>=32);lat+=(res&1)?~(res>>1):(res>>1);sh=0;res=0;do{b=str.charCodeAt(i++)-63;res|=(b&31)<<sh;sh+=5;}while(b>=32);lon+=(res&1)?~(res>>1):(res>>1);out.push([lat/f,lon/f]);}return out;}
+function encodePoly(pts,prec=6){const f=10**prec;let out='',pl=0,pn=0;const e=v=>{v=v<0?~(v<<1):(v<<1);let s='';while(v>=32){s+=String.fromCharCode((32|(v&31))+63);v>>=5;}return s+String.fromCharCode(v+63);};for(const[la,lo]of pts){const a=Math.round(la*f),b=Math.round(lo*f);out+=e(a-pl)+e(b-pn);pl=a;pn=b;}return out;}
+
+/* ---- tempo ---- */
+function timeToMin(t){const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'').trim());if(!m||+m[1]>23||+m[2]>59)return null;return +m[1]*60+(+m[2]);}
+function clock(min){if(!Number.isFinite(min))return '—';const r=Math.round(min),day=Math.floor(r/1440),c=((r%1440)+1440)%1440;return String(Math.floor(c/60)).padStart(2,'0')+':'+String(c%60).padStart(2,'0')+(day<0?' (dia ant.)':day>0?' (+1 dia)':'');}
+function dur(min){if(!Number.isFinite(min))return '—';const r=Math.round(min);return r>=60?Math.floor(r/60)+'h'+String(r%60).padStart(2,'0'):r+' min';}
+
+/* ---- rede: fila com intervalo mínimo por serviço (respeita a política de uso dos servidores públicos) ---- */
+const NETQ={};
+function queued(kind,gap,fn){const prev=NETQ[kind]||Promise.resolve();const p=prev.then(async()=>{try{return await fn();}finally{await sleep(gap);}});NETQ[kind]=p.catch(()=>{});return p;}
+async function fetchJSON(url,opt={},ms=30000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{...opt,signal:c.signal});const txt=await r.text();let j=null;try{j=JSON.parse(txt);}catch{}if(!r.ok){const e=new Error((j&&(j.error||j.message))||('HTTP '+r.status));e.status=r.status;e.code=j?.error_code;throw e;}if(j===null)throw new Error('resposta inválida do servidor');return j;}catch(e){if(e.name==='AbortError')throw new Error('tempo esgotado');if(e instanceof TypeError)throw new Error('falha de rede ou servidor bloqueado');throw e;}finally{clearTimeout(t);}}
+const SCRIPTS={};
+function loadScript(url){return SCRIPTS[url]??=new Promise((res,rej)=>{const s=document.createElement('script');s.src=url;s.onload=res;s.onerror=()=>{delete SCRIPTS[url];rej(new Error('não foi possível carregar '+url.split('/').pop()+' (verifique a internet)'));};document.head.append(s);});}
+function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};}
+/* 2.12.7: com a pasta do projeto conectada, o que a ferramenta exporta vai para a pasta, organizado por tipo (dlPath) —
+   antes ia para a pasta de downloads do navegador (que pode ser a raiz do Drive). Sem pasta, ou se falhar, baixa como antes. */
+function download(text,name,type){const blob=text instanceof Blob?text:new Blob([text],{type}),nm=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[–—]/g,'-').replace(/[^\x20-\x7E]/g,'_').replace(/[\\/:*?"<>|]+/g,'_');
+ if(SYNC.dir&&!SYNC.need&&!READONLY&&dlFolderOn()&&!/\.gs$/i.test(nm)){const path=dlPath(nm);saveInFolder(path,nm,blob).then(()=>toast('✓ Salvo na pasta do projeto: '+SYNC.name+' › '+path.join(' › ')+' › '+nm,'ok',7000)).catch(e=>{console.warn('pasta',e);dlBrowser(blob,nm);});return;}
+ dlBrowser(blob,nm);}
+function dlBrowser(blob,nm){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);}
+const dlFolderOn=()=>{try{return localStorage.getItem('rota-studio-dlpasta')!=='0';}catch{return true;}};
+function dlPath(n){const l=n.toLowerCase();if(/^campo_vistoria_/.test(l))return['campo','pacotes'];if(/\.(kml|kmz)$/.test(l))return['exportacoes','kml'];if(/\.gpx$|_gps\.txt$/.test(l))return['exportacoes','gps'];if(/\.(csv|xlsx)$/.test(l))return['exportacoes','planilhas'];if(/^relatorio_acompanhamento_/.test(l))return['exportacoes','relatorios'];if(/somente_leitura/.test(l))return['exportacoes','somente-leitura'];if(/\.md$/.test(l))return['inteligencia'];if(/\.json$/.test(l))return['04 Backups','dados'];if(/\.(html|zip|txt)$/.test(l))return['exportacoes','divulgacao'];return['exportacoes','outros'];}
+async function saveInFolder(path,nm,blob){let d=SYNC.dir;for(const p of path)d=await d.getDirectoryHandle(p,{create:true});await syncPut(d,nm,blob);}
+function htmlToText(h){if(!h)return '';if(!/[<&]/.test(h))return h.trim();const d=new DOMParser().parseFromString(String(h).replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi,'\n').replace(/<\/t[hd]>/gi,' '),'text/html');return (d.body.textContent||'').replace(/[ \t]+\n/g,'\n').replace(/\n{2,}/g,'\n').trim();}
+
+/* ===================== 3.3.0 — Motor de otimização (Reforma Fase C) =====================
+ Núcleo PURO: só números, índices e matrizes. Roda em dois lugares com o MESMO código: no Web Worker (bundle montado pelo build
+ com 00_prologo + 00_util + este arquivo + 43_methods + 39w_entrada) e, se o Worker não abrir, na própria página (adaptador inline,
+ em 39a_motor_adaptadores). Aqui NÃO entram DOM, rede, localStorage nem estado da ferramenta (o build recusa).
+ Comandos (motorExec): solve = ordem de uma lista (Held-Karp até 13 pontos, senão inserção + busca local); split = divisão em
+ veículos (C&W, corredores, varredura, k-médias) com a ordem de cada veículo; cluster = escolha dos pontos de embarque.
+ Determinismo (D1): semente (mulberry32) + orçamento por iterações; o tempo é só teto de segurança (cut:true). */
+const rng=a=>{a>>>=0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};};
+const seedOf=s=>{s=String(s);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
+/* iterações da busca (14+ pontos): calibradas para ficar perto do tempo de 1,6 s / 3 s da 3.2.0 (rate = iterações por ms); teto 400 */
+const IT_A=2400,IT_P=3.04;
+const motorIt=(m,ms)=>clamp(Math.round(ms*IT_A/Math.pow(Math.max(m,14),IT_P)),3,400);
+/* ---------- geometria da região (movida de 51b_regiao; o bairro da coerência e do agrupamento) ---------- */
+const REG_BORDA=150;
+const regDecode=p=>{const o=[];let la=0,lo=0;for(let i=0;i+1<p.length;i+=2){la+=p[i];lo+=p[i+1];o.push({lat:la/1e5,lon:lo/1e5});}return o;};
+const RINGC=new WeakMap();
+const regRing=b=>{if(!Array.isArray(b.poly))return null;let r=RINGC.get(b.poly);if(!r){r=regDecode(b.poly);RINGC.set(b.poly,r);}return r;};
+function regInRing(R,ll){let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a.lat>ll.lat)!==(b.lat>ll.lat)&&ll.lon<(b.lon-a.lon)*(ll.lat-a.lat)/(b.lat-a.lat)+a.lon)c=!c;}return c;}
+function regEdgeM(R,ll){const k=Math.cos(ll.lat*Math.PI/180),X=p=>(p.lon-ll.lon)*111320*k,Y=p=>(p.lat-ll.lat)*110540;let m=Infinity;for(let i=0,j=R.length-1;i<R.length;j=i++){const ax=X(R[j]),ay=Y(R[j]),dx=X(R[i])-ax,dy=Y(R[i])-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0;m=Math.min(m,Math.hypot(ax+t*dx,ay+t*dy));}return m;}
+/* 'in' dentro · 'borda' fora mas a ≤ 150 m da fronteira · 'fora' */
+function regGeo(b,ll){const R=regRing(b);if(R&&R.length>=3){if(regInRing(R,ll))return'in';return regEdgeM(R,ll)<=REG_BORDA?'borda':'fora';}const d=distM(b.c,ll),r=+b.raioM||300;return d<=r?'in':d<=r+REG_BORDA?'borda':'fora';}
+/* bairro de um ponto entre os ids mapeados (ids = os mapeados, na ordem do cadastro) */
+function bairroIn(ll,not,reg,ids){let best=null;for(const id of ids){if(id===not)continue;const b=reg.bairros[id];if(distM(b.c,ll)>(+b.raioM||300)+REG_BORDA)continue;const g=regGeo(b,ll);if(g==='fora')continue;const sc=(g==='in'?0:1e9)+(+b.raioM||300);if(!best||sc<best.sc)best={id,how:g,sc};}return best?{id:best.id,how:best.how}:{id:null,how:'fora'};}
+/* ---------- solver: caminho aberto 0 (origem) → 1..m → m+1 (fim), custos assimétricos ----------
+ custo = C estático (km/min/ocioso ponderados) + wPax · carga · T (passageiro-minuto). A carga só depende do
+ conjunto já visitado, então a programação dinâmica (Held-Karp) continua exata até 13 pontos livres. */
+function mkProblem(C,m,o={}){return{C,m,T:o.T||null,w:o.w||null,L0:o.L0||0,sgn:o.sgn||1,wPax:o.wPax||0,idle0:!!o.idle0,idleN:!!o.idleN};}
+function evalOrder(P,o){const{C,m,T,w,wPax}=P,lp=!!(wPax&&T&&w);let load=P.L0,prev=0,c=0;for(let i=0;i<=o.length;i++){const k=i<o.length?o[i]:m+1;c+=C[prev][k];if(lp&&!(prev===0&&P.idle0)&&!(k===m+1&&P.idleN))c+=wPax*load*T[prev][k];if(lp&&k<=m)load+=P.sgn*w[k];prev=k;}return c;}
+function heldKarpP(P){const{C,m,T,w,wPax}=P,lp=!!(wPax&&T&&w),N=1<<m,dp=new Float64Array(N*m).fill(Infinity),par=new Int8Array(N*m).fill(-1),ML=new Float64Array(N);
+ if(lp)for(let mask=1;mask<N;mask++){const lb=mask&-mask,j=31-Math.clz32(lb);ML[mask]=ML[mask^lb]+w[j+1];}
+ const lc=(mask,a,b)=>lp?wPax*(P.L0+P.sgn*ML[mask])*T[a][b]:0;
+ for(let j=0;j<m;j++)dp[(1<<j)*m+j]=C[0][j+1]+(P.idle0?0:lc(0,0,j+1));
+ for(let mask=1;mask<N;mask++)for(let j=0;j<m;j++){if(!(mask&(1<<j)))continue;const v=dp[mask*m+j];if(v===Infinity)continue;for(let k=0;k<m;k++){if(mask&(1<<k))continue;const nm=mask|(1<<k),nv=v+C[j+1][k+1]+lc(mask,j+1,k+1);if(nv<dp[nm*m+k]){dp[nm*m+k]=nv;par[nm*m+k]=j;}}}
+ const full=N-1;let best=Infinity,bj=-1;for(let j=0;j<m;j++){const v=dp[full*m+j]+C[j+1][m+1]+(P.idleN?0:lc(full,j+1,m+1));if(v<best){best=v;bj=j;}}const o=[];let mask=full,j=bj;while(j>=0){o.push(j+1);const p=par[mask*m+j];mask^=1<<j;j=p;}return o.reverse();}
+function cheapestInsertionP(P){const m=P.m,o=[],rest=[...Array(m)].map((_,i)=>i+1);while(rest.length){let best=null;for(const x of rest)for(let p=0;p<=o.length;p++){o.splice(p,0,x);const c=evalOrder(P,o);o.splice(p,1);if(!best||c<best.c)best={x,p,c};}o.splice(best.p,0,best.x);rest.splice(rest.indexOf(best.x),1);}return o;}
+function localSearchP(P,o){let cost=evalOrder(P,o),improved=true,guard=0;while(improved&&guard++<200){improved=false;
+  for(let len=1;len<=3;len++)for(let i=0;i+len<=o.length;i++){const seg=o.slice(i,i+len),rest=[...o.slice(0,i),...o.slice(i+len)];for(let p=0;p<=rest.length;p++){if(p===i)continue;for(const s of[seg,len>1?[...seg].reverse():null]){if(!s)continue;const cand=[...rest.slice(0,p),...s,...rest.slice(p)];const c=evalOrder(P,cand);if(c<cost-1e-9){o=cand;cost=c;improved=true;break;}}if(improved)break;}if(improved)break;}
+  if(improved)continue;
+  for(let i=0;i<o.length-1&&!improved;i++)for(let k=i+1;k<o.length;k++){const cand=[...o.slice(0,i),...o.slice(i,k+1).reverse(),...o.slice(k+1)];const c=evalOrder(P,cand);if(c<cost-1e-9){o=cand;cost=c;improved=true;break;}}}
+ return o;}
+/* 3.3.0: sem Math.random e sem relógio no resultado — semente + número de iterações; tmax (ms) só protege contra máquina lenta */
+function solveP(P,it=400,seed=1,tmax=Infinity){const m=P.m;if(m===0)return{ord:[],cut:false};if(m===1)return{ord:[1],cut:false};if(m<=13)return{ord:heldKarpP(P),cut:false};let best=localSearchP(P,cheapestInsertionP(P)),bc=evalOrder(P,best),cut=false;const rnd=rng(seed),t0=performance.now();let k=0;
+ while(k++<it){if(performance.now()-t0>tmax){cut=true;break;}const o=[...best];const n=o.length,a=1+Math.floor(rnd()*(n/3)),b=a+1+Math.floor(rnd()*(n/3)),c=b+1+Math.floor(rnd()*Math.max(1,n-b-1));if(c>=n)continue;const cand=localSearchP(P,[...o.slice(0,a),...o.slice(b,c),...o.slice(a,b),...o.slice(c)]);const cc=evalOrder(P,cand);if(cc<bc-1e-9){best=cand;bc=cc;}}return{ord:best,cut};}
+/* ---------- objetivos (pesos em km ou minutos-equivalentes) ----------
+ idle: menor KM, ocioso pesa (1+λ)            → fluxo “Otimizar a partir da garagem”
+ time: menor tempo de rota + 20% do tempo médio a bordo, ocioso pesa pouco
+ bal : tempo de rota + ocioso em minutos (0,5+λ) + 20% do tempo médio a bordo (mesmo critério da recomendação) */
+const OBJ={idle:lam=>({wKm:1,wMin:0,wIdleKm:1+lam,wIdleMin:0,wRide:0}),time:()=>({wKm:0,wMin:1,wIdleKm:0,wIdleMin:0.25,wRide:0.2}),bal:lam=>({wKm:0,wMin:1,wIdleKm:0,wIdleMin:0.5+lam,wRide:0.2}),path:()=>({wKm:0,wMin:1,wIdleKm:0,wIdleMin:0.25,wRide:0})};
+const paxW=s=>s.pax?.length||1;
+const rowsOf=(f,N)=>[...Array(N)].map((_,i)=>f.subarray(i*N,(i+1)*N));
+/* matrizes C/T da ordem de uma lista (mesma conta do orderStops da 3.2.0). A = {G, op(i,k)→[km p/ otimizar, km esperado, min], idle(i,k)→[km,min]};
+   ids = nós dos pontos livres; iSrc/iSink = nós de origem/fim (-1 = sem: vale o ocioso pela garagem) */
+function orderP(A,o){const ids=o.ids,m=ids.length,N=m+2,Cf=new Float64Array(N*N),Tf=new Float64Array(N*N),C=rowsOf(Cf,N),T=rowsOf(Tf,N),obj=o.obj;
+ const node=k=>k===0?o.iSrc:k===m+1?o.iSink:ids[k-1],isStop=k=>(k>=1&&k<=m)||(k===m+1&&o.lastStop);
+ for(let a=0;a<=m;a++)for(let b=1;b<=m+1;b++){if(a===b||(a===0&&b===m+1))continue;
+  if(a===0&&o.iSrc<0){if(o.idleOut&&A.G>=0){const[km,mn]=A.idle(A.G,node(b));C[a][b]=obj.wIdleKm*km+obj.wIdleMin*mn;}continue;}
+  if(b===m+1&&o.iSink<0){if(o.idleBack&&A.G>=0){const[km,mn]=A.idle(node(a),A.G);C[a][b]=obj.wIdleKm*km+obj.wIdleMin*mn;}continue;}
+  const[kp,,mn]=A.op(node(a),node(b)),t=mn+(isStop(b)?o.dwell:0);C[a][b]=obj.wKm*kp+obj.wMin*t;T[a][b]=t;}
+ const sgn=o.sgn,tot=o.tot,P=mkProblem(C,m,{T,w:[0,...o.w,0],L0:sgn>0?o.w0:tot-o.w0,sgn,wPax:obj.wRide?obj.wRide/Math.max(1,tot):0,idle0:o.iSrc<0,idleN:o.iSink<0});P.Cf=Cf;P.Tf=Tf;return P;}
+/* indicadores estimados de uma sequência, sem a caminhada (a caminhada lê os passageiros: fica na thread principal — walkKpi) */
+function evalCore(A,iS,iE,items,o){const nodes=[];if(iS>=0)nodes.push({i:iS});items.forEach(s=>nodes.push({i:s.i,w:s.w}));if(iE>=0)nodes.push({i:iE});
+ let kmOp=0,t=0;const tl=[];nodes.forEach((n,k)=>{if(k){const v=A.op(nodes[k-1].i,n.i);kmOp+=v[1];t+=v[2];}const arr=t;if(n.w!=null)t+=o.dwell;tl.push({arr,dep:t});});
+ const routeMin=nodes.length>1?tl.at(-1).arr-tl[0].dep:0;let kmIdle=0,idleMin=0;if(A.G>=0&&nodes.length){if(o.idleOut){const[a,b]=A.idle(A.G,nodes[0].i);kmIdle+=a;idleMin+=b;}if(o.idleBack){const[a,b]=A.idle(nodes.at(-1).i,A.G);kmIdle+=a;idleMin+=b;}}
+ let sw=0,swt=0,maxRide=0;nodes.forEach((n,k)=>{if(n.w==null)return;const ride=Math.max(0,o.vol?tl[k].arr-tl[0].dep:tl.at(-1).arr-tl[k].dep);sw+=n.w;swt+=n.w*ride;maxRide=Math.max(maxRide,ride);});
+ const kmTot=kmOp+kmIdle,avgRide=sw?swt/sw:0;return{stops:items.length,kmOp,kmIdle,kmTot,idlePct:kmTot?kmIdle/kmTot*100:0,routeMin,idleMin,avgRide,maxRide,pax:sw,score:routeMin+(0.5+o.lam)*idleMin+0.2*avgRide};}
+/* comando solve: C/T chegam em buffers planos (m+2)² */
+function solveCmd(p){const N=p.m+2,P=mkProblem(rowsOf(p.Cf,N),p.m,{T:rowsOf(p.Tf,N),w:p.w,L0:p.L0,sgn:p.sgn,wPax:p.wPax,idle0:p.idle0,idleN:p.idleN});const r=solveP(P,p.it,p.seed,p.tmax),cur=[...Array(p.m)].map((_,i)=>i+1);return{ord:r.ord,cost:evalOrder(P,r.ord),curCost:evalOrder(P,cur),cut:r.cut};}
+/* ---------- divisão em veículos ---------- */
+const SCN_WARN_MIN=3;
+/* veículo que junta corredores opostos (lados diferentes do destino/origem): ângulo ocupado > 120° entre os pontos a mais de 1,5 km */
+function mixCorr(list,hub){if(!validLL(hub))return false;const A=list.filter(s=>validLL(s)&&distM(s,hub)>1500).map(s=>Math.atan2(s.lat-hub.lat,(s.lon-hub.lon)*Math.cos(hub.lat*Math.PI/180))).sort((a,b)=>a-b);if(A.length<2)return false;let gap=A[0]+2*Math.PI-A.at(-1);for(let i=1;i<A.length;i++)gap=Math.max(gap,A[i]-A[i-1]);return 2*Math.PI-gap>Math.PI*2/3;}
+const scnScore=(k,lam)=>k.routeMin+(0.5+lam)*k.idleMin+0.2*k.avgRide+(k.warn||0)*SCN_WARN_MIN;
+const denseA=p=>{const dn=p.dn,K=p.K,Kp=p.Kp,M=p.M,G=p.iG,oK=p.oK,oM=p.oM,bK=p.bK,bM=p.bM;return{G,op:(i,k)=>[Kp[i*dn+k],K[i*dn+k],M[i*dn+k]],idle:(i,k)=>i===G?[oK[k],oM[k]]:[bK[i],bM[i]]};};
+/* corpo do splitRows da 3.2.0 sobre matrizes densas (nós 0..n-1 = os pontos da lista base; depois origem, fim e garagem, se houver) */
+function splitCore(p,prog){const n=p.n,dn=p.dn,M=p.M,vol=p.dir==='VOLTA',lam=p.lam,cap=p.cap,lim=p.lim,hub={lat:p.hub[0],lon:p.hub[1]},A=denseA(p),obj=OBJ.bal(lam),eo={dwell:p.dwell,idleOut:p.idleOut,idleBack:p.idleBack,vol,lam};
+ const items=[...Array(n)].map((_,i)=>({i,lat:p.lat[i],lon:p.lon[i],n:p.w[i]})),iH=vol?p.iS:p.iE,out=[];let bud=500,cut=false,done=0;
+ const say=t=>{done++;prog&&prog(Math.round(100*done/(done+3)),t);};
+ const order=g=>{const ids=g.map(x=>x.i),P=orderP(A,{ids,iSrc:p.iS,iSink:p.iE,lastStop:false,w:g.map(x=>x.n),tot:g.reduce((a,x)=>a+x.n,0),w0:0,sgn:vol?-1:1,obj,dwell:p.dwell,idleOut:p.idleOut,idleBack:p.idleBack});
+  const r=solveP(P,motorIt(ids.length,bud),seedOf(p.seed+'|'+ids.join(',')),3*bud+50);if(r.cut)cut=true;const ord=r.ord.map(k=>ids[k-1]);return{ord,core:evalCore(A,p.iS,p.iE,ord.map(i=>({i,w:items[i].n})),eo)};};
+ const mkRow=(id,nm,groups,method)=>{bud=Math.max(40,Math.min(500,Math.round(3000/groups.length)));const veh=groups.map(order);say(nm+' — '+groups.length+' veículos');return{id,nm,method,mix:terrMix(groups),groups:groups.map(g=>g.map(x=>x.i)),ord:veh.map(v=>v.ord),core:veh.map(v=>v.core),loads:groups.map(g=>g.reduce((a,s)=>a+s.n,0))};};
+ const ok=row=>!lim||row.core.every(k=>k.maxRide<=lim+0.5);
+ /* Clarke & Wright: o número de veículos sai das restrições (lotação e tempo a bordo) */
+ const w=p.w,cost=(a,b)=>M[a*dn+b],toHub=a=>iH>=0?M[a*dn+iH]:0,fromHub=a=>iH>=0?M[iH*dn+a]:0,idle=a=>p.iG>=0?(0.5+lam)*(vol?p.bM[a]:p.oM[a]):0;
+ let R=cwRoutes(n,{cap,lim:lim||Infinity,w,dwell:p.dwell,dir:p.dir,cost,toHub,fromHub,idle});if(p.kWant>1&&R.length!==p.kWant)R=null;
+ if(R&&R.length>1){const groups=R.map(x=>x.map(i=>items[i]));let row=mkRow('split-cw','Economias (Clarke & Wright)',groups,'cw');if(row.mix){const t=mkRow('split-cw','Economias (Clarke & Wright)',untangle(groups,cap).filter(g=>g.length),'cw');if(t.mix<row.mix&&ok(t))row=t;}out.push(row);}
+ /* varredura e k-médias: menor k que respeita o tempo a bordo — começa perto da frota do C&W */
+ const k0=Math.max(2,p.kMin,R&&R.length>1?R.length-2:0),ks=p.kWant>1?[p.kWant]:[...Array(Math.max(0,Math.min(k0+5,n)-k0+1))].map((_,i)=>k0+i);
+ for(const meth of['corr','sweep','kmeans']){let row=null;for(const k of ks){if(k>n)break;const P=meth==='corr'?corrPartition(items,k,cap,hub,p.dir):meth==='sweep'?sweepPartition(items,k,cap,hub,p.dir):kmeansPartition(items,k,cap,hub,p.dir);if(!P)continue;row=mkRow('split-'+meth,meth==='corr'?'Corredores até o destino':meth==='sweep'?'Setores (varredura)':'Agrupamento geográfico',P.groups,meth);if(ok(row))break;}if(row)out.push(row);}
+ /* partições iguais viram uma linha só (“igual a”) */
+ const sig=x=>x.ord.map(o=>[...o].sort((a,b)=>a-b).join(',')).sort().join('|'),uniq=[];for(const x of out){const d=uniq.find(y=>sig(y)===sig(x));if(d)(d.also=d.also||[]).push(x.nm);else uniq.push(x);}
+ return{rows:uniq.filter(x=>!x.ord.some(o=>mixCorr(o.map(i=>items[i]),hub))),cut};}
+/* ---------- escolha dos pontos de embarque (miolo do clusterStops da 3.2.0) ---------- */
+const CL_BONUS={vig:0.75,rota:0.4,base:0.3,pax:0};
+const CL_KINDS=['vig','rota','base','pax'];
+function clusterCore(p,prog){const n=p.n,radius=p.radius,mode=p.mode,PX=[...Array(n)].map((_,i)=>[p.PX[2*i],p.PX[2*i+1]]),say=(f,t)=>prog&&prog(f,t);
+ const DEC=p.decl.map(id=>id?{id,b:p.reg.bairros[id]}:null),regOn=DEC.some(Boolean),cands=[];
+ say(2,'Calculando a cobertura dos candidatos…');
+ for(let ci=0;ci<p.nc;ci++){const c={ci,x:p.cx[ci],y:p.cy[ci],lat:p.clat[ci],lon:p.clon[ci],kind:CL_KINDS[p.ck[ci]],pref:!!p.cp[ci],fenced:!!p.cf[ci]};let ob;
+  const jump=i=>{const D=DEC[i];if(!D)return false;if(ob===undefined)ob=bairroIn(c,undefined,p.reg,p.reg.ids);return !!ob.id&&ob.how==='in'&&ob.id!==D.id&&regGeo(D.b,c)==='fora';};
+  const cov=[],dd=[];for(let i=0;i<n;i++){const d=Math.hypot(PX[i][0]-c.x,PX[i][1]-c.y);if(d<=radius&&!(regOn&&jump(i))){cov.push(i);dd.push(d);}}if(!cov.length)continue;c.cov=cov;c.dd=dd;cands.push(c);
+  if(ci%500===499)say(2+Math.round(48*ci/p.nc),'Calculando a cobertura dos candidatos…');}
+ say(50,'Escolhendo os pontos de embarque…');
+ const covered=new Uint8Array(n);let left=n;const chosen=[];
+ const pick=(allowF,ok)=>{let best=null;for(const c of cands){if(c.used||(c.fenced&&!allowF)||!ok(c))continue;let m=0,sd=0;for(let k=0;k<c.cov.length;k++)if(!covered[c.cov[k]]){m++;sd+=c.dd[k];}if(!m)continue;const sc=m+CL_BONUS[c.kind]+(c.pref?.5:0)-(sd/m)/radius*0.5;if(!best||sc>best.sc)best={c,sc};}return best&&best.c;};
+ const take=c=>{c.used=true;chosen.push(c);for(const i of c.cov)if(!covered[i]){covered[i]=1;left--;}};
+ const strict=mode!=='free',isV=c=>c.kind==='vig';let gap=0;
+ if(strict){let c;while(left&&(c=pick(false,isV)))take(c);gap=left;}
+ const okNew=mode==='base'?(c=>c.kind==='pax'):(()=>true);{let c;while(left&&(c=pick(false,okNew)||pick(true,okNew)))take(c);}
+ say(75,'Trocando pontos redundantes…');
+ const setOf=c=>c.set||(c.set=new Set(c.cov));const coveredBy=(i,except)=>chosen.some(o=>!except.includes(o)&&setOf(o).has(i));const movable=c=>!strict||!isV(c);
+ let again=true,guard=0;while(again&&guard++<60){again=false;
+  for(const c of[...chosen].sort((a,b)=>(a.cov.length+CL_BONUS[a.kind])-(b.cov.length+CL_BONUS[b.kind]))){if(chosen.length>1&&movable(c)&&c.cov.every(i=>coveredBy(i,[c]))){chosen.splice(chosen.indexOf(c),1);c.used=false;again=true;}}
+  outer:for(let a=0;a<chosen.length;a++)for(let b=a+1;b<chosen.length;b++){const A=chosen[a],B=chosen[b];if(!movable(A)||!movable(B)||Math.hypot(A.x-B.x,A.y-B.y)>2*radius)continue;const U=[...new Set([...A.cov,...B.cov])].filter(i=>!coveredBy(i,[A,B]));if(!U.length)continue;let mnx=Infinity,mxx=-Infinity,mny=Infinity,mxy=-Infinity;for(const i of U){mnx=Math.min(mnx,PX[i][0]);mxx=Math.max(mxx,PX[i][0]);mny=Math.min(mny,PX[i][1]);mxy=Math.max(mxy,PX[i][1]);}
+   let best=null;for(const x of cands){if(x.used||x.fenced||(strict&&(isV(x)||!okNew(x)))||x.x<mxx-radius||x.x>mnx+radius||x.y<mxy-radius||x.y>mny+radius)continue;const st=setOf(x);if(!U.every(i=>st.has(i)))continue;let sd=0;for(const i of U)sd+=Math.hypot(PX[i][0]-x.x,PX[i][1]-x.y);const sc=CL_BONUS[x.kind]+(x.pref?.5:0)-(sd/U.length)/radius*0.5;if(!best||sc>best.sc)best={x,sc};}
+   if(best){A.used=B.used=false;chosen.splice(b,1);chosen.splice(a,1);best.x.used=true;chosen.push(best.x);again=true;break outer;}}}
+ say(92,'Ligando cada passageiro ao ponto mais perto…');
+ /* cada passageiro vai para o ponto mais próximo — com prioridade da base, o ponto padrão dentro do raio vence */
+ const G=chosen.map(c=>({c})),assign=new Int32Array(n).fill(-1);for(let i=0;i<n;i++){let b=null,bd=Infinity;const pool=strict?G.filter(g=>isV(g.c)&&Math.hypot(PX[i][0]-g.c.x,PX[i][1]-g.c.y)<=radius):[];for(const g of(pool.length?pool:G)){const d=Math.hypot(PX[i][0]-g.c.x,PX[i][1]-g.c.y);if(d<bd){bd=d;b=g;}}if(b)assign[i]=G.indexOf(b);}
+ return{chosen:chosen.map(c=>c.ci),assign,gap};}
+/* ---------- despachante (usado pelo Worker e pelo adaptador inline) ---------- */
+function motorExec(cmd,p,prog){
+ if(cmd==='solve')return solveCmd(p);
+ if(cmd==='split')return splitCore(p,prog);
+ if(cmd==='cluster')return clusterCore(p,prog);
+ if(cmd==='boom')throw new Error('falha de teste do motor');
+ throw new Error('comando desconhecido: '+cmd);}
+/* buffers que podem ir como transferíveis (sem cópia) numa mensagem */
+function motorTransfer(o){const b=[];(function w(x,d){if(!x||typeof x!=='object'||d>3)return;if(ArrayBuffer.isView(x)){if(!b.includes(x.buffer))b.push(x.buffer);return;}for(const k of Object.keys(x))w(x[k],d+1);})(o,0);return b;}
+/* ===================== 2.9 — métodos de roteirização de fretamento =====================
+ Usados nos Cenários (paradas já definidas) e no assistente de importação (endereços dos passageiros):
+ · Varredura (sweep): setores por ângulo em volta do destino/garagem — clássico “cluster-first, route-second”.
+ · Agrupamento geográfico com lotação (k-médias capacitado): grupos compactos que respeitam a lotação.
+ · Economias de Clarke & Wright: começa com um veículo por ponto e junta as rotas que mais economizam,
+   respeitando lotação e tempo máximo a bordo — define sozinho quantos veículos são necessários.
+ · Varredura até o destino (1 veículo): começa no ponto mais distante do destino e contorna a cidade num só sentido,
+   como no planejamento manual — os Cenários traçam e medem para comparar com a ordem ótima. */
+const fleetHub=r=>(r.dir==='VOLTA'?r.start:r.end)||garageNode()||PARACATU;
+const wOf=x=>x.pax?.length||x.n||1;
+const geoKm=(a,b)=>distKm(a,b)*1.3;
+/* comprimento estimado (km) de um grupo atendido por um veículo: inserção mais barata, terminando (IDA) ou começando (VOLTA) no hub */
+function groupKm(list,hub,dir){if(!list.length)return 0;const ida=dir!=='VOLTA',seq=[];
+ for(const p of[...list].sort((a,b)=>geoKm(b,hub)-geoKm(a,hub))){let bi=0,bc=Infinity;for(let i=0;i<=seq.length;i++){const a=i?seq[i-1]:(ida?null:hub),b=i<seq.length?seq[i]:(ida?hub:null);const c=(a?geoKm(a,p):0)+(b?geoKm(p,b):0)-(a&&b?geoKm(a,b):0);if(c<bc){bc=c;bi=i;}}seq.splice(bi,0,p);}
+ let km=0;const all=ida?[...seq,hub]:[hub,...seq];for(let i=1;i<all.length;i++)km+=geoKm(all[i-1],all[i]);return km;}
+function partScore(groups,hub,dir,cap){const km=groups.map(g=>groupKm(g,hub,dir)),loads=groups.map(g=>g.reduce((a,x)=>a+wOf(x),0));const over=loads.reduce((a,l)=>a+Math.max(0,l-cap),0);
+ return{km,loads,over,score:km.reduce((a,b)=>a+b,0)+Math.max(...km)*0.6+over*50};}
+/* varredura angular em volta do hub (todas as rotações; fecha o setor ao atingir a cota de passageiros) */
+function sweepPartition(items,k,cap,hub,dir){const total=items.reduce((a,x)=>a+wOf(x),0),sorted=items.map(s=>({s,a:Math.atan2(s.lat-hub.lat,(s.lon-hub.lon)*Math.cos(hub.lat*Math.PI/180))})).sort((a,b)=>a.a-b.a);let best=null;
+ for(let rot=0;rot<Math.min(sorted.length,60);rot++){const arr=[...sorted.slice(rot),...sorted.slice(0,rot)].map(x=>x.s);const groups=[];let g=[],load=0,left=total;
+  for(let i=0;i<arr.length;i++){const target=left/(k-groups.length);g.push(arr[i]);load+=wOf(arr[i]);const rem=arr.length-i-1;if(groups.length<k-1&&(load>=target-0.5||load+wOf(arr[i+1]||{})>cap)&&rem>=k-groups.length-1){groups.push(g);left-=load;g=[];load=0;}}
+  if(g.length)groups.push(g);if(groups.length!==k)continue;const sc=partScore(groups,hub,dir,cap);if(!best||sc.score<best.score)best={groups,...sc};}
+ return best&&{...best,method:'sweep'};}
+/* 2.18 — corredores até o destino: setores da varredura angular em volta do destino viram sementes; k-médias com lotação numa
+   distância que soma posição e direção (passageiros do mesmo corredor de acesso ficam juntos); depois trocas/mudanças entre
+   vizinhos (untangle) tiram pontos isolados que caíam no território de outro veículo. */
+function corrPartition(items,k,cap,hub,dir){if(items.length<k)return null;const sw=sweepPartition(items,k,cap,hub,dir);if(!sw)return null;
+ const h=XY(hub.lat,hub.lon),P=items.map(x=>XY(x.lat,x.lon)),W=items.map(wOf),ang=p=>Math.atan2(p[1]-h[1],p[0]-h[0]),R=P.map(p=>Math.hypot(p[0]-h[0],p[1]-h[1])),rm=R.reduce((a,b)=>a+b,0)/R.length||1;
+ const at=new Map(items.map((x,i)=>[x,i]));let C=sw.groups.map(g=>{let x=0,y=0,w=0;for(const s of g){const i=at.get(s);x+=P[i][0]*W[i];y+=P[i][1]*W[i];w+=W[i];}return[x/w,y/w];});
+ const dist=(i,c)=>{let da=Math.abs(ang(P[i])-ang(c));if(da>Math.PI)da=2*Math.PI-da;return Math.hypot(P[i][0]-c[0],P[i][1]-c[1])+0.6*rm*da;};
+ let na=null;for(let it=0;it<15;it++){const load=new Array(k).fill(0),D=P.map((_,i)=>C.map(c=>dist(i,c))),ord=P.map((_,i)=>i).sort((a,b)=>{const ra=[...D[a]].sort((x,y)=>x-y),rb=[...D[b]].sort((x,y)=>x-y);return((rb[1]??0)-rb[0])-((ra[1]??0)-ra[0]);}),nx=new Array(P.length);
+  for(const i of ord){const pref=C.map((_,c)=>c).sort((a,b)=>D[i][a]-D[i][b]);const c=pref.find(c=>load[c]+W[i]<=cap)??pref[0];nx[i]=c;load[c]+=W[i];}
+  const same=na&&na.every((v,i)=>v===nx[i]);na=nx;C=C.map((c,ci)=>{let x=0,y=0,w=0;P.forEach((p,i)=>{if(na[i]===ci){x+=p[0]*W[i];y+=p[1]*W[i];w+=W[i];}});return w?[x/w,y/w]:c;});if(same)break;}
+ const groups=untangle(C.map((_,c)=>items.filter((_,i)=>na[i]===c)),cap).filter(g=>g.length);if(groups.length!==k)return null;return{groups,...partScore(groups,hub,dir,cap),method:'corr'};}
+/* trocas locais entre veículos: muda o ponto que está bem mais perto do centro de outro veículo (se couber) e troca pares que encurtam os dois */
+function untangle(groups,cap){const G=groups.map(g=>[...g]),cen=g=>{let x=0,y=0,w=0;for(const s of g){const p=XY(s.lat,s.lon),q=wOf(s);x+=p[0]*q;y+=p[1]*q;w+=q;}return w?[x/w,y/w]:null;},d=(s,c)=>{const p=XY(s.lat,s.lon);return Math.hypot(p[0]-c[0],p[1]-c[1]);},ld=g=>g.reduce((a,s)=>a+wOf(s),0);
+ for(let pass=0;pass<6;pass++){let moved=false;const C=G.map(cen);
+  for(let a=0;a<G.length;a++)for(const s of [...G[a]]){if(G[a].length<2)break;let best=-1,bd=d(s,C[a])*0.8;for(let b=0;b<G.length;b++){if(b===a||!C[b])continue;const db=d(s,C[b]);if(db<bd&&ld(G[b])+wOf(s)<=cap){bd=db;best=b;}}if(best>=0){G[a].splice(G[a].indexOf(s),1);G[best].push(s);moved=true;}}
+  for(let a=0;a<G.length;a++)for(let b=a+1;b<G.length;b++){const Ca=cen(G[a]),Cb=cen(G[b]);if(!Ca||!Cb)continue;for(const x of [...G[a]])for(const y of [...G[b]]){if(!G[a].includes(x)||!G[b].includes(y))continue;if(d(x,Cb)+d(y,Ca)<0.85*(d(x,Ca)+d(y,Cb))&&ld(G[a])-wOf(x)+wOf(y)<=cap&&ld(G[b])-wOf(y)+wOf(x)<=cap){G[a][G[a].indexOf(x)]=y;G[b][G[b].indexOf(y)]=x;moved=true;}}}
+  if(!moved)break;}return G;}
+/* pontos que estão no território de outro veículo: o centro de outro veículo fica a menos de 80% da distância ao centro do seu */
+function terrMix(groups){const C=groups.map(g=>{let x=0,y=0,n=0;for(const s of g){const p=XY(s.lat,s.lon);x+=p[0];y+=p[1];n++;}return n?[x/n,y/n]:null;});let m=0;
+ groups.forEach((g,a)=>{for(const s of g){const p=XY(s.lat,s.lon),da=Math.hypot(p[0]-C[a][0],p[1]-C[a][1]);if(C.some((c,b)=>b!==a&&c&&Math.hypot(p[0]-c[0],p[1]-c[1])<0.8*da))m++;}});return m;}
+/* k-médias com lotação: centros iniciais pelo mais distante, atribuição por “arrependimento” (quem perde mais se não for para o centro mais perto escolhe primeiro) */
+function kmeansPartition(items,k,cap,hub,dir){if(items.length<k)return null;const P=items.map(x=>XY(x.lat,x.lon)),W=items.map(wOf);let best=null;
+ const tries=[0,1,2,3].map(t=>{const C=[];const h=XY(hub.lat,hub.lon);let i0=0,bd=-1;P.forEach((p,i)=>{const d=Math.hypot(p[0]-h[0],p[1]-h[1])+(t?((i*7919+t*104729)%97):0);if(d>bd){bd=d;i0=i;}});C.push([...P[i0]]);
+  while(C.length<k){let bi=0,bv=-1;P.forEach((p,i)=>{const d=Math.min(...C.map(c=>Math.hypot(p[0]-c[0],p[1]-c[1])))*(1+((i*31+t*17)%5)/40);if(d>bv){bv=d;bi=i;}});C.push([...P[bi]]);}return C;});
+ for(const C0 of tries){let C=C0.map(c=>[...c]),asg=null;
+  for(let it=0;it<20;it++){const D=P.map(p=>C.map(c=>Math.hypot(p[0]-c[0],p[1]-c[1])));const ord=P.map((_,i)=>i).sort((a,b)=>{const ra=[...D[a]].sort((x,y)=>x-y),rb=[...D[b]].sort((x,y)=>x-y);return((rb[1]??0)-rb[0])-((ra[1]??0)-ra[0]);});
+   const assign=ord=>{const load=new Array(k).fill(0),na=new Array(P.length);let over=0,dist=0;for(const i of ord){const pref=D[i].map((d,c)=>c).sort((a,b)=>D[i][a]-D[i][b]);let c=pref.find(c=>load[c]+W[i]<=cap);if(c==null){c=pref[0];over+=W[i];}na[i]=c;load[c]+=W[i];dist+=D[i][c];}return{na,load,over,dist};};
+   let A=assign(ord);if(A.over){const B=assign([...ord].sort((a,b)=>W[b]-W[a]));if(B.over<A.over||(B.over===A.over&&B.dist<A.dist))A=B;}const{na,load}=A;
+   for(let c=0;c<k;c++)if(!na.includes(c)){const far=ord.find(i=>na.filter(x=>x===na[i]).length>1);if(far!=null){load[na[far]]-=W[far];na[far]=c;load[c]+=W[far];}}
+   const same=asg&&asg.every((v,i)=>v===na[i]);asg=na;C=C.map((c,ci)=>{let sx=0,sy=0,sw=0;P.forEach((p,i)=>{if(asg[i]===ci){sx+=p[0]*W[i];sy+=p[1]*W[i];sw+=W[i];}});return sw?[sx/sw,sy/sw]:c;});if(same)break;}
+  const groups=[...Array(k)].map((_,c)=>items.filter((_,i)=>asg[i]===c));if(groups.some(g=>!g.length))continue;const sc=partScore(groups,hub,dir,cap);if(!best||sc.score<best.score)best={groups,...sc};}
+ return best&&{...best,method:'kmeans'};}
+const PART_NAME={corr:'Corredores até o destino (setores + agrupamento + trocas entre vizinhos)',sweep:'Setores a partir do destino (varredura)',kmeans:'Agrupamento geográfico com lotação (k-médias)',cw:'Economias de Clarke & Wright'};
+/* melhor divisão em k veículos entre varredura e k-médias (estimativa por distância × 1,3) */
+function bestPartition(items,k,cap,hub,dir){const co=corrPartition(items,k,cap,hub,dir),c=[sweepPartition(items,k,cap,hub,dir),kmeansPartition(items,k,cap,hub,dir)].filter(Boolean).sort((a,b)=>a.score-b.score);
+ /* 2.18.1: corredores até o destino é o padrão; só perde se deixar gente acima da lotação e outra divisão não */
+ if(co&&!(co.over>0&&c[0]&&!(c[0].over>0)))return{...co,alt:c};return c.length?{...c[0],alt:[co,...c.slice(1)].filter(Boolean)}:null;}
+/* Clarke & Wright (economias) para fretamento: rotas abertas que terminam no destino (IDA) ou começam nele (VOLTA).
+   cost(a,b) = minutos entre os pontos; toHub(i)/fromHub(i) = minutos até/de o destino; idle(i) = custo do ocioso até o 1º ponto (IDA) ou do último até a garagem (VOLTA).
+   Junta a rota que termina em i com a que começa em j se couber na lotação e no tempo máximo a bordo. */
+function cwRoutes(n,o){const cap=o.cap||Infinity,lim=o.lim||Infinity,w=o.w,dw=o.dwell||0,ida=o.dir!=='VOLTA';
+ /* trabalha sempre como IDA: na VOLTA os custos são invertidos e as rotas, viradas no fim */
+ const c=ida?o.cost:(a,b)=>o.cost(b,a),hub=ida?o.toHub:o.fromHub,idl=o.idle||(()=>0);
+ let R=[...Array(n)].map((_,i)=>({s:[i],load:w[i]}));const own=new Array(n).fill(0).map((_,i)=>R[i]);
+ const dur=s=>{let t=0;for(let k=1;k<s.length;k++)t+=c(s[k-1],s[k])+dw;return t+dw+hub(s.at(-1));};
+ const sv=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;const v=hub(i)+idl(j)-c(i,j);if(v>0)sv.push([v,i,j]);}sv.sort((a,b)=>b[0]-a[0]);
+ for(const[,i,j]of sv){const A=own[i],B=own[j];if(A===B||A.s.at(-1)!==i||B.s[0]!==j)continue;if(A.load+B.load>cap)continue;const s=[...A.s,...B.s];if(dur(s)>lim)continue;
+  const M={s,load:A.load+B.load};R=R.filter(x=>x!==A&&x!==B);R.push(M);for(const x of s)own[x]=M;}
+ return R.map(x=>ida?x.s:[...x.s].reverse());}
+/* Varredura até o destino (1 veículo): começa no ponto mais distante do destino e contorna em um só sentido.
+   Devolve as duas voltas possíveis (horária e anti-horária); quem escolhe é o custo estimado e depois o traçado. */
+function sweepOrders(list,anchor,dir){if(list.length<3)return[list];const c={lat:list.reduce((a,s)=>a+ +s.lat,0)/list.length,lon:list.reduce((a,s)=>a+ +s.lon,0)/list.length};
+ const ang=s=>Math.atan2(s.lat-c.lat,(s.lon-c.lon)*Math.cos(c.lat*Math.PI/180));const far=anchor?[...list].sort((a,b)=>distKm(b,anchor)-distKm(a,anchor))[0]:list[0];const a0=ang(far);
+ const key=(s,sg)=>Math.round(((sg*(ang(s)-a0)+4*Math.PI)%(2*Math.PI))*200)/200,ord=sg=>[...list].sort((a,b)=>key(a,sg)-key(b,sg)||distKm(far,a)-distKm(far,b));const ccw=ord(1),cw=ord(-1);
+ return dir==='VOLTA'?[[...ccw].reverse(),[...cw].reverse()]:[ccw,cw];}
+
+/* ===================== 3.3.0 — Web Worker: ponto de entrada (só no bundle do Worker; manifest.worker) =====================
+ Mensagens: principal → {t:'run',id,cmd,p}; worker → {t:'ready',v} uma vez, {t:'prog',id,pct,etapa} (no máx. a cada 100 ms), {t:'done',id,r,ms}, {t:'err',id,msg}. */
+self.onmessage=function(e){const m=e.data;if(!m||m.t!=='run')return;let last=0;
+ try{const t0=performance.now(),prog=(pct,etapa)=>{const n=performance.now();if(n-last<100)return;last=n;self.postMessage({t:'prog',id:m.id,pct,etapa});};
+  const r=motorExec(m.cmd,m.p,prog);self.postMessage({t:'done',id:m.id,r,ms:Math.round(performance.now()-t0)},motorTransfer(r));}
+ catch(err){self.postMessage({t:'err',id:m.id,msg:String(err&&err.message||err)});}};
+self.postMessage({t:'ready',v:APP_VERSION});
+</script>
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.2.0';
+const APP_VERSION='3.3.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1800,25 +2100,29 @@ function tfixAnchors(r,seq){const F=r.tfix||{},fi=r.dir==='VOLTA'?0:seq.findInde
 let OSM_DATE=null,OSM_DATE_REQ=false;
 function osmDateTxt(){if(OSM_DATE)return `Ruas do roteador (OpenStreetMap) atualizadas em <b>${OSM_DATE.toLocaleDateString('pt-BR')}</b>. Rua faltando ou errada? Corrija no <a href="https://www.openstreetmap.org/edit#map=16/${PARACATU.lat}/${PARACATU.lon}" target="_blank" rel="noopener">OpenStreetMap</a> — o roteador e o mapa “Ruas – OpenStreetMap” recebem a correção em poucos dias.`;if(!OSM_DATE_REQ){OSM_DATE_REQ=true;fetchJSON(vhBase()+'/status',{},12000).then(j=>{if(j?.tileset_last_modified){OSM_DATE=new Date(j.tileset_last_modified*1000);const el=$('osmDate');if(el)el.innerHTML=osmDateTxt();}}).catch(()=>{});}return 'Consultando a data dos dados de ruas do roteador…';}
 
-/* ===================== Otimização da ordem (garagem → pontos → destino) ===================== */
-const MAT_CACHE=new Map();
-async function valhallaMatrix(src,dst){const ml=p=>{const o={lat:+(+p.lat).toFixed(6),lon:+(+p.lon).toFixed(6)};if(p.stop){if(S.cfg.snapRoads!==false)o.search_filter=STOP_FILTER;const rad=stopRadius();if(rad>0){o.radius=rad;o.rank_candidates=false;}}return o;};const body={sources:src.map(ml),targets:dst.map(ml),costing:'bus',costing_options:{bus:valhallaCosting()},units:'kilometers'};const rings=activeFences().map(f=>f.ring);if(rings.length)body.exclude_polygons=rings;if(Date.now()>=DOWN.valhalla&&vhList().length){let j=null;try{j=await vhFetch('/sources_to_targets',body);}catch(e){if(e.status&&[...body.sources,...body.targets].some(l=>l.search_filter)){[...body.sources,...body.targets].forEach(l=>delete l.search_filter);j=await vhFetch('/sources_to_targets',body);}else if(e.status)throw e;else markDown('valhalla',e);}
-  if(j){const rows=j.sources_to_targets;if(!Array.isArray(rows))throw new Error('matriz inválida');return rows.map(row=>row.map(c=>c&&c.distance!=null?[c.distance,(c.time||0)/60]:null));}}
- if(gaOn('route')){const M=await gaMatrix(src,dst,'bus');return M.map(row=>row.map(c=>c?[c.km,c.min]:null));}
- throw new Error('servidor de rotas sem conexão');}
-async function osrmTable(pts){checkDown('osrm');let err;for(const h of OSRM_HOSTS){try{const url=h+'/table/v1/driving/'+pts.map(p=>(+p.lon).toFixed(6)+','+(+p.lat).toFixed(6)).join(';')+'?annotations=distance,duration';const j=await queued('osrm',450,()=>fetchJSON(url,{},45000));useAdd('osrm');if(!j.distances)throw new Error(j.code||'sem tabela');return j.distances.map((row,i)=>row.map((d,k)=>d==null?null:[d/1000,(j.durations?.[i]?.[k]||0)/60]));}catch(e){err=e;}}throw err;}
-/* matriz de distâncias por vias (km) entre os pontos; usa cache, blocos de 10×10 (limite do servidor) e reservas */
-/* quick (lote grande): não pede a matriz ao servidor — blocos 10×10 a 1 consulta/s levariam horas com 1.000 locais; cada veículo é traçado pelas vias depois */
-async function fetchMatrix(pts,progress,quick){const n=pts.length;
- if(quick){const D=[],T=[];for(let i=0;i<n;i++){const d=new Float64Array(n),t=new Float64Array(n);for(let k=0;k<n;k++)if(i!==k){d[k]=distKm(pts[i],pts[k])*1.45;t[k]=d[k]/20*60;}D.push(d);T.push(t);}return{D,T,warn:'Lote grande ('+n+' locais): a divisão em veículos usa distâncias estimadas; cada veículo é traçado pelas vias em seguida.'};}
- const sig=routerSig(),D=[...Array(n)].map(()=>Array(n).fill(null));let missing=0,warn='';const key=(a,b)=>sig+'#'+pk(a)+'>'+pk(b);
- for(let i=0;i<n;i++)for(let k=0;k<n;k++){if(i===k){D[i][k]=[0,0];continue;}const c=MAT_CACHE.get(key(pts[i],pts[k]));if(c)D[i][k]=c;else missing++;}
- if(missing&&S.cfg.engine==='valhalla'){const blocks=[];for(let si=0;si<n;si+=10)for(let ti=0;ti<n;ti+=10){let need=false;for(let i=si;i<Math.min(n,si+10)&&!need;i++)for(let k=ti;k<Math.min(n,ti+10);k++)if(D[i][k]===null){need=true;break;}if(need)blocks.push([si,ti]);}
-  let done=0;try{for(const[si,ti]of blocks){const S1=pts.slice(si,si+10),T1=pts.slice(ti,ti+10);const M=await valhallaMatrix(S1,T1);M.forEach((row,a)=>row.forEach((c,b)=>{const i=si+a,k=ti+b;if(i===k)return;if(c){D[i][k]=c;MAT_CACHE.set(key(pts[i],pts[k]),c);}}));progress?.(++done,blocks.length);}}catch(e){warn='Matriz do Valhalla indisponível ('+e.message+').';}}
- const still=()=>D.some((row,i)=>row.some((c,k)=>c===null&&i!==k));
- if(still()&&(S.cfg.engine!=='valhalla'||S.cfg.fallbackOsrm)&&n<=100){try{const M=await osrmTable(pts);M.forEach((row,i)=>row.forEach((c,k)=>{if(D[i][k]===null&&c){D[i][k]=c;if(S.cfg.engine!=='valhalla')MAT_CACHE.set(key(pts[i],pts[k]),c);}}));if(S.cfg.engine==='valhalla')warn+=' Parte da matriz veio do roteador alternativo (sem cercas).';}catch(e){warn+=' Roteador alternativo indisponível.';}}
- let est=0;for(let i=0;i<n;i++)for(let k=0;k<n;k++)if(D[i][k]===null){D[i][k]=[distKm(pts[i],pts[k])*1.45,distKm(pts[i],pts[k])*1.45/20*60];est++;}if(est)warn=(est>n*(n-1)/2?'ATENÇÃO: sem servidor de rotas, a ordem foi calculada por distância em linha reta (aproximação). ':'')+warn+' '+est+' par(es) sem caminho pelas vias foram estimados em linha reta.';
- return{D:D.map(r=>r.map(c=>c[0])),T:D.map(r=>r.map(c=>c[1])),warn:warn.trim()};}
+/* ===================== 3.3.0 — Motor de otimização (Reforma Fase C) =====================
+ Núcleo PURO: só números, índices e matrizes. Roda em dois lugares com o MESMO código: no Web Worker (bundle montado pelo build
+ com 00_prologo + 00_util + este arquivo + 43_methods + 39w_entrada) e, se o Worker não abrir, na própria página (adaptador inline,
+ em 39a_motor_adaptadores). Aqui NÃO entram DOM, rede, localStorage nem estado da ferramenta (o build recusa).
+ Comandos (motorExec): solve = ordem de uma lista (Held-Karp até 13 pontos, senão inserção + busca local); split = divisão em
+ veículos (C&W, corredores, varredura, k-médias) com a ordem de cada veículo; cluster = escolha dos pontos de embarque.
+ Determinismo (D1): semente (mulberry32) + orçamento por iterações; o tempo é só teto de segurança (cut:true). */
+const rng=a=>{a>>>=0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};};
+const seedOf=s=>{s=String(s);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
+/* iterações da busca (14+ pontos): calibradas para ficar perto do tempo de 1,6 s / 3 s da 3.2.0 (rate = iterações por ms); teto 400 */
+const IT_A=2400,IT_P=3.04;
+const motorIt=(m,ms)=>clamp(Math.round(ms*IT_A/Math.pow(Math.max(m,14),IT_P)),3,400);
+/* ---------- geometria da região (movida de 51b_regiao; o bairro da coerência e do agrupamento) ---------- */
+const REG_BORDA=150;
+const regDecode=p=>{const o=[];let la=0,lo=0;for(let i=0;i+1<p.length;i+=2){la+=p[i];lo+=p[i+1];o.push({lat:la/1e5,lon:lo/1e5});}return o;};
+const RINGC=new WeakMap();
+const regRing=b=>{if(!Array.isArray(b.poly))return null;let r=RINGC.get(b.poly);if(!r){r=regDecode(b.poly);RINGC.set(b.poly,r);}return r;};
+function regInRing(R,ll){let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a.lat>ll.lat)!==(b.lat>ll.lat)&&ll.lon<(b.lon-a.lon)*(ll.lat-a.lat)/(b.lat-a.lat)+a.lon)c=!c;}return c;}
+function regEdgeM(R,ll){const k=Math.cos(ll.lat*Math.PI/180),X=p=>(p.lon-ll.lon)*111320*k,Y=p=>(p.lat-ll.lat)*110540;let m=Infinity;for(let i=0,j=R.length-1;i<R.length;j=i++){const ax=X(R[j]),ay=Y(R[j]),dx=X(R[i])-ax,dy=Y(R[i])-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0;m=Math.min(m,Math.hypot(ax+t*dx,ay+t*dy));}return m;}
+/* 'in' dentro · 'borda' fora mas a ≤ 150 m da fronteira · 'fora' */
+function regGeo(b,ll){const R=regRing(b);if(R&&R.length>=3){if(regInRing(R,ll))return'in';return regEdgeM(R,ll)<=REG_BORDA?'borda':'fora';}const d=distM(b.c,ll),r=+b.raioM||300;return d<=r?'in':d<=r+REG_BORDA?'borda':'fora';}
+/* bairro de um ponto entre os ids mapeados (ids = os mapeados, na ordem do cadastro) */
+function bairroIn(ll,not,reg,ids){let best=null;for(const id of ids){if(id===not)continue;const b=reg.bairros[id];if(distM(b.c,ll)>(+b.raioM||300)+REG_BORDA)continue;const g=regGeo(b,ll);if(g==='fora')continue;const sc=(g==='in'?0:1e9)+(+b.raioM||300);if(!best||sc<best.sc)best={id,how:g,sc};}return best?{id:best.id,how:best.how}:{id:null,how:'fora'};}
 /* ---------- solver: caminho aberto 0 (origem) → 1..m → m+1 (fim), custos assimétricos ----------
  custo = C estático (km/min/ocioso ponderados) + wPax · carga · T (passageiro-minuto). A carga só depende do
  conjunto já visitado, então a programação dinâmica (Held-Karp) continua exata até 13 pontos livres. */
@@ -1836,13 +2140,149 @@ function localSearchP(P,o){let cost=evalOrder(P,o),improved=true,guard=0;while(i
   if(improved)continue;
   for(let i=0;i<o.length-1&&!improved;i++)for(let k=i+1;k<o.length;k++){const cand=[...o.slice(0,i),...o.slice(i,k+1).reverse(),...o.slice(k+1)];const c=evalOrder(P,cand);if(c<cost-1e-9){o=cand;cost=c;improved=true;break;}}}
  return o;}
-function solveP(P,budget=1600){const m=P.m;if(m===0)return[];if(m===1)return[1];if(m<=13)return heldKarpP(P);let best=localSearchP(P,cheapestInsertionP(P)),bc=evalOrder(P,best);const t0=performance.now();let it=0;
- while(performance.now()-t0<budget&&it++<400){const o=[...best];const n=o.length,a=1+Math.floor(Math.random()*(n/3)),b=a+1+Math.floor(Math.random()*(n/3)),c=b+1+Math.floor(Math.random()*Math.max(1,n-b-1));if(c>=n)continue;const cand=localSearchP(P,[...o.slice(0,a),...o.slice(b,c),...o.slice(a,b),...o.slice(c)]);const cc=evalOrder(P,cand);if(cc<bc-1e-9){best=cand;bc=cc;}}return best;}
+/* 3.3.0: sem Math.random e sem relógio no resultado — semente + número de iterações; tmax (ms) só protege contra máquina lenta */
+function solveP(P,it=400,seed=1,tmax=Infinity){const m=P.m;if(m===0)return{ord:[],cut:false};if(m===1)return{ord:[1],cut:false};if(m<=13)return{ord:heldKarpP(P),cut:false};let best=localSearchP(P,cheapestInsertionP(P)),bc=evalOrder(P,best),cut=false;const rnd=rng(seed),t0=performance.now();let k=0;
+ while(k++<it){if(performance.now()-t0>tmax){cut=true;break;}const o=[...best];const n=o.length,a=1+Math.floor(rnd()*(n/3)),b=a+1+Math.floor(rnd()*(n/3)),c=b+1+Math.floor(rnd()*Math.max(1,n-b-1));if(c>=n)continue;const cand=localSearchP(P,[...o.slice(0,a),...o.slice(b,c),...o.slice(a,b),...o.slice(c)]);const cc=evalOrder(P,cand);if(cc<bc-1e-9){best=cand;bc=cc;}}return{ord:best,cut};}
 /* ---------- objetivos (pesos em km ou minutos-equivalentes) ----------
  idle: menor KM, ocioso pesa (1+λ)            → fluxo “Otimizar a partir da garagem”
  time: menor tempo de rota + 20% do tempo médio a bordo, ocioso pesa pouco
  bal : tempo de rota + ocioso em minutos (0,5+λ) + 20% do tempo médio a bordo (mesmo critério da recomendação) */
 const OBJ={idle:lam=>({wKm:1,wMin:0,wIdleKm:1+lam,wIdleMin:0,wRide:0}),time:()=>({wKm:0,wMin:1,wIdleKm:0,wIdleMin:0.25,wRide:0.2}),bal:lam=>({wKm:0,wMin:1,wIdleKm:0,wIdleMin:0.5+lam,wRide:0.2}),path:()=>({wKm:0,wMin:1,wIdleKm:0,wIdleMin:0.25,wRide:0})};
+const paxW=s=>s.pax?.length||1;
+const rowsOf=(f,N)=>[...Array(N)].map((_,i)=>f.subarray(i*N,(i+1)*N));
+/* matrizes C/T da ordem de uma lista (mesma conta do orderStops da 3.2.0). A = {G, op(i,k)→[km p/ otimizar, km esperado, min], idle(i,k)→[km,min]};
+   ids = nós dos pontos livres; iSrc/iSink = nós de origem/fim (-1 = sem: vale o ocioso pela garagem) */
+function orderP(A,o){const ids=o.ids,m=ids.length,N=m+2,Cf=new Float64Array(N*N),Tf=new Float64Array(N*N),C=rowsOf(Cf,N),T=rowsOf(Tf,N),obj=o.obj;
+ const node=k=>k===0?o.iSrc:k===m+1?o.iSink:ids[k-1],isStop=k=>(k>=1&&k<=m)||(k===m+1&&o.lastStop);
+ for(let a=0;a<=m;a++)for(let b=1;b<=m+1;b++){if(a===b||(a===0&&b===m+1))continue;
+  if(a===0&&o.iSrc<0){if(o.idleOut&&A.G>=0){const[km,mn]=A.idle(A.G,node(b));C[a][b]=obj.wIdleKm*km+obj.wIdleMin*mn;}continue;}
+  if(b===m+1&&o.iSink<0){if(o.idleBack&&A.G>=0){const[km,mn]=A.idle(node(a),A.G);C[a][b]=obj.wIdleKm*km+obj.wIdleMin*mn;}continue;}
+  const[kp,,mn]=A.op(node(a),node(b)),t=mn+(isStop(b)?o.dwell:0);C[a][b]=obj.wKm*kp+obj.wMin*t;T[a][b]=t;}
+ const sgn=o.sgn,tot=o.tot,P=mkProblem(C,m,{T,w:[0,...o.w,0],L0:sgn>0?o.w0:tot-o.w0,sgn,wPax:obj.wRide?obj.wRide/Math.max(1,tot):0,idle0:o.iSrc<0,idleN:o.iSink<0});P.Cf=Cf;P.Tf=Tf;return P;}
+/* indicadores estimados de uma sequência, sem a caminhada (a caminhada lê os passageiros: fica na thread principal — walkKpi) */
+function evalCore(A,iS,iE,items,o){const nodes=[];if(iS>=0)nodes.push({i:iS});items.forEach(s=>nodes.push({i:s.i,w:s.w}));if(iE>=0)nodes.push({i:iE});
+ let kmOp=0,t=0;const tl=[];nodes.forEach((n,k)=>{if(k){const v=A.op(nodes[k-1].i,n.i);kmOp+=v[1];t+=v[2];}const arr=t;if(n.w!=null)t+=o.dwell;tl.push({arr,dep:t});});
+ const routeMin=nodes.length>1?tl.at(-1).arr-tl[0].dep:0;let kmIdle=0,idleMin=0;if(A.G>=0&&nodes.length){if(o.idleOut){const[a,b]=A.idle(A.G,nodes[0].i);kmIdle+=a;idleMin+=b;}if(o.idleBack){const[a,b]=A.idle(nodes.at(-1).i,A.G);kmIdle+=a;idleMin+=b;}}
+ let sw=0,swt=0,maxRide=0;nodes.forEach((n,k)=>{if(n.w==null)return;const ride=Math.max(0,o.vol?tl[k].arr-tl[0].dep:tl.at(-1).arr-tl[k].dep);sw+=n.w;swt+=n.w*ride;maxRide=Math.max(maxRide,ride);});
+ const kmTot=kmOp+kmIdle,avgRide=sw?swt/sw:0;return{stops:items.length,kmOp,kmIdle,kmTot,idlePct:kmTot?kmIdle/kmTot*100:0,routeMin,idleMin,avgRide,maxRide,pax:sw,score:routeMin+(0.5+o.lam)*idleMin+0.2*avgRide};}
+/* comando solve: C/T chegam em buffers planos (m+2)² */
+function solveCmd(p){const N=p.m+2,P=mkProblem(rowsOf(p.Cf,N),p.m,{T:rowsOf(p.Tf,N),w:p.w,L0:p.L0,sgn:p.sgn,wPax:p.wPax,idle0:p.idle0,idleN:p.idleN});const r=solveP(P,p.it,p.seed,p.tmax),cur=[...Array(p.m)].map((_,i)=>i+1);return{ord:r.ord,cost:evalOrder(P,r.ord),curCost:evalOrder(P,cur),cut:r.cut};}
+/* ---------- divisão em veículos ---------- */
+const SCN_WARN_MIN=3;
+/* veículo que junta corredores opostos (lados diferentes do destino/origem): ângulo ocupado > 120° entre os pontos a mais de 1,5 km */
+function mixCorr(list,hub){if(!validLL(hub))return false;const A=list.filter(s=>validLL(s)&&distM(s,hub)>1500).map(s=>Math.atan2(s.lat-hub.lat,(s.lon-hub.lon)*Math.cos(hub.lat*Math.PI/180))).sort((a,b)=>a-b);if(A.length<2)return false;let gap=A[0]+2*Math.PI-A.at(-1);for(let i=1;i<A.length;i++)gap=Math.max(gap,A[i]-A[i-1]);return 2*Math.PI-gap>Math.PI*2/3;}
+const scnScore=(k,lam)=>k.routeMin+(0.5+lam)*k.idleMin+0.2*k.avgRide+(k.warn||0)*SCN_WARN_MIN;
+const denseA=p=>{const dn=p.dn,K=p.K,Kp=p.Kp,M=p.M,G=p.iG,oK=p.oK,oM=p.oM,bK=p.bK,bM=p.bM;return{G,op:(i,k)=>[Kp[i*dn+k],K[i*dn+k],M[i*dn+k]],idle:(i,k)=>i===G?[oK[k],oM[k]]:[bK[i],bM[i]]};};
+/* corpo do splitRows da 3.2.0 sobre matrizes densas (nós 0..n-1 = os pontos da lista base; depois origem, fim e garagem, se houver) */
+function splitCore(p,prog){const n=p.n,dn=p.dn,M=p.M,vol=p.dir==='VOLTA',lam=p.lam,cap=p.cap,lim=p.lim,hub={lat:p.hub[0],lon:p.hub[1]},A=denseA(p),obj=OBJ.bal(lam),eo={dwell:p.dwell,idleOut:p.idleOut,idleBack:p.idleBack,vol,lam};
+ const items=[...Array(n)].map((_,i)=>({i,lat:p.lat[i],lon:p.lon[i],n:p.w[i]})),iH=vol?p.iS:p.iE,out=[];let bud=500,cut=false,done=0;
+ const say=t=>{done++;prog&&prog(Math.round(100*done/(done+3)),t);};
+ const order=g=>{const ids=g.map(x=>x.i),P=orderP(A,{ids,iSrc:p.iS,iSink:p.iE,lastStop:false,w:g.map(x=>x.n),tot:g.reduce((a,x)=>a+x.n,0),w0:0,sgn:vol?-1:1,obj,dwell:p.dwell,idleOut:p.idleOut,idleBack:p.idleBack});
+  const r=solveP(P,motorIt(ids.length,bud),seedOf(p.seed+'|'+ids.join(',')),3*bud+50);if(r.cut)cut=true;const ord=r.ord.map(k=>ids[k-1]);return{ord,core:evalCore(A,p.iS,p.iE,ord.map(i=>({i,w:items[i].n})),eo)};};
+ const mkRow=(id,nm,groups,method)=>{bud=Math.max(40,Math.min(500,Math.round(3000/groups.length)));const veh=groups.map(order);say(nm+' — '+groups.length+' veículos');return{id,nm,method,mix:terrMix(groups),groups:groups.map(g=>g.map(x=>x.i)),ord:veh.map(v=>v.ord),core:veh.map(v=>v.core),loads:groups.map(g=>g.reduce((a,s)=>a+s.n,0))};};
+ const ok=row=>!lim||row.core.every(k=>k.maxRide<=lim+0.5);
+ /* Clarke & Wright: o número de veículos sai das restrições (lotação e tempo a bordo) */
+ const w=p.w,cost=(a,b)=>M[a*dn+b],toHub=a=>iH>=0?M[a*dn+iH]:0,fromHub=a=>iH>=0?M[iH*dn+a]:0,idle=a=>p.iG>=0?(0.5+lam)*(vol?p.bM[a]:p.oM[a]):0;
+ let R=cwRoutes(n,{cap,lim:lim||Infinity,w,dwell:p.dwell,dir:p.dir,cost,toHub,fromHub,idle});if(p.kWant>1&&R.length!==p.kWant)R=null;
+ if(R&&R.length>1){const groups=R.map(x=>x.map(i=>items[i]));let row=mkRow('split-cw','Economias (Clarke & Wright)',groups,'cw');if(row.mix){const t=mkRow('split-cw','Economias (Clarke & Wright)',untangle(groups,cap).filter(g=>g.length),'cw');if(t.mix<row.mix&&ok(t))row=t;}out.push(row);}
+ /* varredura e k-médias: menor k que respeita o tempo a bordo — começa perto da frota do C&W */
+ const k0=Math.max(2,p.kMin,R&&R.length>1?R.length-2:0),ks=p.kWant>1?[p.kWant]:[...Array(Math.max(0,Math.min(k0+5,n)-k0+1))].map((_,i)=>k0+i);
+ for(const meth of['corr','sweep','kmeans']){let row=null;for(const k of ks){if(k>n)break;const P=meth==='corr'?corrPartition(items,k,cap,hub,p.dir):meth==='sweep'?sweepPartition(items,k,cap,hub,p.dir):kmeansPartition(items,k,cap,hub,p.dir);if(!P)continue;row=mkRow('split-'+meth,meth==='corr'?'Corredores até o destino':meth==='sweep'?'Setores (varredura)':'Agrupamento geográfico',P.groups,meth);if(ok(row))break;}if(row)out.push(row);}
+ /* partições iguais viram uma linha só (“igual a”) */
+ const sig=x=>x.ord.map(o=>[...o].sort((a,b)=>a-b).join(',')).sort().join('|'),uniq=[];for(const x of out){const d=uniq.find(y=>sig(y)===sig(x));if(d)(d.also=d.also||[]).push(x.nm);else uniq.push(x);}
+ return{rows:uniq.filter(x=>!x.ord.some(o=>mixCorr(o.map(i=>items[i]),hub))),cut};}
+/* ---------- escolha dos pontos de embarque (miolo do clusterStops da 3.2.0) ---------- */
+const CL_BONUS={vig:0.75,rota:0.4,base:0.3,pax:0};
+const CL_KINDS=['vig','rota','base','pax'];
+function clusterCore(p,prog){const n=p.n,radius=p.radius,mode=p.mode,PX=[...Array(n)].map((_,i)=>[p.PX[2*i],p.PX[2*i+1]]),say=(f,t)=>prog&&prog(f,t);
+ const DEC=p.decl.map(id=>id?{id,b:p.reg.bairros[id]}:null),regOn=DEC.some(Boolean),cands=[];
+ say(2,'Calculando a cobertura dos candidatos…');
+ for(let ci=0;ci<p.nc;ci++){const c={ci,x:p.cx[ci],y:p.cy[ci],lat:p.clat[ci],lon:p.clon[ci],kind:CL_KINDS[p.ck[ci]],pref:!!p.cp[ci],fenced:!!p.cf[ci]};let ob;
+  const jump=i=>{const D=DEC[i];if(!D)return false;if(ob===undefined)ob=bairroIn(c,undefined,p.reg,p.reg.ids);return !!ob.id&&ob.how==='in'&&ob.id!==D.id&&regGeo(D.b,c)==='fora';};
+  const cov=[],dd=[];for(let i=0;i<n;i++){const d=Math.hypot(PX[i][0]-c.x,PX[i][1]-c.y);if(d<=radius&&!(regOn&&jump(i))){cov.push(i);dd.push(d);}}if(!cov.length)continue;c.cov=cov;c.dd=dd;cands.push(c);
+  if(ci%500===499)say(2+Math.round(48*ci/p.nc),'Calculando a cobertura dos candidatos…');}
+ say(50,'Escolhendo os pontos de embarque…');
+ const covered=new Uint8Array(n);let left=n;const chosen=[];
+ const pick=(allowF,ok)=>{let best=null;for(const c of cands){if(c.used||(c.fenced&&!allowF)||!ok(c))continue;let m=0,sd=0;for(let k=0;k<c.cov.length;k++)if(!covered[c.cov[k]]){m++;sd+=c.dd[k];}if(!m)continue;const sc=m+CL_BONUS[c.kind]+(c.pref?.5:0)-(sd/m)/radius*0.5;if(!best||sc>best.sc)best={c,sc};}return best&&best.c;};
+ const take=c=>{c.used=true;chosen.push(c);for(const i of c.cov)if(!covered[i]){covered[i]=1;left--;}};
+ const strict=mode!=='free',isV=c=>c.kind==='vig';let gap=0;
+ if(strict){let c;while(left&&(c=pick(false,isV)))take(c);gap=left;}
+ const okNew=mode==='base'?(c=>c.kind==='pax'):(()=>true);{let c;while(left&&(c=pick(false,okNew)||pick(true,okNew)))take(c);}
+ say(75,'Trocando pontos redundantes…');
+ const setOf=c=>c.set||(c.set=new Set(c.cov));const coveredBy=(i,except)=>chosen.some(o=>!except.includes(o)&&setOf(o).has(i));const movable=c=>!strict||!isV(c);
+ let again=true,guard=0;while(again&&guard++<60){again=false;
+  for(const c of[...chosen].sort((a,b)=>(a.cov.length+CL_BONUS[a.kind])-(b.cov.length+CL_BONUS[b.kind]))){if(chosen.length>1&&movable(c)&&c.cov.every(i=>coveredBy(i,[c]))){chosen.splice(chosen.indexOf(c),1);c.used=false;again=true;}}
+  outer:for(let a=0;a<chosen.length;a++)for(let b=a+1;b<chosen.length;b++){const A=chosen[a],B=chosen[b];if(!movable(A)||!movable(B)||Math.hypot(A.x-B.x,A.y-B.y)>2*radius)continue;const U=[...new Set([...A.cov,...B.cov])].filter(i=>!coveredBy(i,[A,B]));if(!U.length)continue;let mnx=Infinity,mxx=-Infinity,mny=Infinity,mxy=-Infinity;for(const i of U){mnx=Math.min(mnx,PX[i][0]);mxx=Math.max(mxx,PX[i][0]);mny=Math.min(mny,PX[i][1]);mxy=Math.max(mxy,PX[i][1]);}
+   let best=null;for(const x of cands){if(x.used||x.fenced||(strict&&(isV(x)||!okNew(x)))||x.x<mxx-radius||x.x>mnx+radius||x.y<mxy-radius||x.y>mny+radius)continue;const st=setOf(x);if(!U.every(i=>st.has(i)))continue;let sd=0;for(const i of U)sd+=Math.hypot(PX[i][0]-x.x,PX[i][1]-x.y);const sc=CL_BONUS[x.kind]+(x.pref?.5:0)-(sd/U.length)/radius*0.5;if(!best||sc>best.sc)best={x,sc};}
+   if(best){A.used=B.used=false;chosen.splice(b,1);chosen.splice(a,1);best.x.used=true;chosen.push(best.x);again=true;break outer;}}}
+ say(92,'Ligando cada passageiro ao ponto mais perto…');
+ /* cada passageiro vai para o ponto mais próximo — com prioridade da base, o ponto padrão dentro do raio vence */
+ const G=chosen.map(c=>({c})),assign=new Int32Array(n).fill(-1);for(let i=0;i<n;i++){let b=null,bd=Infinity;const pool=strict?G.filter(g=>isV(g.c)&&Math.hypot(PX[i][0]-g.c.x,PX[i][1]-g.c.y)<=radius):[];for(const g of(pool.length?pool:G)){const d=Math.hypot(PX[i][0]-g.c.x,PX[i][1]-g.c.y);if(d<bd){bd=d;b=g;}}if(b)assign[i]=G.indexOf(b);}
+ return{chosen:chosen.map(c=>c.ci),assign,gap};}
+/* ---------- despachante (usado pelo Worker e pelo adaptador inline) ---------- */
+function motorExec(cmd,p,prog){
+ if(cmd==='solve')return solveCmd(p);
+ if(cmd==='split')return splitCore(p,prog);
+ if(cmd==='cluster')return clusterCore(p,prog);
+ if(cmd==='boom')throw new Error('falha de teste do motor');
+ throw new Error('comando desconhecido: '+cmd);}
+/* buffers que podem ir como transferíveis (sem cópia) numa mensagem */
+function motorTransfer(o){const b=[];(function w(x,d){if(!x||typeof x!=='object'||d>3)return;if(ArrayBuffer.isView(x)){if(!b.includes(x.buffer))b.push(x.buffer);return;}for(const k of Object.keys(x))w(x[k],d+1);})(o,0);return b;}
+/* ===================== 3.3.0 — Motor: adaptadores (só na página; o Worker não carrega este arquivo) =====================
+ motorRun(cmd,p,{label,onProg}) → Promise do resultado; motorCancel() aborta o que estiver rodando. Um trabalho por vez: o pedido novo
+ cancela o anterior (o mais novo vence). Dois adaptadores com o MESMO código (39_motor): worker (Blob URL do <script id="workerSrc">,
+ handshake “ready” em 3 s, cancelar = terminate) e inline (motorExec na thread principal, cooperativo).
+ localStorage rota-studio-motor = 'main' força o inline (emergência e testes). Durante o cálculo nada escreve em S, CEN, UNDO nem SCN. */
+const MOTOR={id:0,job:null,w:null,wp:null,url:null,inline:false};
+const motorForced=()=>{try{return localStorage.getItem('rota-studio-motor')==='main';}catch{return false;}};
+const motorErr=(msg,x)=>Object.assign(new Error(msg),{motor:true},x);
+/* quem chama trata cancelamento e erro do motor aqui; erro de outra origem continua subindo */
+function motorFail(e){hideProgress();if(e&&e.cancel){if(!e.superseded)toast('Cálculo cancelado — nada foi alterado.','warn');return;}if(e&&e.motor){console.error(e);toast('Não consegui calcular: '+e.message,'bad',10000);return;}throw e;}
+function motorMsg(m){const j=MOTOR.job;if(!j||m.id!==j.id)return;   /* id diferente = resposta de pedido antigo ou cancelado: descarta */
+ if(m.t==='prog'){j.onProg(m.pct,m.etapa);return;}if(m.t==='done'){MOTOR.job=null;j.res(m.r);return;}if(m.t==='err'){MOTOR.job=null;j.rej(motorErr(m.msg));}}
+function motorKill(){if(MOTOR.w){try{MOTOR.w.terminate();}catch{}}MOTOR.w=null;MOTOR.wp=null;}
+function motorCrash(msg){motorKill();const j=MOTOR.job;if(j){MOTOR.job=null;j.rej(motorErr('o motor parou ('+msg+')'));}}
+/* Promise<Worker|null>: null = usar o inline (sem Worker, Blob recusado, sem “ready” em 3 s ou erro ao abrir) */
+function motorOpen(){if(MOTOR.inline||motorForced())return Promise.resolve(null);if(MOTOR.wp)return MOTOR.wp;
+ return MOTOR.wp=new Promise(res=>{let w=null,done=false,tm=0;const fin=(v,why)=>{if(done)return;done=true;clearTimeout(tm);if(!v){motorKill();MOTOR.inline=true;console.info('motor: usando a thread principal ('+why+')');}res(v);};
+  tm=setTimeout(()=>fin(null,'sem resposta do Worker em 3 s'),3000);
+  try{if(typeof Worker==='undefined'||typeof Blob==='undefined'||typeof URL==='undefined'||!URL.createObjectURL)throw new Error('sem Worker/Blob');const src=$('workerSrc')?.textContent;if(!src)throw new Error('sem o código do Worker');
+   MOTOR.url=MOTOR.url||URL.createObjectURL(new Blob([src],{type:'text/javascript'}));w=new Worker(MOTOR.url);MOTOR.w=w;
+   w.onmessage=e=>{const m=e.data||{};if(m.t==='ready'){if(m.v===APP_VERSION)fin(w);else fin(null,'Worker de outra versão');return;}motorMsg(m);};
+   w.onerror=ev=>{if(ev.preventDefault)ev.preventDefault();if(!done)fin(null,ev.message||'erro ao abrir o Worker');else motorCrash(ev.message||'erro no Worker');};
+  }catch(e){fin(null,e.message);}});}
+function motorStop(why){const j=MOTOR.job;if(!j)return;MOTOR.job=null;if(j.worker)motorKill();j.rej(why);}
+const motorCancel=()=>motorStop({cancel:true});
+function motorRun(cmd,p,o={}){if(cmd==='boom'&&!/motorTeste/.test(location.search))return Promise.reject(motorErr('comando de teste desativado'));
+ motorStop({cancel:true,superseded:true});
+ const id=++MOTOR.id,job={id,cmd,worker:false,pct:0,onProg:(pct,et)=>{job.pct=Math.max(job.pct,Math.min(100,Math.round(pct)||0));showProgress(et||o.label||'Calculando…',job.pct);if(o.onProg)o.onProg(job.pct,et);}};
+ const done=new Promise((res,rej)=>{job.res=res;job.rej=rej;});MOTOR.job=job;showProgress(o.label||'Calculando…',0);
+ (async()=>{try{const w=await motorOpen();if(MOTOR.job!==job)return;
+   if(w){job.worker=true;w.postMessage({t:'run',id,cmd,p},motorTransfer(p));}
+   else{await tick();if(MOTOR.job!==job)return;const r=motorExec(cmd,p,(pct,et)=>{if(MOTOR.job===job)job.onProg(pct,et);});if(MOTOR.job===job){MOTOR.job=null;job.res(r);}}
+  }catch(e){if(MOTOR.job===job){MOTOR.job=null;job.rej(e&&e.motor?e:motorErr(e&&e.message||String(e)));}}})();
+ return done;}
+const MOTOR_ACT={motorCancel:()=>motorCancel()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MOTOR.job&&!$('progress').hidden){e.preventDefault();e.stopPropagation();motorCancel();}},true);
+/* ===================== Otimização da ordem (garagem → pontos → destino) ===================== */
+const MAT_CACHE=new Map();
+async function valhallaMatrix(src,dst){const ml=p=>{const o={lat:+(+p.lat).toFixed(6),lon:+(+p.lon).toFixed(6)};if(p.stop){if(S.cfg.snapRoads!==false)o.search_filter=STOP_FILTER;const rad=stopRadius();if(rad>0){o.radius=rad;o.rank_candidates=false;}}return o;};const body={sources:src.map(ml),targets:dst.map(ml),costing:'bus',costing_options:{bus:valhallaCosting()},units:'kilometers'};const rings=activeFences().map(f=>f.ring);if(rings.length)body.exclude_polygons=rings;if(Date.now()>=DOWN.valhalla&&vhList().length){let j=null;try{j=await vhFetch('/sources_to_targets',body);}catch(e){if(e.status&&[...body.sources,...body.targets].some(l=>l.search_filter)){[...body.sources,...body.targets].forEach(l=>delete l.search_filter);j=await vhFetch('/sources_to_targets',body);}else if(e.status)throw e;else markDown('valhalla',e);}
+  if(j){const rows=j.sources_to_targets;if(!Array.isArray(rows))throw new Error('matriz inválida');return rows.map(row=>row.map(c=>c&&c.distance!=null?[c.distance,(c.time||0)/60]:null));}}
+ if(gaOn('route')){const M=await gaMatrix(src,dst,'bus');return M.map(row=>row.map(c=>c?[c.km,c.min]:null));}
+ throw new Error('servidor de rotas sem conexão');}
+async function osrmTable(pts){checkDown('osrm');let err;for(const h of OSRM_HOSTS){try{const url=h+'/table/v1/driving/'+pts.map(p=>(+p.lon).toFixed(6)+','+(+p.lat).toFixed(6)).join(';')+'?annotations=distance,duration';const j=await queued('osrm',450,()=>fetchJSON(url,{},45000));useAdd('osrm');if(!j.distances)throw new Error(j.code||'sem tabela');return j.distances.map((row,i)=>row.map((d,k)=>d==null?null:[d/1000,(j.durations?.[i]?.[k]||0)/60]));}catch(e){err=e;}}throw err;}
+/* matriz de distâncias por vias (km) entre os pontos; usa cache, blocos de 10×10 (limite do servidor) e reservas */
+/* quick (lote grande): não pede a matriz ao servidor — blocos 10×10 a 1 consulta/s levariam horas com 1.000 locais; cada veículo é traçado pelas vias depois */
+async function fetchMatrix(pts,progress,quick){const n=pts.length;
+ if(quick){const D=[],T=[];let t0=performance.now();for(let i=0;i<n;i++){const d=new Float64Array(n),t=new Float64Array(n);for(let k=0;k<n;k++)if(i!==k){d[k]=distKm(pts[i],pts[k])*1.45;t[k]=d[k]/20*60;}D.push(d);T.push(t);if(performance.now()-t0>30){await tick();t0=performance.now();}}return{D,T,warn:'Lote grande ('+n+' locais): a divisão em veículos usa distâncias estimadas; cada veículo é traçado pelas vias em seguida.'};}
+ const sig=routerSig(),D=[...Array(n)].map(()=>Array(n).fill(null));let missing=0,warn='';const key=(a,b)=>sig+'#'+pk(a)+'>'+pk(b);
+ for(let i=0;i<n;i++)for(let k=0;k<n;k++){if(i===k){D[i][k]=[0,0];continue;}const c=MAT_CACHE.get(key(pts[i],pts[k]));if(c)D[i][k]=c;else missing++;}
+ if(missing&&S.cfg.engine==='valhalla'){const blocks=[];for(let si=0;si<n;si+=10)for(let ti=0;ti<n;ti+=10){let need=false;for(let i=si;i<Math.min(n,si+10)&&!need;i++)for(let k=ti;k<Math.min(n,ti+10);k++)if(D[i][k]===null){need=true;break;}if(need)blocks.push([si,ti]);}
+  let done=0;try{for(const[si,ti]of blocks){const S1=pts.slice(si,si+10),T1=pts.slice(ti,ti+10);const M=await valhallaMatrix(S1,T1);M.forEach((row,a)=>row.forEach((c,b)=>{const i=si+a,k=ti+b;if(i===k)return;if(c){D[i][k]=c;MAT_CACHE.set(key(pts[i],pts[k]),c);}}));progress?.(++done,blocks.length);}}catch(e){warn='Matriz do Valhalla indisponível ('+e.message+').';}}
+ const still=()=>D.some((row,i)=>row.some((c,k)=>c===null&&i!==k));
+ if(still()&&(S.cfg.engine!=='valhalla'||S.cfg.fallbackOsrm)&&n<=100){try{const M=await osrmTable(pts);M.forEach((row,i)=>row.forEach((c,k)=>{if(D[i][k]===null&&c){D[i][k]=c;if(S.cfg.engine!=='valhalla')MAT_CACHE.set(key(pts[i],pts[k]),c);}}));if(S.cfg.engine==='valhalla')warn+=' Parte da matriz veio do roteador alternativo (sem cercas).';}catch(e){warn+=' Roteador alternativo indisponível.';}}
+ let est=0;for(let i=0;i<n;i++)for(let k=0;k<n;k++)if(D[i][k]===null){D[i][k]=[distKm(pts[i],pts[k])*1.45,distKm(pts[i],pts[k])*1.45/20*60];est++;}if(est)warn=(est>n*(n-1)/2?'ATENÇÃO: sem servidor de rotas, a ordem foi calculada por distância em linha reta (aproximação). ':'')+warn+' '+est+' par(es) sem caminho pelas vias foram estimados em linha reta.';
+ return{D:D.map(r=>r.map(c=>c[0])),T:D.map(r=>r.map(c=>c[1])),warn:warn.trim()};}
 /* contexto: pontos únicos + matriz por vias + custos (com preferência pelos trajetos executados) */
 async function optContext(r,lists,quick){const pts=[],at=new Map();const add=(p,stop)=>{if(!p||!validLL(p))return -1;const k=(+p.lat).toFixed(5)+','+(+p.lon).toFixed(5);if(at.has(k))return at.get(k);pts.push({lat:+p.lat,lon:+p.lon,stop:!!stop});at.set(k,pts.length-1);return pts.length-1;};
  const ctx={r,pts,G:add(garageNode()),S:add(r.start),E:add(r.end),ix:p=>add(p,true)};for(const L of lists)for(const s of L)add(s,true);
@@ -1853,36 +2293,43 @@ async function optContext(r,lists,quick){const pts=[],at=new Map();const add=(p,
  ctx.net=(i,k)=>{if(!useNet||i===k)return Infinity;let row=rows.get(i);if(!row){row=netMulti(pts[i],pts);rows.set(i,row);}return row[k];};
  /* [km preferido p/ otimizar, km esperado no traçado, min esperado] — o traçado troca pelo trajeto executado quando ele é até 35% mais longo, e segue a rede de ônibus quando ela existe */
  ctx.tr=new Map();ctx.op=(i,k)=>{const key=i*8192+k;const tv=ctx.tr.get(key);if(tv)return tv;let v=memo.get(key);if(v)return v;let d=ctx.D[i][k],t=ctx.T[i][k]*ctx.adj;v=[d,d,t];if(S.base.on&&i!==k&&!quick){const bp=basePath(pts[i],pts[k]);if(bp&&bp.km<=d*1.35+0.15&&!fenceHits(bp.coords).length)v=[Math.min(d,bp.km*0.97),bp.km,d>0?t*bp.km/d:t];else if(!bp){const nm=ctx.net(i,k)/1000;if(isFinite(nm))v=[nm*0.97,nm,d>0?t*nm/d:t];}}memo.set(key,v);return v;};
- ctx.idle=(i,k)=>{const d=ctx.D[i][k],t=ctx.T[i][k]*ctx.adj,nm=ctx.net(i,k)/1000;return isFinite(nm)?[nm,d>0?t*nm/d:t]:[d,t];};return ctx;}
-const paxW=s=>s.pax?.length||1;
+ ctx.idle=(i,k)=>{const d=ctx.D[i][k],t=ctx.T[i][k]*ctx.adj,nm=ctx.net(i,k)/1000;return isFinite(nm)?[nm,d>0?t*nm/d:t]:[d,t];};ctx.A={G:ctx.G,op:ctx.op,idle:ctx.idle};ctx.quick=!!quick;
+ /* 3.3.0: a rede de ônibus (grafo de ~57 mil nós) é montada aqui, numa tarefa só dela, e não no meio do primeiro cálculo de ocioso */
+ if(useNet&&ctx.G>=0){await tick();try{netBuild();}catch(e){console.warn('rede de ônibus',e);}await tick();}
+ return ctx;}
 /* assinatura das paradas (para detectar edição durante cálculos assíncronos) */
 const stopsSig=r=>r.stops.map(s=>s.id+'@'+s.lat+','+s.lon+(s.pending?'p':'')).join('|')+'#'+(r.addrStops?.length||0);
-/* ordena as paradas de "list" para o objetivo "obj", respeitando origem/destino fixos e pontos travados */
-function orderStops(ctx,list,obj,locks={},budget=1600){const r=ctx.r,first=locks.first||null,last=locks.last||null,free=list.filter(s=>s!==first&&s!==last),m=free.length;
+/* ordena as paradas de "list" para o objetivo "obj", respeitando origem/destino fixos e pontos travados.
+   3.3.0: monta as matrizes aqui (leem o estado) e a busca roda no motor (Worker ou inline) — por isso é async. */
+async function orderStops(ctx,list,obj,locks={},budget=1600){const r=ctx.r,first=locks.first||null,last=locks.last||null,free=list.filter(s=>s!==first&&s!==last),m=free.length;
  const iFree=free.map(s=>ctx.ix(s)),iFirst=first?ctx.ix(first):-1,iLast=last?ctx.ix(last):-1,iSrc=iFirst>=0?iFirst:ctx.S,iSink=iLast>=0?iLast:ctx.E;
- const node=k=>k===0?iSrc:k===m+1?iSink:iFree[k-1],isStop=k=>(k>=1&&k<=m)||(k===m+1&&iLast>=0);
- const C=[...Array(m+2)].map(()=>new Float64Array(m+2)),T=[...Array(m+2)].map(()=>new Float64Array(m+2));
- for(let a=0;a<=m;a++)for(let b=1;b<=m+1;b++){if(a===b||(a===0&&b===m+1))continue;
-  if(a===0&&iSrc<0){if(r.idleOut&&ctx.G>=0){const[km,mn]=ctx.idle(ctx.G,node(b));C[a][b]=obj.wIdleKm*km+obj.wIdleMin*mn;}continue;}
-  if(b===m+1&&iSink<0){if(r.idleBack&&ctx.G>=0){const[km,mn]=ctx.idle(node(a),ctx.G);C[a][b]=obj.wIdleKm*km+obj.wIdleMin*mn;}continue;}
-  const[kp,,mn]=ctx.op(node(a),node(b)),t=mn+(isStop(b)?ctx.dwell:0);C[a][b]=obj.wKm*kp+obj.wMin*t;T[a][b]=t;}
  const tot=list.reduce((a,s)=>a+paxW(s),0),sgn=r.dir==='VOLTA'?-1:1,w0=first?paxW(first):0;
- const P=mkProblem(C,m,{T,w:[0,...free.map(paxW),0],L0:sgn>0?w0:tot-w0,sgn,wPax:obj.wRide?obj.wRide/Math.max(1,tot):0,idle0:iSrc<0,idleN:iSink<0});
- const ord=solveP(P,budget),curOrd=free.map((_,i)=>i+1);return{list:[...(first?[first]:[]),...ord.map(i=>free[i-1]),...(last?[last]:[])],cost:evalOrder(P,ord),curCost:evalOrder(P,curOrd)};}
-/* indicadores estimados de uma sequência (mesma lógica de horários da rota) */
-function evalPlan(ctx,list){const r=ctx.r,nodes=[];if(ctx.S>=0)nodes.push({i:ctx.S});list.forEach(s=>nodes.push({i:ctx.ix(s),stop:s}));if(ctx.E>=0)nodes.push({i:ctx.E});
- let kmOp=0,t=0;const tl=[];nodes.forEach((n,k)=>{if(k){const v=ctx.op(nodes[k-1].i,n.i);kmOp+=v[1];t+=v[2];}const arr=t;if(n.stop)t+=ctx.dwell;tl.push({arr,dep:t});});
- const routeMin=nodes.length>1?tl.at(-1).arr-tl[0].dep:0;let kmIdle=0,idleMin=0;if(ctx.G>=0&&nodes.length){if(r.idleOut){const[a,b]=ctx.idle(ctx.G,nodes[0].i);kmIdle+=a;idleMin+=b;}if(r.idleBack){const[a,b]=ctx.idle(nodes.at(-1).i,ctx.G);kmIdle+=a;idleMin+=b;}}
- const vol=r.dir==='VOLTA';let sw=0,swt=0,maxRide=0;nodes.forEach((n,k)=>{if(!n.stop)return;const w=paxW(n.stop),ride=Math.max(0,vol?tl[k].arr-tl[0].dep:tl.at(-1).arr-tl[k].dep);sw+=w;swt+=w*ride;maxRide=Math.max(maxRide,ride);});
- const R=num(S.cfg.radius)||700;let wn=0,ws=0,wmax=0,far=0,west=0;for(const s of list)for(const p of s.pax||[]){if(!validLL(p))continue;const w=walkOf(p,s),d=w.est?w.m*1.3:w.m;if(w.est)west++;wn++;ws+=d;wmax=Math.max(wmax,d);if(d>R+1)far++;}
- const kmTot=kmOp+kmIdle,avgRide=sw?swt/sw:0;return{stops:list.length,kmOp,kmIdle,kmTot,idlePct:kmTot?kmIdle/kmTot*100:0,routeMin,idleMin,avgRide,maxRide,walkAvg:wn?ws/wn:0,walkMax:wmax,far,walkEst:west>0,pax:sw,score:routeMin+(0.5+ctx.lam)*idleMin+0.2*avgRide};}
+ const P=orderP(ctx.A,{ids:iFree,iSrc,iSink,lastStop:iLast>=0,w:free.map(paxW),tot,w0,sgn,obj,dwell:ctx.dwell,idleOut:!!r.idleOut,idleBack:!!r.idleBack});
+ const seed=seedOf(free.map(s=>s.id+'@'+s.lat+','+s.lon).join('|')+'#'+(first?first.id:'')+'#'+(last?last.id:'')+'#'+r.dir+'#'+JSON.stringify(obj)+'#'+budget);
+ const x=await motorRun('solve',{Cf:P.Cf,Tf:P.Tf,m,w:P.w,L0:P.L0,sgn:P.sgn,wPax:P.wPax,idle0:P.idle0,idleN:P.idleN,it:motorIt(m,budget),seed,tmax:3*budget+50},{label:'Ordenando '+list.length+' pontos…'});
+ if(x.cut)console.warn('motor: busca cortada pelo teto de tempo ('+m+' pontos)');
+ return{list:[...(first?[first]:[]),...x.ord.map(i=>free[i-1]),...(last?[last]:[])],cost:x.cost,curCost:x.curCost};}
+/* caminhada dos passageiros de uma sequência (lê os passageiros e o cache de caminhada: fica na thread principal) */
+function walkKpi(list){const R=num(S.cfg.radius)||700;let wn=0,ws=0,wmax=0,far=0,west=0;for(const s of list)for(const p of s.pax||[]){if(!validLL(p))continue;const w=walkOf(p,s),d=w.est?w.m*1.3:w.m;if(w.est)west++;wn++;ws+=d;wmax=Math.max(wmax,d);if(d>R+1)far++;}return{walkAvg:wn?ws/wn:0,walkMax:wmax,far,walkEst:west>0};}
+/* indicadores estimados de uma sequência (mesma lógica de horários da rota): evalCore (motor) + caminhada */
+function evalPlan(ctx,list){const r=ctx.r;return{...evalCore(ctx.A,ctx.S,ctx.E,list.map(s=>({i:ctx.ix(s),w:paxW(s)})),{dwell:ctx.dwell,idleOut:r.idleOut,idleBack:r.idleBack,vol:r.dir==='VOLTA',lam:ctx.lam}),...walkKpi(list)};}
+/* 3.3.0 — matrizes densas para o motor: só os nós usados (nd = índices do ctx), com as mesmas regras do ctx.op / ctx.idle. K = km esperado, Kp = km para otimizar, M = min */
+const DENSE_MAX=1500;
+async function opDense(ctx,nd){const n=nd.length;if(n>DENSE_MAX)throw new Error('Lote grande demais para dividir em veículos: '+n+' locais (o limite é '+DENSE_MAX+'). Divida a planilha em partes menores.');
+ const K=new Float64Array(n*n),Kp=new Float64Array(n*n),M=new Float64Array(n*n),fast=ctx.quick&&ctx.tr.size===0;let t0=performance.now();
+ for(let a=0;a<n;a++){const ia=nd[a];for(let b=0;b<n;b++){if(a===b)continue;const ib=nd[b];if(fast){const d=ctx.D[ia][ib];K[a*n+b]=Kp[a*n+b]=d;M[a*n+b]=ctx.T[ia][ib]*ctx.adj;}else{const v=ctx.op(ia,ib);Kp[a*n+b]=v[0];K[a*n+b]=v[1];M[a*n+b]=v[2];}}if(performance.now()-t0>30){await tick();t0=performance.now();}}
+ return{K,Kp,M};}
+/* ocioso pela garagem: ida (garagem → nó) e, se pedido, volta (nó → garagem); o custo é a rede de ônibus por linha, em fatias para a tela respirar */
+async function idleVec(ctx,nd,back){const n=nd.length,G=ctx.G,oK=new Float64Array(n),oM=new Float64Array(n),bK=new Float64Array(n),bM=new Float64Array(n);
+ let t0=performance.now();if(G>=0)for(let i=0;i<n;i++){const[a,b]=ctx.idle(G,nd[i]);oK[i]=a;oM[i]=b;if(back){const[c,d]=ctx.idle(nd[i],G);bK[i]=c;bM[i]=d;}if(performance.now()-t0>30){await tick();t0=performance.now();}}
+ return{oK,oM,bK,bM};}
 const tick=()=>new Promise(res=>setTimeout(res,0));
 const kpiTxt=k=>'tempo '+dur(k.routeMin)+' · operacional '+nf(k.kmOp)+' km · ocioso '+nf(k.kmIdle)+' km ('+nf(k.idlePct,0)+'%)';
 /* “Otimizar a partir da garagem”: mesma lógica de antes (menor KM, ocioso com peso), agora com tempo estimado */
 async function optimizeRoute(r){if(!r)return;const ok=r.stops.filter(s=>!s.pending&&validLL(s)),pend=r.stops.filter(s=>s.pending||!validLL(s));if(ok.length<2){toast('São necessários pelo menos 2 pontos com coordenadas.','warn');return;}
  const first=r.lockFirst?ok[0]:null,last=r.lockLast&&ok.length>1?ok.at(-1):null;if(!ok.some(s=>s!==first&&s!==last)){toast('Todos os pontos estão travados.','warn');return;}
  const sig0=stopsSig(r);const ctx=await optContext(r,[ok]);if(!S.routes.includes(r))return;if(stopsSig(r)!==sig0){toast('A rota foi alterada durante o cálculo — clique em Otimizar de novo.','warn');return;}const t0=performance.now();
- const res=orderStops(ctx,ok,OBJ.idle(ctx.lam),{first,last});const bm=r.calc&&!isStale(r)&&!/linha reta|estimad/i.test(ctx.warn||'')?measureRoute(r,ctx.lam):null,b0=evalPlan(ctx,ok),before=bm?{...b0,...bm,walkAvg:b0.walkAvg,walkMax:b0.walkMax,far:b0.far}:b0,after=evalPlan(ctx,res.list);const lim=num(S.cfg.maxRideMin)||0;
+ let res;try{res=await orderStops(ctx,ok,OBJ.idle(ctx.lam),{first,last});}catch(e){return motorFail(e);}finally{hideProgress();}if(!S.routes.includes(r)||stopsSig(r)!==sig0){toast('A rota foi alterada durante o cálculo — clique em Otimizar de novo.','warn');return;}const bm=r.calc&&!isStale(r)&&!/linha reta|estimad/i.test(ctx.warn||'')?measureRoute(r,ctx.lam):null,b0=evalPlan(ctx,ok),before=bm?{...b0,...bm,walkAvg:b0.walkAvg,walkMax:b0.walkMax,far:b0.far}:b0,after=evalPlan(ctx,res.list);const lim=num(S.cfg.maxRideMin)||0;
  const limMsg=k=>lim&&k.maxRide>lim+0.5?' Tempo a bordo estimado de '+dur(k.maxRide)+' passa do limite de '+dur(lim)+' — use “🎯 Cenários” para comparar menos pontos ou dividir em veículos.':'';
  if(res.cost>=res.curCost-1e-6){toast('A ordem atual já é a melhor para o KM ocioso (estimativa: '+kpiTxt(before)+').'+limMsg(before)+(ctx.warn?' '+ctx.warn:''),ctx.warn||limMsg(before)?'warn':'ok',9000);return;}
  pushUndo('Otimizar ordem',r);r.stops=[...res.list,...pend];
@@ -1963,7 +2410,7 @@ function calCompute(){CAL_LAST=[];const pairs=[];qsa('[data-cal]').forEach(inp=>
  cada cenário é TRAÇADO de verdade (mesmo traçado do 🧭 Recalcular) e os valores da tabela são os medidos. Os trechos
  traçados também corrigem a matriz e a ordem é refeita (“ajustada pelo traçado”) — assim a recomendação não depende
  de uma estimativa otimista. Ao aplicar, o traçado medido vai direto para a rota (os números não mudam). */
-let SCN=null;const SCN_WARN_MIN=3;
+let SCN=null;
 /* tempo-alvo da otimização = máximo do contrato − margem de trânsito (0 = sem limite) */
 const SCN_BIG=60;/* acima disso (e com mais passageiros que a lotação) os Cenários vão direto à divisão em veículos */
 /* 2.18.2: meta de lotação — com 90%, um veículo de 42 leva até 37 (folga para não colar um em 42/42 e outro em 28/42) */
@@ -1975,14 +2422,11 @@ function scnAsk(o){const c=S.cfg,f=(id,l,v,mn,mx,st,t)=>`<label class="field" ti
  [['Cancelar',null],['Otimizar',()=>{const mx=clamp(Math.round(num($('askMax').value)||60),10,300);S.cfg.maxRideMin=mx;S.cfg.rideMargin=clamp(Math.round(num($('askMg').value)||0),0,mx-5);S.cfg.capacity=clamp(Math.round(num($('askCap').value)||CAP_DEF),1,120);S.cfg.loadTargetPct=clamp(Math.round(num($('askLoad').value)||100),50,100);S.cfg.radius=clamp(Math.round(num($('askR').value)||700),50,1500);scheduleSave();setTimeout(()=>openScenarios({...o,go:true}),0);}]]);$('dlgBody').addEventListener('input',scnAskHint);scnAskHint();}
 function scnAskHint(){const el=$('askTgt');if(!el)return;const mx=clamp(Math.round(num($('askMax').value)||60),10,300),mg=clamp(Math.round(num($('askMg').value)||0),0,mx-5),cap=clamp(Math.round(num($('askCap').value)||CAP_DEF),1,120),pc=clamp(Math.round(num($('askLoad').value)||100),50,100);
  el.innerHTML='Teto rígido <b>'+mx+' min</b> − margem <b>'+mg+' min</b> = tempo-alvo <b>'+Math.max(5,mx-mg)+' min</b> · lotação '+cap+' × '+pc+'% → <b>até '+effCap(cap,pc)+' pass./veículo</b>.';}
-/* veículo que junta corredores opostos (lados diferentes do destino/origem): ângulo ocupado > 120° entre os pontos a mais de 1,5 km */
-function mixCorr(list,hub){if(!validLL(hub))return false;const A=list.filter(s=>validLL(s)&&distM(s,hub)>1500).map(s=>Math.atan2(s.lat-hub.lat,(s.lon-hub.lon)*Math.cos(hub.lat*Math.PI/180))).sort((a,b)=>a-b);if(A.length<2)return false;let gap=A[0]+2*Math.PI-A.at(-1);for(let i=1;i<A.length;i++)gap=Math.max(gap,A[i]-A[i-1]);return 2*Math.PI-gap>Math.PI*2/3;}
 /* frota mínima entre os cenários que respeitam alvo e lotação */
 function scnMinFleet(X){const ld=l=>l.reduce((a,s)=>a+paxW(s),0);let k=0;for(const x of X.rows){const K=kOf(x);if(!K||x.id==='manual'||(X.lim&&K.maxRide>X.lim+0.5))continue;const V=x.split?x.veh.map(v=>v.list):[x.list];if(V.some(l=>ld(l)>X.cap))continue;if(!k||V.length<k)k=V.length;}return k;}
 function aggPlan(ctx,veh,pick=v=>v.kpi){const k={stops:0,kmOp:0,kmIdle:0,idleMin:0,routeMin:0,maxRide:0,score:0,pax:0,walkMax:0,far:0,warn:0,uturnOk:0,doorKm:0,fixKm:0};let sr=0,sw=0,nw=0;
  for(const v of veh){const x=pick(v);if(!x)continue;k.stops+=x.stops;k.kmOp+=x.kmOp;k.kmIdle+=x.kmIdle;k.idleMin+=x.idleMin;k.routeMin=Math.max(k.routeMin,x.routeMin);k.maxRide=Math.max(k.maxRide,x.maxRide);k.score+=x.score;k.pax+=x.pax;sr+=x.avgRide*x.pax;k.walkMax=Math.max(k.walkMax,x.walkMax||0);k.far+=x.far||0;k.warn+=x.warn||0;k.uturnOk+=x.uturnOk||0;k.doorKm+=x.doorKm||0;k.fixKm+=x.fixKm||0;const n=v.list.reduce((a,s)=>a+(s.pax||[]).filter(validLL).length,0);sw+=(x.walkAvg||0)*n;nw+=n;}
  k.kmTot=k.kmOp+k.kmIdle;k.idlePct=k.kmTot?k.kmIdle/k.kmTot*100:0;k.avgRide=k.pax?sr/k.pax:0;k.walkAvg=nw?sw/nw:0;k.walkEst=veh.some(v=>pick(v)?.walkEst);k.measured=veh.every(v=>pick(v)?.measured);return k;}
-const scnScore=(k,lam)=>k.routeMin+(0.5+lam)*k.idleMin+0.2*k.avgRide+(k.warn||0)*SCN_WARN_MIN;
 const kOf=x=>x.m||x.kpi;
 /* ---------- traçado de um cenário (cópia temporária da rota) e medição ---------- */
 function scnClone(r,list,o={}){const t=clone({...r,calc:null,_lastOpt:null});t.id='scn_'+uid('t');t.stops=list.map(s=>clone(s));if(o.addr)t.addrStops=clone(o.addr);else if(o.addr===null)delete t.addrStops;t.legs=o.keepLegs?clone(r.legs||{}):{};if(o.lockOff){t.lockFirst=false;t.lockLast=false;}if(o.name)t.name=o.name;return t;}
@@ -2000,21 +2444,18 @@ function scnFeed(ctx,t){const byId=new Map(t.stops.map(s=>[s.id,s]));const ix=id
  for(const l of t.calc?.legs||[]){if(l.kind!=='op'||!['router','base'].includes(l.src)&&!l.exec)continue;const i=ix(l.from),k=ix(l.to);if(i<0||k<0||i>=ctx.D.length||k>=ctx.D.length)continue;ctx.tr.set(i*8192+k,[l.km,l.km,l.min*ctx.adj]);}}
 const sameOrder=(a,b)=>a.length===b.length&&a.every((s,i)=>s.id===b[i].id);
 /* ---------- divisão em veículos (três métodos) ---------- */
-async function splitRows(ctx,base,lim,cap,kMin,kWant){const r=ctx.r,list=base.list,n=list.length,hub=fleetHub(r),out=[];if(n<2)return out;const lam=ctx.lam;
- /* ~3 s de busca por divisão, repartidos entre os veículos (antes 0,5 s fixos por veículo: minutos com 25+ veículos) */
- let bud=500;const order=(g)=>{const o=orderStops(ctx,g,OBJ.bal(lam),{},bud);const kp=evalPlan(ctx,o.list);return{list:o.list,kpi:kp};};
- const mkRow=(id,name,groups,method)=>{bud=Math.max(40,Math.min(500,Math.round(3000/groups.length)));const veh=groups.map(order);const kpi=aggPlan(ctx,veh);kpi.score=veh.reduce((a,v)=>a+v.kpi.score,0);const loads=groups.map(g=>g.reduce((a,s)=>a+paxW(s),0)),mix=terrMix(groups);return{id,name:name+' — '+groups.length+' veículos',method,mix,desc:'A partir de “'+base.name+'” · '+PART_NAME[method]+' · '+(mix?mix+' ponto(s) no território de outro veículo':'sem cruzar o território de outro veículo')+' · passageiros '+loads.join(' / ')+(loads.some(l=>l>cap)?' · ⚠ acima da lotação ('+cap+')':'')+' · tempo por veículo: '+veh.map(v=>dur(v.kpi.routeMin)).join(' / '),veh,kpi,split:true,from:base,loads};};
- /* Clarke & Wright: o número de veículos sai das restrições (lotação e tempo a bordo) */
- const ix=list.map(s=>ctx.ix(s)),w=list.map(paxW),G=ctx.G,iH=r.dir==='VOLTA'?ctx.S:ctx.E;
- const cost=(a,b)=>ctx.op(ix[a],ix[b])[2],toHub=a=>iH>=0?ctx.op(ix[a],iH)[2]:0,fromHub=a=>iH>=0?ctx.op(iH,ix[a])[2]:0,idle=a=>G>=0?(0.5+lam)*(r.dir==='VOLTA'?ctx.idle(ix[a],G)[1]:ctx.idle(G,ix[a])[1]):0;
- let R=cwRoutes(n,{cap,lim:lim||Infinity,w,dwell:ctx.dwell,dir:r.dir,cost,toHub,fromHub,idle});if(kWant>1&&R.length!==kWant)R=null;
- if(R&&R.length>1){const groups=R.map(x=>x.map(i=>list[i]));let row=mkRow('split-cw','Economias (Clarke & Wright)',groups,'cw');if(row.mix){const t=mkRow('split-cw','Economias (Clarke & Wright)',untangle(groups,cap).filter(g=>g.length),'cw');if(t.mix<row.mix&&(!lim||t.veh.every(v=>v.kpi.maxRide<=lim+0.5)))row=t;}out.push(row);}await tick();
- /* varredura e k-médias: menor k que respeita o tempo a bordo — começa perto da frota do C&W (que já respeita as regras) em vez de testar muitos k inviáveis */
- const k0=Math.max(2,kMin,R&&R.length>1?R.length-2:0),ks=kWant>1?[kWant]:[...Array(Math.max(0,Math.min(k0+5,n)-k0+1))].map((_,i)=>k0+i);
- for(const meth of['corr','sweep','kmeans']){let row=null;for(const k of ks){if(k>n)break;const P=meth==='corr'?corrPartition(list,k,cap,hub,r.dir):meth==='sweep'?sweepPartition(list,k,cap,hub,r.dir):kmeansPartition(list,k,cap,hub,r.dir);if(!P)continue;row=mkRow('split-'+meth,meth==='corr'?'Corredores até o destino':meth==='sweep'?'Setores (varredura)':'Agrupamento geográfico',P.groups,meth);await tick();if(!lim||row.veh.every(v=>v.kpi.maxRide<=lim+0.5))break;}if(row)out.push(row);}
- /* partições iguais viram uma linha só (“igual a”) */
- const sig=x=>x.veh.map(v=>v.list.map(s=>s.id).sort().join(',')).sort().join('|');const uniq=[];for(const x of out){const d=uniq.find(y=>sig(y)===sig(x));if(d)(d.also=d.also||[]).push(x.name.replace(/ — .*/,''));else uniq.push(x);}
- return uniq.filter(x=>!x.veh.some(v=>mixCorr(v.list,hub)));/* não mistura corredores opostos num veículo */}
+/* 3.3.0: a busca (C&W, corredores, varredura, k-médias e a ordem de cada veículo) roda no motor sobre matrizes densas (Worker ou inline);
+   aqui ficam o preparo (lê o estado), os textos e a caminhada. ~3 s de busca por divisão, repartidos entre os veículos (orçamento no motor). */
+async function splitRows(ctx,base,lim,cap,kMin,kWant){const r=ctx.r,list=base.list,n=list.length,hub=fleetHub(r);if(n<2)return[];const lam=ctx.lam;
+ const nd=list.map(s=>ctx.ix(s)),at=x=>x>=0?nd.push(x)-1:-1,iS=at(ctx.S),iE=at(ctx.E),iG=at(ctx.G);
+ const D=await opDense(ctx,nd),V=await idleVec(ctx,nd,!!r.idleBack||r.dir==='VOLTA');
+ const sig=list.map(s=>s.id+'@'+s.lat+','+s.lon).join('|')+'#'+[r.dir,cap,lim,kMin,kWant,lam,ctx.dwell].join('|');
+ const p={n,dn:nd.length,...D,...V,lat:Float64Array.from(list,s=>+s.lat),lon:Float64Array.from(list,s=>+s.lon),w:Float64Array.from(list,paxW),hub:[hub.lat,hub.lon],iS,iE,iG,dir:r.dir,cap,lim:lim||0,kMin,kWant,dwell:ctx.dwell,lam,idleOut:!!r.idleOut,idleBack:!!r.idleBack,seed:seedOf(sig)};
+ const res=await motorRun('split',p,{label:'Dividindo em veículos…'});if(res.cut)console.warn('motor: a divisão foi cortada pelo teto de tempo');
+ const out=[];for(const rw of res.rows){const veh=[];for(const[gi,o]of rw.ord.entries()){const l=o.map(i=>list[i]);veh.push({list:l,kpi:{...rw.core[gi],...walkKpi(l)}});if(gi%4===3)await tick();}
+  const kpi=aggPlan(ctx,veh);kpi.score=veh.reduce((a,v)=>a+v.kpi.score,0);const mix=rw.mix,loads=rw.loads;
+  const x={id:rw.id,name:rw.nm+' — '+veh.length+' veículos',method:rw.method,mix,desc:'A partir de “'+base.name+'” · '+PART_NAME[rw.method]+' · '+(mix?mix+' ponto(s) no território de outro veículo':'sem cruzar o território de outro veículo')+' · passageiros '+loads.join(' / ')+(loads.some(l=>l>cap)?' · ⚠ acima da lotação ('+cap+')':'')+' · tempo por veículo: '+veh.map(v=>dur(v.kpi.routeMin)).join(' / '),veh,kpi,split:true,from:base,loads};if(rw.also)x.also=rw.also;out.push(x);}
+ return out;}
 /* ---------- abrir / calcular ---------- */
 /* 2.18.2: rota de um atendimento com vários veículos — “Este veículo” só reordena/otimiza os pontos dele (nunca divide);
    “Todo o atendimento” junta os passageiros de todos os veículos do mesmo sentido e, ao aplicar, substitui os veículos */
@@ -2022,29 +2463,31 @@ function scnAtend(r){const A=r?.plan?.aid&&S.atends?.[r.plan.aid];if(!A)return n
 function scnVirtual(r,{A,sib}){const V=clone(r);Object.assign(V,{id:'atend:'+A.id+':'+r.dir,name:(A.name||r.name)+' · todo o atendimento',stops:sib.flatMap(x=>clone(x.stops)),legs:{},calc:null,lockFirst:false,lockLast:false,_lastOpt:null});
  if(sib.every(x=>x.addrStops?.length))V.addrStops=sib.flatMap(x=>clone(x.addrStops));else delete V.addrStops;V._atend={aid:A.id,dir:r.dir,ids:sib.map(x=>x.id)};return V;}
 const scnHas=r=>r?._atend?r._atend.ids.every(id=>S.routes.some(x=>x.id===id)):S.routes.includes(r);
-async function openScenarios(o={}){const r0=cur();if(!r0)return;const AT0=scnAtend(r0),scope=AT0?(o.scope==='all'?'all':'veh'):'',r=scope==='all'?scnVirtual(r0,AT0):r0;const ok=r.stops.filter(s=>!s.pending&&validLL(s));if(ok.length<2){toast('São necessários pelo menos 2 pontos com coordenadas.','warn');return;}if(!o.go){scnAsk(o);return;}
+/* 3.3.0: pedido novo vence (OPEN_TOK); cancelar/erro do motor volta o SCN ao que era — nada é gravado antes do resultado */
+let OPEN_TOK=0;
+async function openScenarios(o={}){const tok=++OPEN_TOK,prev=SCN;try{return await openScenarios0(o,tok);}catch(e){if(e&&(e.cancel||e.motor)&&!e.superseded&&tok===OPEN_TOK&&SCN!==prev)SCN=prev;return motorFail(e);}finally{if(tok===OPEN_TOK)hideProgress();}}
+async function openScenarios0(o,tok){const r0=cur();const A=async p=>{const v=await p;if(tok!==OPEN_TOK)throw{cancel:true,superseded:true};return v;};if(!r0)return;const AT0=scnAtend(r0),scope=AT0?(o.scope==='all'?'all':'veh'):'',r=scope==='all'?scnVirtual(r0,AT0):r0;const ok=r.stops.filter(s=>!s.pending&&validLL(s));if(ok.length<2){toast('São necessários pelo menos 2 pontos com coordenadas.','warn');return;}if(!o.go){scnAsk(o);return;}
  const R=clamp(num(S.cfg.radius)||700,50,1500),lim=rideTarget(),cap=effCap(),kWant=Math.max(0,Math.round(num(o.veh??(SCN?.r===r?SCN.kWant:0))||0));
- const sig0=stopsSig(r),src=addrSource(r),cr={stops:src,calc:r.calc,rejected:r.rejected,dir:r.dir};const pause=()=>ok.length>SCN_BIG?new Promise(res=>setTimeout(res,20)):null;await pause();const cl=clusterStops(cr,clusterR(R)),cons=cl.stops;let clF=null;await pause();   /* lote grande: os dois agrupamentos (≈1,5 s cada com 1.000) não podem somar numa tela parada só */
- if(cl.mode!=='free'){clF=clusterStops({...cr,stops:clone(src)},clusterR(R),'free');if(clF.stops.length>=cons.length)clF=null;}
+ const sig0=stopsSig(r),src=addrSource(r),cr={stops:src,calc:r.calc,rejected:r.rejected,dir:r.dir};const cl=await A(clusterAsync(cr,clusterR(R))),cons=cl.stops;let clF=null;
+ if(cl.mode!=='free'){clF=await A(clusterAsync({...cr,stops:clone(src)},clusterR(R),'free'));if(clF.stops.length>=cons.length)clF=null;}
  /* lote grande: mais passageiros do que cabem num veículo e muitos pontos — rota única é impossível, então vai direto à divisão em veículos (sem ordenar/traçar todos como uma rota só) */
  const big=scope!=='veh'&&ok.length>SCN_BIG&&ok.reduce((a,s)=>a+paxW(s),0)>cap;
- if(big)await tick();
- const ctx=await optContext(r,[ok,cons,clF?clF.stops:[]],big);if(cur()!==r0)return;if(stopsSig(r)!==sig0){toast('A rota foi alterada durante o cálculo — abra os Cenários de novo.','warn');return;}const lam=ctx.lam,first=r.lockFirst?ok[0]:null,last=r.lockLast&&ok.length>1?ok.at(-1):null;
+ const ctx=await A(optContext(r,[ok,cons,clF?clF.stops:[]],big));if(cur()!==r0)return;if(stopsSig(r)!==sig0){toast('A rota foi alterada durante o cálculo — abra os Cenários de novo.','warn');return;}const lam=ctx.lam,first=r.lockFirst?ok[0]:null,last=r.lockLast&&ok.length>1?ok.at(-1):null;
  const rows=[];const totPax=ok.reduce((a,s)=>a+paxW(s),0);
  try{showProgress('Otimizando cenários…');
-  rows.push({id:'cur',name:'Atual',desc:'Pontos e ordem de hoje',list:ok,kpi:evalPlan(ctx,ok),same:true,noTrace:big});await tick();
+  rows.push({id:'cur',name:'Atual',desc:'Pontos e ordem de hoje',list:ok,kpi:evalPlan(ctx,ok),same:true,noTrace:big});
   if(!big){
-  const add=(id,name,desc,objF)=>{const a=orderStops(ctx,ok,objF,{first,last});if(rows.some(x=>x.same&&sameOrder(x.list,a.list))){rows.find(x=>x.same&&sameOrder(x.list,a.list)).also=(rows.find(x=>x.same&&sameOrder(x.list,a.list)).also||[]).concat(name);return;}rows.push({id,name,desc,list:a.list,kpi:evalPlan(ctx,a.list),same:true});};
-  add('idle','Menor KM ocioso','Mesmos pontos · começa pelo lado da garagem (é o “Otimizar a partir da garagem”)',OBJ.idle(lam));await tick();
-  add('time','Menor tempo de viagem','Mesmos pontos · menor tempo de rota e menos tempo a bordo',OBJ.time(lam));await tick();
-  add('path','Menor percurso','Mesmos pontos · só o tempo de rota (sem peso para quem embarca primeiro) — o caminho mais curto até o destino',OBJ.path(lam));await tick();
+  const add=async(id,name,desc,objF)=>{const a=await A(orderStops(ctx,ok,objF,{first,last}));if(rows.some(x=>x.same&&sameOrder(x.list,a.list))){rows.find(x=>x.same&&sameOrder(x.list,a.list)).also=(rows.find(x=>x.same&&sameOrder(x.list,a.list)).also||[]).concat(name);return;}rows.push({id,name,desc,list:a.list,kpi:evalPlan(ctx,a.list),same:true});};
+  await add('idle','Menor KM ocioso','Mesmos pontos · começa pelo lado da garagem (é o “Otimizar a partir da garagem”)',OBJ.idle(lam));
+  await add('time','Menor tempo de viagem','Mesmos pontos · menor tempo de rota e menos tempo a bordo',OBJ.time(lam));
+  await add('path','Menor percurso','Mesmos pontos · só o tempo de rota (sem peso para quem embarca primeiro) — o caminho mais curto até o destino',OBJ.path(lam));
   /* varredura até o destino: como no planejamento manual (começa no mais distante e contorna num só sentido) */
   {const anchor=r.dir==='VOLTA'?r.start:r.end,free=ok.filter(s=>s!==first&&s!==last);if(free.length>=3){const cand=sweepOrders(free,anchor||garageNode(),r.dir).map(L=>[...(first?[first]:[]),...L,...(last?[last]:[])]).map(L=>({L,k:evalPlan(ctx,L)})).sort((a,b)=>a.k.routeMin-b.k.routeMin)[0];
    if(cand&&!rows.some(x=>x.same&&sameOrder(x.list,cand.L)))rows.push({id:'sweep',name:'Varredura até o destino',desc:'Mesmos pontos · começa no ponto mais distante do destino e contorna a cidade num só sentido, sem voltar (como no planejamento manual)',list:cand.L,kpi:cand.k,same:true});}}
   }
   const lockTxt=first||last?' · as travas de 1º/último ponto não se aplicam':'';
-  if(cons.length){const c=big?{list:cons}:orderStops(ctx,cons,OBJ.bal(lam));rows.push({id:'cons',name:cl.mode==='free'?'Pontos estratégicos · menos pontos':'Pontos estratégicos (base + sugeridos)',desc:cons.length+' ponto(s) para '+cl.nPax+' passageiro(s) no raio de '+R+' m: '+cl.nVig+' padrão'+(cl.nNew?' + '+cl.nNew+' sugerido(s) fora da base'+(cl.gap?' (a base não atendia '+cl.gap+')':''):'')+' · ordem por tempo + ocioso'+lockTxt,list:c.list,kpi:evalPlan(ctx,c.list),cons:true,src,keep:cl.keep,noTrace:big});await tick();}
-  if(clF){const c=big?{list:clF.stops}:orderStops(ctx,clF.stops,OBJ.bal(lam));rows.push({id:'free',name:'Menos pontos possível',desc:clF.stops.length+' ponto(s), sem prioridade para a base ('+clF.nVig+' padrão + '+clF.nNew+' novo(s)) — coleta concentrada (hubbing) · ordem por tempo + ocioso'+lockTxt,list:c.list,kpi:evalPlan(ctx,c.list),cons:true,src:clone(src),keep:clF.keep,noTrace:big});await tick();}
+  if(cons.length){const c=big?{list:cons}:await A(orderStops(ctx,cons,OBJ.bal(lam)));rows.push({id:'cons',name:cl.mode==='free'?'Pontos estratégicos · menos pontos':'Pontos estratégicos (base + sugeridos)',desc:cons.length+' ponto(s) para '+cl.nPax+' passageiro(s) no raio de '+R+' m: '+cl.nVig+' padrão'+(cl.nNew?' + '+cl.nNew+' sugerido(s) fora da base'+(cl.gap?' (a base não atendia '+cl.gap+')':''):'')+' · ordem por tempo + ocioso'+lockTxt,list:c.list,kpi:evalPlan(ctx,c.list),cons:true,src,keep:cl.keep,noTrace:big});}
+  if(clF){const c=big?{list:clF.stops}:await A(orderStops(ctx,clF.stops,OBJ.bal(lam)));rows.push({id:'free',name:'Menos pontos possível',desc:clF.stops.length+' ponto(s), sem prioridade para a base ('+clF.nVig+' padrão + '+clF.nNew+' novo(s)) — coleta concentrada (hubbing) · ordem por tempo + ocioso'+lockTxt,list:c.list,kpi:evalPlan(ctx,c.list),cons:true,src:clone(src),keep:clF.keep,noTrace:big});}
  }finally{hideProgress();}
  const X={r,r0,scope,rows,ctx,R,lim,cap,capV:num(S.cfg.capacity)||CAP_DEF,pct:clamp(num(S.cfg.loadTargetPct)||100,50,100),kWant,at:Date.now(),sig:sig0,traced:false,manual:SCN?.r===r?SCN.manual:null};SCN=X;
  /* 1ª passada: traça e mede cada cenário */
@@ -2053,7 +2496,7 @@ async function openScenarios(o={}){const r0=cur();if(!r0)return;const AT0=scnAte
  const fits=x=>!lim||kOf(x).maxRide<=lim+0.5,byScore=(x,y)=>kOf(x).score-kOf(y).score,cand=()=>rows.filter(x=>x.id!=='cur'&&!x.split);
  /* lote grande: a lista não foi ordenada, então o tempo a bordo dela não serve para estimar a frota — parte da lotação e prefere os pontos da base */
  const needK=Math.ceil(totPax/cap),best=(big&&rows.find(x=>x.id==='cons'))||[...cand()].sort(byScore)[0];
- if(best&&scope!=='veh'&&kWant!==1&&(kWant>1||needK>1||(lim&&!cand().some(fits)))){const kMin=Math.max(needK,lim&&!big?Math.ceil(kOf(best).maxRide/lim):2);showProgress('Dividindo em veículos…');let sp;try{sp=await splitRows(ctx,best,lim,cap,kMin,kWant);}finally{hideProgress();}if(SCN!==X)return;rows.push(...sp);if(sp.length&&scnCanTrace())await scnMeasureAll(X,sp);}
+ if(best&&scope!=='veh'&&kWant!==1&&(kWant>1||needK>1||(lim&&!cand().some(fits)))){const kMin=Math.max(needK,lim&&!big?Math.ceil(kOf(best).maxRide/lim):2);showProgress('Dividindo em veículos…');let sp;try{sp=await A(splitRows(ctx,best,lim,cap,kMin,kWant));}finally{if(tok===OPEN_TOK)hideProgress();}if(SCN!==X)return;rows.push(...sp);if(sp.length&&scnCanTrace())await scnMeasureAll(X,sp);}
  if(X.manual&&!rows.some(x=>x.id==='manual')){rows.push(X.manual);}
  scnRecommend(X);if(SCN===X)renderScenarios();}
 /* traça e mede (as linhas ainda não medidas); depois refaz a ordem com o custo real dos trechos */
@@ -2068,7 +2511,7 @@ async function scnMeasureAll(X,only){const r=X.r,ctx=X.ctx,lam=ctx.lam,list=(onl
  finally{hideProgress();}}
 /* refaz a ordem dos melhores cenários com os tempos medidos nos trechos traçados (corrige a matriz otimista) */
 async function scnRefine(X){const ctx=X.ctx,lam=ctx.lam,r=X.r;const top=X.rows.filter(x=>x.m&&!x.split&&x.id!=='cur'&&x.id!=='manual').sort((a,b)=>a.m.score-b.m.score).slice(0,2);
- for(const x of top){for(let it=0;it<2;it++){if(SCN!==X)return;const locks=x.same?{first:r.lockFirst?x.list[0]:null,last:r.lockLast&&x.list.length>1?x.list.at(-1):null}:{};const o=orderStops(ctx,x.list,OBJ.bal(lam),locks,600);
+ for(const x of top){for(let it=0;it<2;it++){if(SCN!==X)return;const locks=x.same?{first:r.lockFirst?x.list[0]:null,last:r.lockLast&&x.list.length>1?x.list.at(-1):null}:{};const o=await orderStops(ctx,x.list,OBJ.bal(lam),locks,600);
    if(sameOrder(o.list,x.list)||X.rows.some(y=>y!==x&&y.m&&(y.same===x.same||y.cons===x.cons)&&sameOrder(y.list,o.list)))break;
    showProgress('Ajustando a ordem pelo traçado: '+x.name+'…');const res=await scnTraceList(r,o.list,x.cons?{addr:x.src,lockOff:true}:{keepLegs:true},lam);if(!res.m)break;if(res.t.calc)scnFeed(ctx,res.t);
    if(res.m.score<x.m.score-0.5){const kp=evalPlan(ctx,o.list);x.refined={from:x.m.routeMin,gain:x.m.score-res.m.score};x.list=o.list;x.kpi=kp;x.t=res.t;x.m={...kp,...res.m,walkAvg:kp.walkAvg,walkMax:kp.walkMax,far:kp.far,walkEst:kp.walkEst};}else break;}}}
@@ -2248,7 +2691,6 @@ function passengersOf(r){const P=[];for(const s of r.stops){const list=s.pax&&s.
  Candidatos: pontos padrão, os próprios endereços e pontos amostrados sobre vias por onde ônibus já passa
  (trajeto traçado da rota + rotas executadas). Guloso de máxima cobertura → remove pontos redundantes →
  funde pares que um único ponto consegue atender → cada passageiro vai para o ponto mais próximo. */
-const CL_BONUS={vig:0.75,rota:0.4,base:0.3,pax:0};
 function roadSamples(r,box,step){const out=[];const walk=(xs,ys,kind)=>{let acc=0;for(let i=1;i<xs.length;i++){const dx=xs[i]-xs[i-1],dy=ys[i]-ys[i-1],len=Math.hypot(dx,dy);if(!len)continue;let t=step-acc,last=-1;while(t<=len){const x=xs[i-1]+dx*t/len,y=ys[i-1]+dy*t/len;if(x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3])out.push({x,y,kind});last=t;t+=step;}acc=last>=0?len-last:acc+len;}};
  for(const l of r.calc?.legs||[]){if(l.kind!=='op'||l.src==='reta'||!l.geom||l.geom.length<2)continue;const P=l.geom.map(c=>XY(c[0],c[1]));walk(P.map(p=>p[0]),P.map(p=>p[1]),'rota');}
  if(S.base.on)for(const L of BASE.lines){if(L.maxx<box[0]||L.minx>box[2]||L.maxy<box[1]||L.miny>box[3])continue;walk(L.xs,L.ys,'base');}
@@ -2265,34 +2707,32 @@ function baseNaming(p){if(!validLL(p))return null;const near=nearbyBaseStops(p,1
  modo “auto”: primeiro só pontos padrão; pontos novos apenas para quem nenhum ponto padrão atende no raio.
  modo “base”: pontos padrão; quem ficar fora vira parada no próprio endereço (sem pontos sobre a via).
  modo “free”: o menor número de pontos possível (pontos padrão só têm preferência). */
-function clusterStops(r,radius,mode=S.cfg.newPoints||'auto'){const P=passengersOf(r).filter(p=>validLL(p)&&!p.from.pending);const keep=r.stops.filter(s=>s.pending||!validLL(s));if(!P.length)return{stops:[],keep,nPax:0,nVig:0,nVia:0,nNew:0,gap:0,mode};
+/* 3.3.0 — preparo (lê o estado: base vigente, recusados, cercas, bairros), miolo no motor (clusterCore) e montagem das paradas.
+   clusterStops continua síncrono (💡 Recomendação e “pontos recomendados”); clusterAsync roda o miolo no Worker (Cenários). */
+function clusterPrep(r,radius,mode=S.cfg.newPoints||'auto'){const P=passengersOf(r).filter(p=>validLL(p)&&!p.from.pending);const keep=r.stops.filter(s=>s.pending||!validLL(s));if(!P.length)return{r,P,keep,mode,radius,empty:true};
  const PX=P.map(p=>XY(p.lat,p.lon));let box=[Infinity,Infinity,-Infinity,-Infinity];for(const[x,y]of PX)box=[Math.min(box[0],x),Math.min(box[1],y),Math.max(box[2],x),Math.max(box[3],y)];box=[box[0]-radius,box[1]-radius,box[2]+radius,box[3]+radius];
- const cands=[],cell=new Set(),DEC=P.map(p=>regDeclOf(p.from)),regOn=DEC.some(Boolean);
- const add=c=>{let ob;const jump=i=>{const D=DEC[i];if(!D)return false;if(ob===undefined)ob=bairroOf(c);return !!ob.id&&ob.how==='in'&&ob.id!==D.id&&regGeo(D.b,c)==='fora';};c.pref=INTEL_PREF.some(f=>distM(f,c)<=30);const[x,y]=XY(c.lat,c.lon);if(x<box[0]||x>box[2]||y<box[1]||y>box[3]||isRejected(r,c))return;const g=Math.round(x/20)+':'+Math.round(y/20);if(cell.has(g))return;cell.add(g);const cov=[],dd=[];for(let i=0;i<P.length;i++){const d=Math.hypot(PX[i][0]-x,PX[i][1]-y);if(d<=radius&&!(regOn&&jump(i))){cov.push(i);dd.push(d);}}if(!cov.length)return;c.x=x;c.y=y;c.cov=cov;c.dd=dd;c.fenced=!!pointFence(c);cands.push(c);};
+ /* candidatos na mesma ordem de sempre; a célula de 20 m é marcada antes de saber se o candidato cobre alguém (a cobertura é calculada no motor) */
+ const cl=[],cell=new Set();
+ const add=c=>{c.pref=INTEL_PREF.some(f=>distM(f,c)<=30);const[x,y]=XY(c.lat,c.lon);if(x<box[0]||x>box[2]||y<box[1]||y>box[3]||isRejected(r,c))return;const g=Math.round(x/20)+':'+Math.round(y/20);if(cell.has(g))return;cell.add(g);c.x=x;c.y=y;c.fenced=!!pointFence(c);cl.push(c);};
  for(const b of BASE.stops){if(isTerminalName(b.name))continue;add({lat:b.lat,lon:b.lon,kind:'vig',raw:b.name,label:b.route.label.title+' ('+b.route.dir+')'});}
  for(const p of P)add({lat:p.lat,lon:p.lon,kind:'pax',from:p.from});
  if(mode!=='base')for(const c of roadSamples(r,box,60))add(c);
- const covered=new Uint8Array(P.length);let left=P.length;const chosen=[];
- const pick=(allowF,ok)=>{let best=null;for(const c of cands){if(c.used||(c.fenced&&!allowF)||!ok(c))continue;let n=0,sd=0;for(let k=0;k<c.cov.length;k++)if(!covered[c.cov[k]]){n++;sd+=c.dd[k];}if(!n)continue;const sc=n+CL_BONUS[c.kind]+(c.pref?.5:0)-(sd/n)/radius*0.5;if(!best||sc>best.sc)best={c,sc};}return best&&best.c;};
- const take=c=>{c.used=true;chosen.push(c);for(const i of c.cov)if(!covered[i]){covered[i]=1;left--;}};
- const strict=mode!=='free',isV=c=>c.kind==='vig';let gap=0;
- if(strict){let c;while(left&&(c=pick(false,isV)))take(c);gap=left;}
- const okNew=mode==='base'?(c=>c.kind==='pax'):(()=>true);{let c;while(left&&(c=pick(false,okNew)||pick(true,okNew)))take(c);}
- const setOf=c=>c.set||(c.set=new Set(c.cov));const coveredBy=(i,except)=>chosen.some(o=>!except.includes(o)&&setOf(o).has(i));const movable=c=>!strict||!isV(c);
- let again=true,guard=0;while(again&&guard++<60){again=false;
-  for(const c of[...chosen].sort((a,b)=>(a.cov.length+CL_BONUS[a.kind])-(b.cov.length+CL_BONUS[b.kind]))){if(chosen.length>1&&movable(c)&&c.cov.every(i=>coveredBy(i,[c]))){chosen.splice(chosen.indexOf(c),1);c.used=false;again=true;}}
-  outer:for(let a=0;a<chosen.length;a++)for(let b=a+1;b<chosen.length;b++){const A=chosen[a],B=chosen[b];if(!movable(A)||!movable(B)||Math.hypot(A.x-B.x,A.y-B.y)>2*radius)continue;const U=[...new Set([...A.cov,...B.cov])].filter(i=>!coveredBy(i,[A,B]));if(!U.length)continue;let mnx=Infinity,mxx=-Infinity,mny=Infinity,mxy=-Infinity;for(const i of U){mnx=Math.min(mnx,PX[i][0]);mxx=Math.max(mxx,PX[i][0]);mny=Math.min(mny,PX[i][1]);mxy=Math.max(mxy,PX[i][1]);}
-   let best=null;for(const x of cands){if(x.used||x.fenced||(strict&&(isV(x)||!okNew(x)))||x.x<mxx-radius||x.x>mnx+radius||x.y<mxy-radius||x.y>mny+radius)continue;const st=setOf(x);if(!U.every(i=>st.has(i)))continue;let sd=0;for(const i of U)sd+=Math.hypot(PX[i][0]-x.x,PX[i][1]-x.y);const sc=CL_BONUS[x.kind]+(x.pref?.5:0)-(sd/U.length)/radius*0.5;if(!best||sc>best.sc)best={x,sc};}
-   if(best){A.used=B.used=false;chosen.splice(b,1);chosen.splice(a,1);best.x.used=true;chosen.push(best.x);again=true;break outer;}}}
- /* cada passageiro vai para o ponto mais próximo — com prioridade da base, o ponto padrão dentro do raio vence */
- const G=chosen.map(c=>({c,pax:[]}));P.forEach((p,i)=>{let b=null,bd=Infinity;const pool=strict?G.filter(g=>isV(g.c)&&Math.hypot(PX[i][0]-g.c.x,PX[i][1]-g.c.y)<=radius):[];for(const g of(pool.length?pool:G)){const d=Math.hypot(PX[i][0]-g.c.x,PX[i][1]-g.c.y);if(d<bd){bd=d;b=g;}}if(b)b.pax.push({name:p.name,addr:p.addr,lat:p.lat,lon:p.lon,d:Math.round(distM(p,b.c)),sid:p.from.id});});
+ const DEC=P.map(p=>regDeclOf(p.from)),regOn=DEC.some(Boolean),reg={bairros:{},ids:[]};
+ if(regOn){const rg=regiaoOf(),ids=regX(rg).ids,g=id=>{const b=rg.bairros[id];reg.bairros[id]={c:b.c,raioM:b.raioM,poly:b.poly};};ids.forEach(g);for(const d of DEC)if(d&&!reg.bairros[d.id])g(d.id);reg.ids=ids;}
+ const nc=cl.length,pl={n:P.length,nc,radius,mode,PX:new Float64Array(P.length*2),decl:DEC.map(d=>d?d.id:null),reg,cx:new Float64Array(nc),cy:new Float64Array(nc),clat:new Float64Array(nc),clon:new Float64Array(nc),ck:new Uint8Array(nc),cp:new Uint8Array(nc),cf:new Uint8Array(nc)};
+ PX.forEach((q,i)=>{pl.PX[2*i]=q[0];pl.PX[2*i+1]=q[1];});cl.forEach((c,i)=>{pl.cx[i]=c.x;pl.cy[i]=c.y;pl.clat[i]=c.lat;pl.clon[i]=c.lon;pl.ck[i]=CL_KINDS.indexOf(c.kind);pl.cp[i]=c.pref?1:0;pl.cf[i]=c.fenced?1:0;});
+ return{r,P,keep,mode,radius,cl,pl};}
+function clusterBuild(pp,core){const{P,keep,mode,radius}=pp;if(pp.empty)return{stops:[],keep,nPax:0,nVig:0,nVia:0,nNew:0,gap:0,mode};
+ const strict=mode!=='free',G=core.chosen.map(i=>({c:pp.cl[i],pax:[]}));P.forEach((p,i)=>{const gi=core.assign[i];if(gi>=0){const b=G[gi];b.pax.push({name:p.name,addr:p.addr,lat:p.lat,lon:p.lon,d:Math.round(distM(p,b.c)),sid:p.from.id});}});
  const why=n=>'Fora da base: nenhum ponto padrão a até '+radius+' m de '+n+' passageiro(s)';
  const stops=G.filter(g=>g.pax.length).map(g=>{const c=g.c;if(c.kind==='vig'){const o=officialToStop(c.raw);return newStop({...o,lat:c.lat,lon:c.lon,src:'vigente',pax:g.pax,info:{'Ponto vigente':c.raw,'Rota vigente':c.label}});}
   const bn=baseNaming(c),info={'Ponto sugerido':strict?why(g.pax.length):'Ponto novo (menos pontos possível)'};if(bn){info['Referência pela base']=bn.ref;info['Ponto padrão mais próximo']=bn.nearest+' ('+bn.dist+' m)';}
   if(c.kind==='pax'){const s=c.from;return newStop({name:s.name,ref:s.ref||bn?.ref||'',addr:s.addr,bairro:s.bairro||bn?.bairro||'',lat:c.lat,lon:c.lon,src:'embarque',approx:s.approx,pax:g.pax,info:{...s.info,...info}});}
   const near=[...g.pax].sort((a,b)=>a.d-b.d)[0],ns=P.find(p=>p.from.id===near.sid)?.from;const bairro=bn?.bairro||ns?.bairro||'';let name;if(bn?.street)name=nameFromParts(bn.street,'',bairro);else if(near.d<=40&&ns?.name)name=ns.name;else name=('Ponto sugerido'+(bairro?' – '+bairro:(ns?.name?' – próx. '+ns.name:''))).slice(0,S.cfg.maxName||50);
   return newStop({name,ref:bn?.ref||'',bairro,lat:c.lat,lon:c.lon,src:'via',needName:true,pax:g.pax,info:{...info,'Posição':'Sobre via por onde ônibus já passa ('+(c.kind==='rota'?'trajeto traçado desta rota':'rota executada')+')'}});});
- const nVig=stops.filter(s=>s.src==='vigente').length;return{stops,keep,nPax:P.length,nVig,nVia:stops.filter(s=>s.src==='via').length,nNew:stops.length-nVig,gap,mode};}
+ const nVig=stops.filter(s=>s.src==='vigente').length;return{stops,keep,nPax:P.length,nVig,nVia:stops.filter(s=>s.src==='via').length,nNew:stops.length-nVig,gap:core.gap,mode};}
+function clusterStops(r,radius,mode){const pp=clusterPrep(r,radius,mode);return clusterBuild(pp,pp.empty?null:motorExec('cluster',pp.pl));}
+async function clusterAsync(r,radius,mode){const pp=clusterPrep(r,radius,mode);if(pp.empty)return clusterBuild(pp);const core=await motorRun('cluster',pp.pl,{label:'Escolhendo os pontos de embarque…'});await tick();return clusterBuild(pp,core);}
 /* nome definitivo dos pontos novos: rua pelo OpenStreetMap + bairro e referência pela base */
 async function nameNewStops(r){const list=r.stops.filter(s=>s.needName&&validLL(s));let n=0;for(const s of list){try{const g=await reverseGeocode(s);if(g.road&&r.stops.includes(s)){const bn=baseNaming(s),bairro=bn?.bairro||s.bairro||g.bairro||'';s.name=nameFromParts(g.road,'',bairro);s.bairro=bairro;s.ref=[g.number?'Próx. ao nº '+g.number:'',bn?.ref||s.ref||''].filter(Boolean).join(' · ').slice(0,160);s.addr=[g.road,g.number,bairro,regiaoOf().cidade].filter(Boolean).join(', ');s.info={...s.info,'Endereço aproximado (OpenStreetMap)':g.display};n++;}delete s.needName;}catch(e){break;}}if(n){if(r===cur())renderAll();scheduleSave();}}
 const nameViaStops=nameNewStops;
@@ -2800,7 +3240,7 @@ const inCity=(c,ll)=>!c?.bbox||(ll.lon>=c.bbox[0]-0.02&&ll.lon<=c.bbox[2]+0.02&&
    poly = anel único ≤ 24 vértices em deltas de 1e-5° ([lat0,lon0,dlat,dlon,…]); sem poly vale c+raioM.
    coerencia(a,res) é o ÚNICO ponto de decisão (puro, sem rede): devolve res com bq e bx.
    bq: ok | divisa | rural | sem | divergente | pendente | excecao. Só divergente e pendente (REG_BAD) bloqueiam a alocação. */
-const REG_MAX={bairros:200,verts:24,aliases:8,pend:300,bytes:80000},REG_BORDA=150,REG_BAD=new Set(['divergente','pendente']);
+const REG_MAX={bairros:200,verts:24,aliases:8,pend:300,bytes:80000},REG_BAD=new Set(['divergente','pendente']);
 const REG_RURAL=/zona rural|fazenda|sitio|chacara|povoado|assentamento|rural/;
 const regKey=n=>norm(n).replace(/[^a-z0-9 ]+/g,' ').replace(/ +/g,' ').trim();
 const regSlug=n=>norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'bairro';
@@ -2832,19 +3272,12 @@ function regX(reg){let x=REGC.get(reg);if(x)return x;x={alias:new Map(),ids:[]};
 function regIntelAlias(k,reg){const F=typeof INTEL!=='undefined'?INTEL.fatos:[];if(RIA.ref!==F||RIA.n!==F.length){RIA={ref:F,n:F.length,m:new Map()};for(const f of F)if(f.tipo==='alias-bairro'&&!f.esquecido&&f.valor?.canon){const p=String(f.chave).split('|');if(p[1]===norm(reg.cidade)&&p[2]===reg.uf)RIA.m.set(p[0],f.valor.canon);}}return RIA.m.get(k);}
 function bairroMap(nome){const k=regKey(nome);if(!k)return null;const reg=regiaoOf(),x=regX(reg);const id=x.alias.get(k)||regIntelAlias(k,reg);return id&&reg.bairros[id]?id:null;}
 /* geometria */
-const regDecode=p=>{const o=[];let la=0,lo=0;for(let i=0;i+1<p.length;i+=2){la+=p[i];lo+=p[i+1];o.push({lat:la/1e5,lon:lo/1e5});}return o;};
 const regEncode=R=>{let pa=0,po=0;const o=[];for(const p of R){const la=Math.round(p.lat*1e5),lo=Math.round(p.lon*1e5);o.push(la-pa,lo-po);pa=la;po=lo;}return o;};
-const RINGC=new WeakMap();
-const regRing=b=>{if(!Array.isArray(b.poly))return null;let r=RINGC.get(b.poly);if(!r){r=regDecode(b.poly);RINGC.set(b.poly,r);}return r;};
-function regInRing(R,ll){let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a.lat>ll.lat)!==(b.lat>ll.lat)&&ll.lon<(b.lon-a.lon)*(ll.lat-a.lat)/(b.lat-a.lat)+a.lon)c=!c;}return c;}
-function regEdgeM(R,ll){const k=Math.cos(ll.lat*Math.PI/180),X=p=>(p.lon-ll.lon)*111320*k,Y=p=>(p.lat-ll.lat)*110540;let m=Infinity;for(let i=0,j=R.length-1;i<R.length;j=i++){const ax=X(R[j]),ay=Y(R[j]),dx=X(R[i])-ax,dy=Y(R[i])-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0;m=Math.min(m,Math.hypot(ax+t*dx,ay+t*dy));}return m;}
 /* menos vértices: tira sempre o de menor triângulo (Visvalingam) até caber */
 function regSimplify(R,max=REG_MAX.verts){R=R.map(p=>({lat:p.lat,lon:p.lon}));if(R.length>1&&R[0].lat===R.at(-1).lat&&R[0].lon===R.at(-1).lon)R.pop();const k=Math.cos(R[0].lat*Math.PI/180),A=(a,b,c)=>Math.abs((b.lon-a.lon)*k*(c.lat-a.lat)-(c.lon-a.lon)*k*(b.lat-a.lat));
  while(R.length>Math.max(3,max)){let mi=0,mv=Infinity;for(let i=0;i<R.length;i++){const v=A(R.at(i-1),R[i],R[(i+1)%R.length]);if(v<mv){mv=v;mi=i;}}R.splice(mi,1);}return R;}
 function regSetPoly(b,ring){const R=regSimplify(ring);b.poly=regEncode(R);b.c={lat:+(R.reduce((s,p)=>s+p.lat,0)/R.length).toFixed(6),lon:+(R.reduce((s,p)=>s+p.lon,0)/R.length).toFixed(6)};b.raioM=clamp(Math.ceil(Math.max(...R.map(p=>distM(b.c,p)))),50,5000);}
-/* 'in' dentro · 'borda' fora mas a ≤ 150 m da fronteira · 'fora' */
-function regGeo(b,ll){const R=regRing(b);if(R&&R.length>=3){if(regInRing(R,ll))return'in';return regEdgeM(R,ll)<=REG_BORDA?'borda':'fora';}const d=distM(b.c,ll),r=+b.raioM||300;return d<=r?'in':d<=r+REG_BORDA?'borda':'fora';}
-function bairroOf(ll,not){const reg=regiaoOf(),x=regX(reg);let best=null;for(const id of x.ids){if(id===not)continue;const b=reg.bairros[id];if(distM(b.c,ll)>(+b.raioM||300)+REG_BORDA)continue;const g=regGeo(b,ll);if(g==='fora')continue;const sc=(g==='in'?0:1e9)+(+b.raioM||300);if(!best||sc<best.sc)best={id,how:g,sc};}return best?{id:best.id,how:best.how}:{id:null,how:'fora'};}
+function bairroOf(ll,not,reg=regiaoOf()){return bairroIn(ll,not,reg,regX(reg).ids);}
 /* a decisão (matriz da seção 3 do Gate 0). a = endereço (sheetAddr), r = resultado/candidato com lat/lon e, se o provedor disse, pb (bairro dele) */
 function coerencia(a,r){if(!r||r.lat==null||!validLL(r)||r.q==='none'||r.bq==='excecao')return r;if(r.q==='coord'||r.man)return{...r,bq:'ok'};
  const reg=regiaoOf(),D=String(a?.bairro||'').trim(),ll={lat:r.lat,lon:r.lon},out=(bq,bx)=>({...r,bq,bx:{decl:D,...(REG_BAD.has(bq)?{ll}:{}),...(r.pb&&norm(r.pb)!==norm(D)?{prov:r.pb}:{}),...bx}});
@@ -6613,7 +7046,11 @@ function setMod(m){if(READONLY)m='plan';if(!MODS.some(x=>x[0]===m))m='plan';if(!
  if(MAP){for(const k of PLAN_LAYERS)if(LY[k]){m==='plan'?LY[k].addTo(MAP):LY[k].remove();}if(m==='plan'){LY.base?.addTo(MAP);if(S.base.showStops)LY.bstops?.addTo(MAP);}else{LY.base?.remove();LY.bstops?.remove();}if(was!==m)LY.temp?.clearLayers();}
  if(m==='base'&&was!=='base')NET_FIT=true;renderMods();renderTabs();renderTab();renderMetrics();renderNet();renderBoard();if(m==='pub')pubRender();else{const pv=$('pubView');if(pv)pv.hidden=true;if(typeof planPubSync==='function')planPubSync();}if(MAP)setTimeout(()=>MAP.invalidateSize(),50);if(!READONLY)scheduleSave();}
 function toast(msg,kind='info',ms=5000){TOAST_N++;const el=$('toast');if(!el)return;const d=document.createElement('div');d.className=kind;d.textContent=msg;el.prepend(d);while(el.children.length>4)el.lastChild.remove();setTimeout(()=>d.remove(),ms);}
-let PROG=0;function showProgress(t){PROG=1;$('progress').hidden=false;$('progressText').textContent=t;}function hideProgress(){PROG=0;$('progress').hidden=true;}
+/* 3.3.0: com o motor rodando o aviso ganha barra (pct monotônico) e o botão Cancelar (foco nele ao abrir; Esc também cancela) */
+let PROG=0;function showProgress(t,pct){PROG=1;$('progress').hidden=false;$('progressText').textContent=t;const j=typeof MOTOR!=='undefined'&&MOTOR.job,b=$('progressBar'),c=$('progressCancel');
+ if(b){b.hidden=!(j&&pct!=null);if(!b.hidden){b.firstElementChild.style.width=pct+'%';b.setAttribute('aria-valuenow',String(Math.round(pct)));$('progressPct').textContent=Math.round(pct)+'%';}}
+ if(c){const novo=c.hidden;c.hidden=!j;if(j&&novo)c.focus();}}
+function hideProgress(){PROG=0;$('progress').hidden=true;}
 /* 3.0 (3B.4): etapas numeradas do assistente de planilha (Arquivo → Localizar → Revisar/IA → Criar) */
 const WIZ_STEPS=['Arquivo e colunas','Localizar endereços','Revisar e IA','Criar a rota'],WIZ_T=[['Planilha de endereços',0],['Localizando endereços',1],['Corrigir endereço',2],['Revisar endereços',2]];
 function wizSteps(title){const w=WIZ_T.find(([k])=>String(title).startsWith(k));if(!w)return '';const c=w[1];return `<ol class="wsteps" aria-label="Etapas da importação">${WIZ_STEPS.map((l,i)=>`<li class="${i<c?'done':i===c?'cur':''}"${i===c?' aria-current="step"':''}><b>${i<c?'✓':i+1}</b><span>${l}</span></li>`).join('')}</ol>`;}
@@ -7019,7 +7456,7 @@ const HELP=[
 <li>Para uma demanda nova (formulário de solicitação), use o Planejamento: <b>Importar</b> → planilha → pontos → <b>⚡ Otimizar</b> → <b>💾 Salvar na Base ativa</b>.</li>
 <li>Divulgação: escolha a frente, o material e imprima ou baixe.</li></ol>
 <p>Em cada tela, o botão <b>?</b> ao lado do título explica aquela função. O botão <b>❓ Dúvidas</b> no trilho abre esta central, com busca e o assistente.</p>`},
-{id:'g-tela',m:'geral',t:'A tela: trilho, painel que recolhe, busca Ctrl K e atalhos',k:'tela layout menu lateral trilho painel recolher esconder mapa maior tela cheia busca ctrl k comando atalho teclado colchete ajustes configuracoes avatar conta 2.19 3.0.1 sub-abas abas no topo recolher veiculos trocar rota',at:['h:atalhos do teclado'],b:`
+{id:'g-tela',m:'geral',t:'A tela: trilho, painel que recolhe, busca Ctrl K e atalhos',k:'tela layout menu lateral trilho painel recolher esconder mapa maior tela cheia busca ctrl k comando atalho teclado colchete ajustes configuracoes avatar conta 2.19 3.0.1 sub-abas abas no topo recolher veiculos trocar rota calculando cancelar barra worker 3.3.0',at:['h:atalhos do teclado'],b:`
 <p>Desde a 2.19 a tela tem três partes:</p>
 <ul><li><b>Trilho à esquerda</b>: os módulos (Planejar, Base, Divulgar, Campo). Embaixo, <b>⚙ Ajustes</b> (Configurações: Conta, Integrações, Dados e, para o administrador, Equipe e Manutenção), <b>❓ Dúvidas</b> e o círculo com as suas iniciais (sua conta).</li>
 <li><b>Topo</b>: as <b>abas do módulo aberto</b> (ex.: Paradas, Rota, Cercas, Exportar, Relatório no Planejar; Painel, Viagens, Tratativas, Segurança, Configurações no Campo) com o <b>?</b> da tela, a <b>busca Ctrl K</b>, o selo de gravação, <b>💾 Dados / 🟢 Ao vivo</b> e <b>Importar</b>. Em tela estreita as abas rolam para o lado. O nome, a versão e a assinatura aparecem ao passar o mouse (ou focar) no logotipo do alto do trilho e em ⚙ Ajustes → Conta. No painel do Planejamento, <b>↶</b> desfaz a última edição (Ctrl Z).</li>
@@ -7027,6 +7464,7 @@ const HELP=[
 <p><b>Base ativa</b>: a faixa de saúde mostra vigentes, repetidos, pontos a vistoriar e alertas (clique para filtrar). <b>＋ Nova</b> cria uma linha; <b>Lote ▾</b> tem os horários e dias em lote e os horários do rotograma; o <b>⋯</b> da faixa “No mapa” guarda as visualizações salvas e a cor das linhas.</p>
 <p><b>Busca Ctrl K</b>: digite o código da linha (ADM 01), do ponto (P0012, vale também o código antigo), o bairro, o nome de uma rota do Planejamento ou uma ação (Importar, Cenários, Recalcular, Configurações…). Setas escolhem, Enter abre, Esc fecha.</p>
 <p><b>Atalhos</b>: Ctrl K (busca), [ (painel), Ctrl Z (desfazer), Esc (sair do modo de edição no mapa), Enter (concluir desenho), ? (lista de atalhos). Todo atalho também tem botão.</p>
+<p><b>Cálculos pesados</b> (3.3.0): Cenários, Otimizar e pontos recomendados mostram “Calculando…” com barra e <b>Cancelar</b> (foco nele; Esc também cancela). A tela fica livre enquanto o motor trabalha. Para quem mantém a ferramenta: <code>localStorage rota-studio-motor = main</code> faz o Estúdio calcular na própria tela (modo antigo).</p>
 <p><b>No Planejamento</b>, os cartões de veículo mostram a lotação (passageiros / meta de lotação, número e barra âmbar acima da meta e vermelhos acima da lotação), o maior tempo a bordo (vermelho acima do teto) e o KM. A bolinha é só a cor do veículo no mapa. O botão <b>▴</b> recolhe os cartões numa linha (V1 · V2 · V3 — clique para abrir o veículo) e <b>▾</b> mostra de novo. Com o atendimento aberto, o seletor de rotas sai; para abrir outra rota use <b>⇄ Trocar / Rotas</b>. Ao trocar para Base, Divulgar ou Campo, o mapa mostra só o daquele módulo (o Planejamento volta ao voltar). A faixa de indicadores do mapa mostra o KM operacional do sentido, o KM ocioso, o <b>tempo a bordo com o alvo e o teto</b> (ex.: alvo 50 / teto 60 min) e a lotação. Depois de otimizar, o painel mostra a tabela <b>Antes × Depois</b> (verde = melhorou, vermelho = piorou).</p>
 <p><b>Dados</b>: sem base viva e sem pasta, o botão some do topo — fica em ⚙ Ajustes → Dados. Com base viva aparece o selo <b>Ao vivo</b>.</p>
 <p>Quando um mapa de fundo não carrega, o Estúdio troca sozinho e mostra um ponto âmbar no botão de camadas (passe o mouse para ler o motivo).</p>`},
@@ -7202,10 +7640,11 @@ const HELP=[
 <li>O resultado aparece numa nota verde (antes → depois: tempo, paradas, KM operacional e ocioso). Ctrl+Z desfaz.</li>
 <li>Para fixar o primeiro ou o último ponto, use ⋯ no ponto → Fixar.</li>
 <li>O painel inferior mostra KM operacional, KM ocioso, índice ocioso, KM total e tempo da rota.</li></ul>`},
-{id:'p-cenarios',m:'plan',t:'Cenários de otimização (medidos no traçado)',k:'cenarios comparar menor ocioso menor tempo menor percurso varredura clarke wright economias k-medias agrupamento setores hubbing pontos estrategicos menos pontos recomendado aplicar tracado medido estimativa rota manual my maps comparar calibrar veiculos lotacao lote grande mil funcionarios travou lento',at:['dlg:cenarios de otimizacao'],b:`
+{id:'p-cenarios',m:'plan',t:'Cenários de otimização (medidos no traçado)',k:'cenarios comparar menor ocioso menor tempo menor percurso varredura clarke wright economias k-medias agrupamento setores hubbing pontos estrategicos menos pontos recomendado aplicar tracado medido estimativa rota manual my maps comparar calibrar veiculos lotacao lote grande mil funcionarios travou lento worker motor cancelar barra andamento 3.3.0',at:['dlg:cenarios de otimizacao'],b:`
 <p><b>🎯 Cenários de otimização</b> compara lado a lado várias formas de fazer a mesma rota. Desde a 2.9 <b>cada cenário é traçado pelas vias</b> (as mesmas regras do 🧭 Recalcular: sem meia-volta, lado da porta, cercas, rede de ônibus) e a tabela mostra os <b>valores medidos</b> — selo <b>✓ traçado</b>. Antes, os números vinham de uma matriz de distâncias e o tempo real saía maior.</p>
 <p><b>Antes de otimizar</b> (2.16) o sistema pergunta: <b>tempo máximo a bordo</b> (contrato, padrão 60 min), <b>margem para o trânsito</b> (10 min), <b>lotação</b> (42) e <b>caminhada</b> (700 m). Os valores ficam lembrados. Nenhum veículo passa do <b>tempo-alvo</b> (máximo − margem = 50 min) nem da lotação, e o resultado mostra a <b>frota mínima</b>. A divisão em veículos não junta corredores opostos (lados diferentes do destino) no mesmo veículo e pode ir além de 6 veículos.</p>
 <p><b>Lote grande</b> (2.16.2): com mais de 60 endereços e mais passageiros do que a lotação de um veículo, a rota única é impossível. Por isso os Cenários vão <b>direto à divisão em veículos</b>, sem ordenar todos os endereços como uma rota só (era isso que travava a tela). A divisão usa distâncias estimadas, e cada veículo é traçado pelas vias em seguida (com barra de progresso). 1.000 endereços levam segundos. Se nenhum cenário couber no tempo-alvo, a recomendação é o mais perto do limite (menor tempo a bordo).</p>
+<p><b>3.3.0 — o cálculo não trava mais a tela.</b> A busca pesada (ordem dos pontos, divisão em veículos e escolha dos pontos de embarque) roda num <b>processo à parte do navegador</b> (Web Worker): a tela continua respondendo, aparece “Calculando…” com uma <b>barra de andamento</b> e o botão <b>Cancelar</b> (ou a tecla <b>Esc</b>). Cancelar não altera nada: a rota, os Cenários e o ↶ Desfazer ficam como estavam. Se o navegador não puder abrir o Worker, o Estúdio calcula na própria tela, como antes (sem aviso e sem perder nada). O resultado é <b>sempre o mesmo para a mesma rota</b>: a busca usa uma semente fixa e um número de iterações, não o relógio — até 13 pontos e nos métodos de setores/corredores/economias/k-médias o resultado é igual ao da 3.2.0. O traçado de cada cenário continua usando a rede e, por isso, ainda pode demorar com lotes muito grandes (desmarque “Traçar cada cenário” para só dividir).</p>
 <p><b>2.18.2.</b> O <b>teto</b> (ex.: 60 min) é rígido e a <b>margem</b> (ex.: 10 min) é a folga para o trânsito: a otimização mira o <b>tempo-alvo = teto − margem</b> (50 min) — o rodapé mostra a conta. <b>Meta de lotação (%)</b>: com 90%, um ônibus de 42 lugares leva até 37 (folga para não deixar um colado em 42/42 e outro em 28/42); vale aqui e no “Configurar o atendimento”. Numa rota de atendimento com vários veículos há dois escopos: <b>Este veículo</b> (só a ordem e os pontos dele — nunca divide nem cria veículo) e <b>Todo o atendimento</b> (divide de novo todos os passageiros e, ao aplicar, substitui os veículos; ↶ Desfazer volta tudo). Num atendimento <b>IDA e VOLTA</b>, só o sentido aberto é reorganizado: o resumo avisa em destaque para revisar o sentido oposto, que não muda. <b>Aplicar</b> sempre traça pelas vias e mostra o resumo: paradas antes → depois, tempo a bordo do 1º passageiro, KM operacional e ocioso e pendências do Limbo; se algo impedir, o motivo aparece na tela.</p>
 <p><b>Corredores até o destino</b> (2.18): a divisão agrupa quem está no mesmo corredor de acesso ao destino (ex.: oeste, centro, leste), respeitando lotação e tempo-alvo, e depois troca pontos entre veículos vizinhos para que nenhum ônibus entre no território do outro. Cada divisão mostra quantos pontos ficaram no território de outro veículo, e a recomendação evita os que se cruzam.</p>
 <ul><li><b>Atual</b> · <b>Menor KM ocioso</b> (começa pelo lado da garagem) · <b>Menor tempo de viagem</b> (tempo de rota + tempo a bordo) · <b>Menor percurso</b> (só o caminho mais curto até o destino) · <b>Varredura até o destino</b> (começa no ponto mais distante e contorna a cidade num só sentido, como no planejamento manual).</li>
@@ -8048,7 +8487,7 @@ function liveTomb(){const B=LIVE.base?.s;if(!B)return;const now=Date.now(),ids=n
 const liveSetBase=d=>{LIVE.base=JSON.parse(JSON.stringify(d));IDB.set('liveBase',{ver:LIVE.ver,fmt:LIVE.fmt,rev:LIVE.rev,doc:LIVE.base}).catch(()=>{});};
 const liveDirty=()=>!!LIVE.base&&!deq(liveDoc(),LIVE.base);
 /* não mexe nos dados enquanto a pessoa está no meio de algo (janela aberta, arrastando, desenhando) */
-const liveWaitUI=()=>RECALC.size>0||CALCULATING.size>0||!!document.querySelector('dialog[open]')||(typeof PTR_DOWN!=='undefined'&&PTR_DOWN)||(typeof MODE!=='undefined'&&MODE.type&&MODE.type!=='idle');
+const liveWaitUI=()=>RECALC.size>0||CALCULATING.size>0||!!MOTOR.job||!!document.querySelector('dialog[open]')||(typeof PTR_DOWN!=='undefined'&&PTR_DOWN)||(typeof MODE!=='undefined'&&MODE.type&&MODE.type!=='idle');
 /* busca a versão do servidor; se este computador também mudou, junta */
 async function livePull(force){if(!liveUrl())return false;
  if(!force||LIVE.fmt===2){const v=await liveGet('base=versao&'+presQ());if(!v?.ok)throw new Error(v?.erro||'o script não respondeu');if(v.min&&verLt(APP_VERSION,v.min)){liveOld(v.min);return false;}livePres(v);liveFmt(v);
@@ -9406,7 +9845,7 @@ function routeMenu(ev){const r=cur();const go=i=>{S.cur=i;SEL.stop=null;SEL.leg=
 function addRoute(r){if(MOD!=='plan')setMod('plan');S.routes.push(r);S.cur=S.routes.length-1;SEL.stop=null;changed({fit:true});setTab('stops');}
 async function traceAll(){const list=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked!==false),keep=cur();for(const r of list){showProgress('Traçando '+(list.indexOf(r)+1)+'/'+list.length+': '+r.name);await runRecalc(r,!r.calc||isStale(r));}hideProgress();if(keep&&S.routes.includes(keep))S.cur=S.routes.indexOf(keep);renderAll();toast(list.length+' rota(s) traçada(s).','ok');}
 const selectedExport=()=>{const boxes=qsa('[data-exp]');if(!boxes.length)return[...S.routes];const sel=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked);if(!sel.length)toast('Marque ao menos uma rota na lista.','warn');return sel;};
-const ACT={...AI_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
+const ACT={...AI_ACT,...MOTOR_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
  mod:el=>setMod(el.dataset.m),
  board:()=>{if(MOD!=='base')setMod('base');BOARD_ON=!BOARD_ON;renderBoard();},boardCsv:()=>boardCsv(),boardPrint:()=>{document.body.classList.add('bdprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('bdprint'),500);},100);},
  catNetFit:()=>{LY.temp?.clearLayers();NET_ACT.netFit();},
