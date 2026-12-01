@@ -1121,7 +1121,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.3.0';
+const APP_VERSION='3.3.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1419,7 +1419,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.3.0';
+const APP_VERSION='3.3.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -2094,6 +2094,8 @@ function schedule(r){const c=r.calc;if(!c)return null;const seq=routeSeq(r);if(!
 function tfixAnchors(r,seq){const F=r.tfix||{},fi=r.dir==='VOLTA'?0:seq.findIndex(n=>n.kind==='stop'),la=r.dir==='VOLTA'?seq.findLastIndex(n=>n.kind==='stop'):seq.length-1,A=[];
  seq.forEach((n,i)=>{let t=n.stop?.pid?timeToMin(F.p?.[n.stop.pid]):null;if(t==null&&i===fi)t=timeToMin(F.s);if(t==null&&i===la)t=timeToMin(F.e);if(t!=null)A.push([i,t]);});
  for(let k=1;k<A.length;k++)while(A[k][1]<A[k-1][1]-720)A[k][1]+=1440;
+ /* 3.3.1: início/fim da viagem mandam nas pontas: horário de outro ponto igual ou fora da faixa [início, fim] (ponto novo na ponta, horário antigo do vizinho) sai e é distribuído */
+ const af=A.find(a=>a[0]===fi),al=A.find(a=>a[0]===la);for(let k=A.length-1;k>=0;k--){const a=A[k];if(a!==af&&a!==al&&((af&&a[1]<=af[1])||(al&&a[1]>=al[1])))A.splice(k,1);}
  /* ordem mudada no Planejamento: âncora fora de ordem no tempo sai (o horário dela passa a ser distribuído) */
  const B=[];for(const a of A)if(!B.length||a[1]>=B.at(-1)[1])B.push(a);return B;}
 /* data dos dados de ruas do roteador (OpenStreetMap no Valhalla FOSSGIS) */
@@ -3754,7 +3756,11 @@ const lineTitle=L=>(L.code||'')+(L.name&&norm(L.name)!==norm(L.code)?' – '+L.n
    IDA = chegada (fim), VOLTA = saída (início). Sem os dois, o outro lado é estimado pela distância. */
 const tripT0=rt=>rt.t0||(rt.timeRef==='saida'?rt.time:'')||'';
 const tripT1=rt=>rt.t1||(rt.timeRef!=='saida'?rt.time:'')||'';
-function tripSetTimes(rt,t0,t1){rt.t0=t0||'';rt.t1=t1||'';const ida=rt.dir!=='VOLTA';
+/* 3.3.1: mudou início/fim → os horários por ponto da versão ativa acompanham (escala linear entre início e fim); horário repetido ou fora de ordem é distribuído entre os vizinhos */
+function tripRescale(rt,t0,t1){if(rt.timeMode==='sistema')return;const v=catVerActive(rt)||catVer(rt),st=(v?.stops||[]).filter(x=>x.t&&timeToMin(x.t)!=null);if(st.length<2)return;const a=timeToMin(st[0].t);let b=timeToMin(st.at(-1).t),s=timeToMin(t0),e=timeToMin(t1);if(s==null||e==null)return;if(b<a)b+=1440;if(e<s)e+=1440;if(b<=a)return;
+ const N=st.map(x=>{let m=timeToMin(x.t);if(m<a)m+=1440;return s+(m-a)*(e-s)/(b-a);}),L=N.length-1,T=[0];for(let i=1;i<L;i++)if(N[i]>N[T.at(-1)]&&N[i]<N[L])T.push(i);T.push(L);
+ for(let k=1;k<T.length;k++)for(let i=T[k-1]+1;i<T[k];i++)N[i]=N[T[k-1]]+(N[T[k]]-N[T[k-1]])*(i-T[k-1])/(T[k]-T[k-1]);st.forEach((x,i)=>x.t=clock(Math.round(N[i])%1440));}
+function tripSetTimes(rt,t0,t1){tripRescale(rt,t0,t1);rt.t0=t0||'';rt.t1=t1||'';const ida=rt.dir!=='VOLTA';
  if(ida?t1:!t0&&t1){rt.time=t1;rt.timeRef='chegada';}else if(t0){rt.time=t0;rt.timeRef='saida';}else rt.time='';}
 /* mudou só o horário de referência (janelas antigas): desloca o outro lado para manter a duração */
 function tripSyncEnds(rt){const a=timeToMin(rt.t0),b=timeToMin(rt.t1),t=timeToMin(rt.time);if(a==null||b==null||t==null)return;const d=((b-a)+1440)%1440;
@@ -7104,7 +7110,10 @@ function renderRouteBar(){cenBtn();const sel=$('routeSel');const opt=(r,i)=>`<op
  if(!r){m.innerHTML='';return;}const t=totals(r);
  m.innerHTML=extEdBar(r)+`<span class="chip ${r.dir==='IDA'?'ida':'volta'}">${r.dir==='IDA'?'IDA · coleta':'VOLTA · entrega'}</span>${atendOf(r)?'':`<span class="chip">${t.stops} parada(s)</span><span class="chip">${t.pax} passageiro(s)</span>`}${t.pending?`<span class="chip warn">${t.pending} pendente(s)</span>`:''}${r.start?`<span class="chip" title="Origem fixa: ${esc(r.start.name)}">🚩 ${esc(r.start.name)}</span>`:''}${r.end?`<span class="chip" title="Destino fixo: ${esc(r.end.name)}">🏁 ${esc(r.end.name)}</span>`:''}${!r.plan?.aid&&r.stops.length>1&&!r.cat?'<button class="sm edit-only" data-act="atNew" title="Diga se é IDA, VOLTA ou IDA e VOLTA, o nome, a lotação e quantos veículos — o sistema divide os passageiros">🚌 Configurar atendimento</button>':''}`+atendStrip(r)+flowHtml(r,t);}
 function renderTabs(){if(MOD==='acomp'){const np=CAT_READY?acompList().filter(acFilt).reduce((x,a)=>x+acDevs(a).filter(d=>!d.s.trat).length,0):0;$('tabs').innerHTML=ACOMP_VIEWS.map(([k,l,i])=>`<button class="${ACOMP_VIEW===k?'on':''}" data-act="acompView" data-v="${k}" title="${esc(ACOMP_TIP[k])}">${ic(i)}${l}${k==='tratativa'&&np?`<span class="n">${np}</span>`:''}</button>`).join('')+helpTabBtn();return;}if(MOD==='base'||MOD==='pub'){const V=MOD==='base'?CAT_VIEWS:PUB_VIEWS,cv=MOD==='base'?CAT_VIEW:PUB_VIEW,act=MOD==='base'?'catView':'pubView';const cnt=MOD==='base'&&CAT_READY?{pontos:Object.values(CAT.points).filter(p=>p.status==='proposto').length,analise:0}:{};$('tabs').innerHTML=V.map(([k,l])=>`<button class="${cv===k?'on':''}" data-act="${act}" data-v="${k}" title="${esc(MOD==='base'?CAT_VIEW_TIP[k]||'':'')}">${ic(k)}${l}${cnt[k]?`<span class="n">${cnt[k]}</span>`:''}</button>`).join('')+helpTabBtn();return;}const r=cur();const cnt={stops:r?r.stops.length:0,fences:S.fences.filter(f=>f.on).length,base:CAT_READY?Object.values(CAT.points).filter(p=>p.status==='proposto').length:0};if(READONLY&&!['stops','export','report'].includes(TAB))TAB='stops';$('tabs').innerHTML=TABS.filter(([k])=>!READONLY||['stops','export','report'].includes(k)).map(([k,l])=>`<button class="${TAB===k?'on':''}" data-act="tab" data-t="${k}" title="${esc(TAB_TIP[k]||'')}">${ic(k)}${l}${cnt[k]?`<span class="n">${cnt[k]}</span>`:''}</button>`).join('')+helpTabBtn();}
-function renderTab(){if(PTR_DOWN){PEND.add(renderTab);return;}const b=$('tabBody');const top=b.scrollTop;if(MOD==='acomp'){b.innerHTML=tabAcomp();b.scrollTop=top;helpDecorate(b);return;}if(MOD==='base'){b.innerHTML=tabCat();b.scrollTop=top;helpDecorate(b);return;}if(MOD==='pub'){b.innerHTML=tabPub();b.scrollTop=top;helpDecorate(b);return;}b.innerHTML=(TAB_TIP[TAB]&&!READONLY?`<p class="viewtip">${esc(TAB_TIP[TAB])}</p>`:'')+({stops:tabStops,route:tabRoute,fences:tabFences,base:tabCat,export:tabExport,report:tabReport}[TAB]||tabStops)();b.scrollTop=top;helpDecorate(b);if(typeof planPubSync==='function')planPubSync();}
+/* 3.3.1: listas roláveis internas (Linhas da Divulgação, Base, Campo…) mantêm a rolagem quando o painel é reescrito; troca de aba/módulo/visão começa do topo */
+let RT_KEY='';
+function scrollKeep(b){const k=[MOD,TAB,typeof CAT_VIEW!=='undefined'?CAT_VIEW:'',typeof PUB_VIEW!=='undefined'?PUB_VIEW:'',typeof ACOMP_VIEW!=='undefined'?ACOMP_VIEW:''].join('|'),same=k===RT_KEY;RT_KEY=k;if(!same)return()=>{};const sv=[];b.querySelectorAll('[class]').forEach(e=>{if(e.scrollTop||e.scrollLeft){const c=e.getAttribute('class'),all=[...b.querySelectorAll('[class]')].filter(x=>x.getAttribute('class')===c);sv.push([c,all.indexOf(e),e.scrollTop,e.scrollLeft]);}});return()=>{for(const[c,i,t,l]of sv){const e=[...b.querySelectorAll('[class]')].filter(x=>x.getAttribute('class')===c)[i];if(e){e.scrollTop=t;e.scrollLeft=l;}}};}
+function renderTab(){if(PTR_DOWN){PEND.add(renderTab);return;}const b=$('tabBody');const top=b.scrollTop,keep=scrollKeep(b);if(MOD==='acomp'){b.innerHTML=tabAcomp();b.scrollTop=top;keep();helpDecorate(b);return;}if(MOD==='base'){b.innerHTML=tabCat();b.scrollTop=top;keep();helpDecorate(b);return;}if(MOD==='pub'){b.innerHTML=tabPub();b.scrollTop=top;keep();helpDecorate(b);return;}b.innerHTML=(TAB_TIP[TAB]&&!READONLY?`<p class="viewtip">${esc(TAB_TIP[TAB])}</p>`:'')+({stops:tabStops,route:tabRoute,fences:tabFences,base:tabCat,export:tabExport,report:tabReport}[TAB]||tabStops)();b.scrollTop=top;keep();helpDecorate(b);if(typeof planPubSync==='function')planPubSync();}
 /* 3.0: tempo a bordo do 1º passageiro × alvo (máx. − margem) e teto; lotação × meta (effCap) */
 function rideMetric(rt){const teto=num(S.cfg.maxRideMin)||0,alvo=rideTarget();if(rt==null)return `<div class="metric ride" title="Aparece depois do traçado"><b>—</b><span>Tempo a bordo${teto?' · alvo '+alvo+' / teto '+teto:''}</span></div>`;const k=teto&&rt>teto+0.5?'bad':alvo&&rt>alvo+0.5?'warn':'ok';
  return `<div class="metric ride ${k}" title="1º passageiro a bordo: ${dur(rt)}${alvo?' · alvo '+dur(alvo):''}${teto?' · teto '+dur(teto):''}${k==='bad'?' — acima do teto. Veja 🎯 Cenários.':''}"><b>${dur(rt)}</b><span>Tempo a bordo${teto?' · alvo '+alvo+' / teto '+teto:''}</span>${teto?`<div class="idxbar tgt"><i style="width:${clamp(rt/teto*100,0,100)}%"></i>${alvo?`<em style="left:${clamp(alvo/teto*100,0,100)}%"></em>`:''}</div>`:''}</div>`;}
