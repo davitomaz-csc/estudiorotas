@@ -1123,7 +1123,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.4.1';
+const APP_VERSION='3.4.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1421,7 +1421,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.4.1';
+const APP_VERSION='3.4.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -2102,8 +2102,8 @@ function tfixAnchors(r,seq,sys){const F=r.tfix||{},fi=0,la=seq.length-1,A=[];
  const af=A.find(a=>a[0]===fi),al=A.find(a=>a[0]===la);for(let k=A.length-1;k>=0;k--){const a=A[k];if(a!==af&&a!==al&&((af&&a[1]<=af[1])||(al&&a[1]>=al[1])))A.splice(k,1);}
  /* ordem mudada no Planejamento: âncora fora de ordem no tempo sai (o horário dela passa a ser distribuído) */
  const B=[];for(const a of A)if(!B.length||a[1]>=B.at(-1)[1])B.push(a);
- /* 3.3.2: âncora interna que esmaga o trecho vizinho (< 50% do tempo proporcional de percurso) sai e o motor distribui pelas vias */
- if(sys&&B.length>2){const sp=sys[B.at(-1)[0]]-sys[B[0][0]],k0=sp>0?(B.at(-1)[1]-B[0][1])/sp:0;if(k0>0){let again=true;while(again&&B.length>2){again=false;for(let k=1;k<B.length-1;k++){const e1=(sys[B[k][0]]-sys[B[k-1][0]])*k0,e2=(sys[B[k+1][0]]-sys[B[k][0]])*k0;if(B[k][1]-B[k-1][1]<0.5*e1||B[k+1][1]-B[k][1]<0.5*e2){B.splice(k,1);again=true;break;}}}}}
+ /* 3.3.2: âncora interna que esmaga o trecho vizinho (< 65% do tempo proporcional de percurso, 3.4.2) sai e o motor distribui pelas vias */
+ if(sys&&B.length>2){const sp=sys[B.at(-1)[0]]-sys[B[0][0]],k0=sp>0?(B.at(-1)[1]-B[0][1])/sp:0;if(k0>0){let again=true;while(again&&B.length>2){again=false;for(let k=1;k<B.length-1;k++){const e1=(sys[B[k][0]]-sys[B[k-1][0]])*k0,e2=(sys[B[k+1][0]]-sys[B[k][0]])*k0;if(B[k][1]-B[k-1][1]<0.65*e1||B[k+1][1]-B[k][1]<0.65*e2){B.splice(k,1);again=true;break;}}}}}
  return B;}
 /* 3.4.0: horários travados do início (s) e do fim (e) da rota. Um só = sched depart/arrive (calcula para frente ou para trás pelas vias);
    os dois = âncoras tfix.s/tfix.e (timeMode 'rotograma'): o meio é distribuído pelo tempo de cada trecho traçado (schedule → tfixAnchors) */
@@ -3804,36 +3804,40 @@ function tripGeom(v){const g=[];try{for(const l of v?.lines||[])decodePoly(l).fo
 function linePos(P,g){const pos=P.map(()=>null);if(!g||g.length<2)return pos;const cum=[0];for(let i=1;i<g.length;i++)cum[i]=cum[i-1]+distM({lat:g[i-1][0],lon:g[i-1][1]},{lat:g[i][0],lon:g[i][1]});
  let j=1;P.forEach((p,i)=>{if(!validLL(p))return;const[px,py]=XY(p.lat,p.lon);let best=null;for(let k=j;k<g.length;k++){const[ax,ay]=XY(...g[k-1]),[bx,by]=XY(...g[k]),r=segProj(px,py,ax,ay,bx,by);if(!best||r.d<best.d)best={k,d:r.d,s:cum[k-1]+r.t*(cum[k]-cum[k-1])};}if(best&&best.d<=150){pos[i]=best.s;j=best.k;}});return pos;}
 /* 3.4.1: `real` (min por trecho vindos do roteador, alinhados a P; null = sem dado) e `v.work.calc.legs` (quando o nº de trechos bate) mandam; sem eles, 20 km/h urbano e 30 km/h em trecho > 4 km (acesso/rodovia com portaria e lombadas) + embarque */
-function tripLegMin(v,P,dw,real){const n=P.length,out=[0],pos=linePos(P,tripGeom(v)),cl=v?.work?.calc?.legs,cal=Array.isArray(cl)&&cl.length===n-1&&cl.every(l=>l&&l.min>0)?cl:null;
+function tripLegMin(v,P,dw,real){const n=P.length,out=[0],pos=linePos(P,tripGeom(v)),cl=(v?.work?.calc?.legs||[]).filter(l=>l&&l.kind==='op'),cal=cl.length===n-1&&cl.every(l=>l&&l.min>0)?cl:null;
  for(let i=1;i<n;i++){const r=real&&real[i]>0?real[i]:cal?cal[i-1].min:null;if(r!=null){out[i]=r+dw;continue;}if(!validLL(P[i])||!validLL(P[i-1])){out[i]=1+dw;continue;}const d=(pos[i]!=null&&pos[i-1]!=null&&pos[i]>=pos[i-1])?pos[i]-pos[i-1]:distM(P[i-1],P[i])*1.3;out[i]=Math.max(0.5,d/1000/(d>4000?30:20)*60)+dw;}return out;}
 /* nós da viagem: [origem?, ...paradas, destino?] (terminal só conta a > 150 m da 1ª/última parada) */
 function tripNodes(v){const SS=v?.stops||[],PS=SS.map(x=>CAT.points?.[x.pid]),far=(t,p)=>!!t&&validLL(t)&&!(validLL(p)&&distM(t,p)<150),hs=far(v?.start,PS[0])?1:0,he=far(v?.end,PS.at(-1))?1:0;return{SS,hs,he,P:[...(hs?[v.start]:[]),...PS,...(he?[v.end]:[])]};}
 /* 3.4.1: tempo real (min, sem embarque) entre os nós consecutivos pelo roteador ativo, com cache; offline/erro/prazo → null no trecho (cai no tripLegMin). Prazo em ms (padrão 8000) */
 const RW_CACHE=new Map();
-async function tripRouterWeights(rt,v,ms=8000){const{P}=tripNodes(v||catVerActive(rt)||catVer(rt)),out=P.map(()=>null);if(P.length<2||P.some(p=>!validLL(p)))return out;const t0=Date.now(),key=(a,b)=>[a,b].map(p=>(+p.lat).toFixed(5)+','+(+p.lon).toFixed(5)).join('>');
+async function tripRouterWeights(rt,v,ms=8000){const{P}=tripNodes(v||catVerActive(rt)||catVer(rt)),out=P.map(()=>null);if(P.length<2||P.some(p=>!validLL(p)))return out;const adj=1+(num(S.cfg.timeAdj)||0)/100,t0=Date.now(),key=(a,b)=>[a,b].map(p=>(+p.lat).toFixed(5)+','+(+p.lon).toFixed(5)).join('>');
  let miss=false;for(let i=1;i<P.length;i++){const c=RW_CACHE.get(key(P[i-1],P[i]));if(c!=null)out[i]=c;else miss=true;}if(!miss)return out;
  const CH=12;for(let a=0;a<P.length-1&&Date.now()-t0<ms;a+=CH-1){const b=Math.min(P.length-1,a+CH-1);if(out.slice(a+1,b+1).every(x=>x!=null))continue;
   try{const legs=await Promise.race([routeLocs(P.slice(a,b+1).map(p=>({lat:p.lat,lon:p.lon,type:'break'}))),new Promise((_,j)=>setTimeout(()=>j(new Error('prazo')),Math.max(500,ms-(Date.now()-t0))))]);
-   if(legs&&legs.length===b-a)legs.forEach((l,k)=>{if(l.min>0){out[a+k+1]=l.min;RW_CACHE.set(key(P[a+k],P[a+k+1]),l.min);}});}catch(e){/* offline: fallback silencioso */}}
+   if(legs&&legs.length===b-a)legs.forEach((l,k)=>{if(l.min>0){const m=l.min*adj;out[a+k+1]=m;RW_CACHE.set(key(P[a+k],P[a+k+1]),m);}});}catch(e){/* 3.4.2: Valhalla falhou → OSRM trecho a trecho (se ativo); senão fallback silencioso */
+   if(S.cfg.fallbackOsrm)for(let i=a+1;i<=b&&Date.now()-t0<ms;i++){if(out[i]!=null)continue;try{const r=await osrmRoute([P[i-1],P[i]]);if(r?.min>0){const m=r.min*adj;out[i]=m;RW_CACHE.set(key(P[i-1],P[i]),m);}}catch(e2){}}}}
  return out;}
 /* aplica início/fim na hora (estimativa) e depois refina com o tempo real do roteador: volta os horários antigos e reaplica com `real` (prazo total 20 s; offline = fica a estimativa). Chamar no lugar de tripSetTimes nas telas de edição */
-async function tripSetTimesReal(list){const snaps=list.map(([rt])=>{const v=catVerActive(rt)||catVer(rt);return{t0:rt.t0,t1:rt.t1,ts:(v?.stops||[]).map(x=>x.t)};});list.forEach(([rt,a,b])=>tripSetTimes(rt,a,b));
+async function tripSetTimesReal(list,opts={}){const snaps=list.map(([rt])=>{const v=catVerActive(rt)||catVer(rt);return{t0:rt.t0,t1:rt.t1,ts:(v?.stops||[]).map(x=>x.t)};});list.forEach(([rt,a,b])=>tripSetTimes(rt,a,b,null,opts));
  const t0=Date.now();let n=0;for(let i=0;i<list.length;i++){const[rt,a,b]=list[i];if(rt.timeMode==='sistema'||Date.now()-t0>=20000)continue;let real=null;try{real=await tripRouterWeights(rt,null,Math.max(1500,20000-(Date.now()-t0)));}catch(e){}
-  if(!real||!real.some(x=>x!=null))continue;const v=catVerActive(rt)||catVer(rt),sn=snaps[i];if(!v||sn.ts.length!==v.stops.length)continue;rt.t0=sn.t0;rt.t1=sn.t1;v.stops.forEach((x,k)=>x.t=sn.ts[k]);tripSetTimes(rt,a,b,real);n++;}
- if(n){catChanged({base:true});try{if(typeof pubRender==='function'&&MOD==='pub')pubRender();}catch(e){}}}
+  if(!real||!real.some(x=>x!=null))continue;const v=catVerActive(rt)||catVer(rt),sn=snaps[i];if(!v||sn.ts.length!==v.stops.length)continue;rt.t0=sn.t0;rt.t1=sn.t1;v.stops.forEach((x,k)=>x.t=sn.ts[k]);tripSetTimes(rt,a,b,real,opts);n++;}
+ if(n){catChanged({base:true});toast('Horários refinados pelo tempo real das vias em '+n+' viagem(ns).','ok');try{renderTab();if(typeof pubRender==='function'&&MOD==='pub')pubRender();}catch(e){}}}
 /* horários N[0..L] com N[0]=início e N[L]=fim: mantém os do meio que não esmagam o trecho vizinho (< 50% do tempo proporcional de W, acumulado) e distribui o resto por W */
 function tripSpread(N,W){const L=N.length-1,s=N[0],e=N[L],sh=(i,j)=>(e-s)*(W[j]-W[i])/(W[L]||1),K=[0];for(let k=1;k<L;k++){const q=K.at(-1);if(N[k]!=null&&N[k]>N[q]&&N[k]<e&&N[k]-N[q]>=0.5*sh(q,k)&&e-N[k]>=0.5*sh(k,L))K.push(k);}K.push(L);
  for(let z=1;z<K.length;z++){const i=K[z-1],j=K[z],dW=W[j]-W[i];for(let m=i+1;m<j;m++)N[m]=N[i]+(N[j]-N[i])*(dW>0?(W[m]-W[i])/dW:(m-i)/(j-i));}return N;}
 /* 3.3.2: 1º e último ponto recebem início e fim; horário antigo só fica se não esmagar o trecho vizinho (< 50% do tempo proporcional ao percurso); o resto é distribuído pelo tempo de percurso de cada trecho, não por 1/N */
 /* 3.4.0: origem (v.start) e destino (v.end) são os nós das pontas quando existem (a > 150 m da 1ª/última parada): início/fim vão neles e a 1ª/última parada recebe o tempo de percurso desde/até o terminal — na VOLTA a Portaria e o 1º ponto não ficam mais com o mesmo horário */
-function tripRescale(rt,t0,t1,real){if(rt.timeMode==='sistema')return;const v=catVerActive(rt)||catVer(rt),SS=v?.stops||[];if(SS.length<2)return;const s=timeToMin(t0);let e=timeToMin(t1);if(s==null||e==null)return;if(e<s)e+=1440;
+function tripRescale(rt,t0,t1,real,opts={}){if(rt.timeMode==='sistema')return;const v=catVerActive(rt)||catVer(rt),SS=v?.stops||[];if(SS.length<2)return;const s=timeToMin(t0);let e=timeToMin(t1);if(s==null||e==null)return;if(e<s)e+=1440;
  const{hs,he,P}=tripNodes(v),n=P.length,L=n-1,dw=Math.max(0,num(v.sched?.dwell??S.cfg.dwell)||0),w=tripLegMin(v,P,dw,real),W=[0];for(let i=1;i<n;i++)W[i]=W[i-1]+w[i];
  /* horário antigo dos terminais = início/fim antigos da viagem (tripSetTimes chama antes de gravar os novos) */
  const T=[...(hs?[timeToMin(tripT0(rt))]:[]),...SS.map(x=>timeToMin(x.t)),...(he?[timeToMin(tripT1(rt))]:[])];let pv=null;for(let i=0;i<n;i++)if(T[i]!=null){if(pv!=null&&T[i]<pv)T[i]+=1440;pv=T[i];}
- const a=T[0],b=T[L],sc=a!=null&&b!=null&&b>a,N=T.map(m=>m==null?null:sc?s+(m-a)*(e-s)/(b-a):(m<s?m+1440:m));N[0]=s;N[L]=e;tripSpread(N,W);
+ const a=T[0],b=T[L],sc=a!=null&&b!=null&&b>a,N=T.map(m=>m==null?null:sc?s+(m-a)*(e-s)/(b-a):(m<s?m+1440:m));N[0]=s;N[L]=e;
+ /* 3.4.2: recálculo limpo (opts.fresh) ou horários antigos defasados em bloco (ponto novo na ponta: nulo, fora de ordem, mesmo minuto a > 500 m, trecho < 65% ou > 180% do proporcional) → descarta TODAS as âncoras e distribui 100% pelo tempo de percurso */
+ const WL=W[L]||1,bad=opts.fresh||N.some((x,i)=>i>0&&i<L&&(x==null||x<=N[i-1]||x>=e))||N.some((x,i)=>{if(i<1||x==null||N[i-1]==null)return false;const sh=(e-s)*(W[i]-W[i-1])/WL;return (x===N[i-1]&&distM(P[i-1],P[i])>500)||(sh>=3&&(x-N[i-1]<0.65*sh||x-N[i-1]>1.8*sh));});
+ if(bad)for(let m=1;m<L;m++)N[m]=s+(e-s)*W[m]/WL;else tripSpread(N,W);
  if(v.sched?.round==='all5')for(let m=1;m<L;m++)N[m]=Math.min(e,Math.max(N[m-1],Math.round(N[m]/5)*5));
  SS.forEach((x,i)=>x.t=clock(Math.round(N[i+hs])%1440));}
-function tripSetTimes(rt,t0,t1,real){tripRescale(rt,t0,t1,real);rt.t0=t0||'';rt.t1=t1||'';const ida=rt.dir!=='VOLTA';
+function tripSetTimes(rt,t0,t1,real,opts){tripRescale(rt,t0,t1,real,opts);rt.t0=t0||'';rt.t1=t1||'';const ida=rt.dir!=='VOLTA';
  if(ida?t1:!t0&&t1){rt.time=t1;rt.timeRef='chegada';}else if(t0){rt.time=t0;rt.timeRef='saida';}else rt.time='';
  /* 3.4.0: a cópia de trabalho e o horário de referência da versão acompanham — abrir no Planejamento já mostra os novos horários */
  const v=catVerActive(rt)||catVer(rt);if(!v)return;for(const o of [v.sched,v.work?.sched])if(o){const t=(o.mode||(ida?'arrive':'depart'))==='depart'?t0:t1;if(t)o.time=t;}if(v.work)v.work.tfix=rt.timeMode==='sistema'?null:tfixOf(rt,v);}
@@ -4471,6 +4475,7 @@ function catRouteDlg(rt){const cl=catClients(),vers=[...rt.versions].reverse();c
  <label class="field"><span>Fim (chegada ao último ponto)</span><input id="crT1" type="time" value="${esc(tripT1(rt))}"></label><label class="field"><span>Situação</span><select id="crSt">${Object.entries(ROUTE_ST).map(([k,[l]])=>`<option value="${k}" ${rt.status===k?'selected':''}>${l}</option>`).join('')}</select></label>
  <label class="field"><span>Veículo</span><select id="crVt">${['Ônibus','Micro-ônibus','Van','Carro'].map(t=>`<option ${rt.vehicle?.type===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="field"><span>Lotação (lugares)</span><input id="crCap" type="number" min="1" max="120" value="${rt.vehicle?.cap||''}"></label>
  <label class="field"><span>Passageiros previstos</span><input id="crPax" type="number" min="0" max="200" value="${rt.paxEst||''}" placeholder="usado na ocupação quando não há demanda por ponto"></label></div>
+ <label class="check"><input type="checkbox" id="crFresh"> Recalcular horários de todos os pontos pelas vias (início → fim)</label>
  <label class="field"><span>Dias de operação</span>${daysPick('crDays',rt.days)}</label>
  <label class="check"><input type="checkbox" id="crCalc" ${rt.useInCalc!==false?'checked':''}> Usar no cálculo do Planejamento (quando vigente)</label>
  <label class="field"><span>Observações</span><textarea id="crNotes" rows="2">${esc(rt.notes||'')}</textarea></label>
@@ -4481,8 +4486,10 @@ function catRouteDlg(rt){const cl=catClients(),vers=[...rt.versions].reverse();c
  [['Excluir',()=>{if(rt.status==='vigente'){toast('Viagem vigente não pode ser excluída — arquive antes.','warn');return false;}if(!confirm('Excluir a viagem '+catRouteTitle(rt)+' '+rt.dir+' e todas as versões? (Os pontos continuam na Base.)'))return false;delete CAT.routes[rt.id];catLog('excluir','viagem',rt.id,catRouteTitle(rt)+' '+rt.dir);catChanged({base:true});},'danger'],['Cancelar',null],['Salvar',()=>{const v=id=>$(id).value.trim();const st=$('crSt').value;if(tripTimesOdd($('crT0').value,$('crT1').value)){toast('Início '+$('crT0').value+' e fim '+$('crT1').value+': a viagem duraria mais de 4 horas. Início = saída do 1º ponto; fim = chegada ao último ponto.','warn',9000);$('crT0').classList.add('bad');$('crT1').classList.add('bad');return false;}
   if(st==='vigente'&&rt.status!=='vigente'){if(!catVer(rt)){toast('A viagem precisa de um itinerário salvo para ficar vigente.','warn');return false;}const pp=catPendingPoints(catVer(rt));if(pp.length&&!confirm(pp.length+' ponto(s) ainda sem vistoria aprovada. Tornar vigente mesmo assim? (Fica registrado no histórico.)'))return false;}
   let dem=0;if(va)qsa('[data-dem]').forEach(i=>{const x=va.stops[+i.dataset.dem],n=Math.max(0,Math.round(num(i.value)||0));if(x&&(+x.pax||0)!==n){x.pax=n;dem++;}});if(dem)catLog('demanda','viagem',rt.id,'v'+va.n+': '+dem+' ponto(s) atualizados');
-  Object.assign(rt,{code:v('crCode'),name:v('crName'),client:v('crClient'),group:v('crGroup'),dir:$('crDir').value,days:daysRead('crDays'),vehicle:{type:$('crVt').value,cap:num($('crCap').value)||rt.vehicle?.cap||null},notes:v('crNotes'),useInCalc:$('crCalc').checked,updated:stamp()});{const px=Math.max(0,Math.round(num($('crPax').value)||0));if(px)rt.paxEst=px;else delete rt.paxEst;}tripSetTimesReal([[rt,$('crT0').value,$('crT1').value]]);syncFrentes();
+  Object.assign(rt,{code:v('crCode'),name:v('crName'),client:v('crClient'),group:v('crGroup'),dir:$('crDir').value,days:daysRead('crDays'),vehicle:{type:$('crVt').value,cap:num($('crCap').value)||rt.vehicle?.cap||null},notes:v('crNotes'),useInCalc:$('crCalc').checked,updated:stamp()});{const px=Math.max(0,Math.round(num($('crPax').value)||0));if(px)rt.paxEst=px;else delete rt.paxEst;}tripSetTimesReal([[rt,$('crT0').value,$('crT1').value]],{fresh:$('crFresh').checked});syncFrentes();
   if(st!==rt.status)catSetStatus(rt,st);else catLog('alterar','viagem',rt.id,'dados da viagem');catChanged({base:true});}]]);$('dlg').classList.add('wide');bindDays();
+ /* 3.4.2: marca sozinho se início/fim mudou ou a versão tem ponto sem horário / horário repetido */
+ {const fr=$('crFresh'),vs=(va?.stops||[]);fr.checked=vs.some((x,i)=>!x.t||(i&&x.t===vs[i-1].t));['crT0','crT1'].forEach(id=>$(id).addEventListener('input',()=>fr.checked=true));}
 
  qsa('[data-cv]').forEach(b=>b.onclick=()=>{const vid=b.dataset.v,k=b.dataset.cv;if(k==='show'){$('dlg').close();catShow(rt,vid);}else if(k==='open'){$('dlg').close();catOpen(rt,vid);}else if(k==='build'){$('dlg').close();catBuildInPlan(rt);}else if(k==='vig'){const pp=catPendingPoints(rt.versions.find(x=>x.id===vid));if(pp.length&&!confirm(pp.length+' ponto(s) desta versão ainda sem vistoria aprovada. Tornar vigente mesmo assim?'))return;catSetStatus(rt,'vigente',vid);$('dlg').close();catChanged({base:true});toast('Versão v'+catVer(rt).n+' agora é a vigente de '+catRouteTitle(rt)+' '+rt.dir+'.','ok');}});}
 /* ---------- horários, dias e lotação em lote (viagens do filtro) ---------- */
@@ -4490,12 +4497,14 @@ function catBulkDlg(){const trips=catLines(rt=>rt.status!=='arquivada'&&catFilt(
  const shown=trips.slice(0,250);
  dialog('Horários e dias em lote'+(CAT_F.client?' · '+CAT_F.client:'')+(CAT_F.group?' · '+CAT_F.group:''),`<p class="muted small">Início = saída do 1º ponto; fim = chegada ao último ponto (os horários dos pontos do meio saem pela distância). Preencha e clique em Salvar — ou <button class="sm" data-act="catTimes">⬆ Horários do rotograma</button>. “Copiar a 1ª de cada sentido” leva início, fim, dias e lotação da primeira IDA para as IDA marcadas, e da primeira VOLTA para as VOLTA marcadas. Viagens sem dias contam como seg a sex no KM do mês.</p>
  <div class="row small" style="gap:6px;margin-bottom:6px"><label class="check" style="margin:0"><input type="checkbox" id="bkAll"> marcar todas</label><button class="sm" id="bkCopy">Copiar a 1ª de cada sentido para as marcadas</button></div>
+ <label class="check small"><input type="checkbox" id="bkFresh"> Recalcular horários intermediários pelas vias nas viagens marcadas/alteradas</label>
  <div class="scn-wrap" style="max-height:52vh"><table class="t bulk"><thead><tr><th></th><th>Linha</th><th>Sentido</th><th>Início</th><th>Fim</th><th>Dias</th><th class="r">Lugares</th></tr></thead><tbody>${shown.map(({L,t},i)=>`<tr><td><input type="checkbox" data-bk="${i}"></td><td>${lineBadge(L.code||'?',frenteColor(L.client),'sm')} <span class="small">${esc(lineName(L)).slice(0,28)}</span></td><td><span class="chip ${t.dir==='IDA'?'ida':'volta'}">${t.dir}</span></td><td><input type="time" data-bt="${i}" value="${esc(tripT0(t))}" style="width:104px" title="Saída do 1º ponto"></td><td><input type="time" data-br="${i}" value="${esc(tripT1(t))}" style="width:104px" title="Chegada ao último ponto"></td><td>${daysPick('bd'+i,t.days).replace(/<button[^>]*>[^<]*<\/button>/g,'')}</td><td class="r"><input type="number" min="1" max="120" data-bc="${i}" value="${t.vehicle?.cap||''}" style="width:58px"></td></tr>`).join('')}</tbody></table></div>${trips.length>shown.length?`<p class="muted small">Mostrando ${shown.length} de ${trips.length}: filtre por frente/grupo para ver as outras.</p>`:''}`,
  [['Cancelar',null],['Salvar',()=>{const odd=shown.map((x,i)=>i).filter(i=>{const a=document.querySelector(`[data-bt="${i}"]`),b=document.querySelector(`[data-br="${i}"]`);const bad=tripTimesOdd(a.value,b.value);a.classList.toggle('bad',bad);b.classList.toggle('bad',bad);return bad;});
    if(odd.length){const x=shown[odd[0]];toast(`Início depois do fim em ${odd.length} viagem(ns) (ex.: ${x.L.code||lineName(x.L)} ${x.t.dir} ${document.querySelector(`[data-bt="${odd[0]}"]`).value} → ${document.querySelector(`[data-br="${odd[0]}"]`).value}). Início = saída do 1º ponto; fim = chegada ao último. Corrija os campos em vermelho.`,'warn',10000);return false;}
-   let n=0;const chg=[];shown.forEach(({t},i)=>{const a=document.querySelector(`[data-bt="${i}"]`).value,b=document.querySelector(`[data-br="${i}"]`).value,days=daysRead('bd'+i),cap=num(document.querySelector(`[data-bc="${i}"]`).value);
-   if(a!==tripT0(t)||b!==tripT1(t)||days.join()!==(t.days||[]).join()||(cap&&cap!==t.vehicle?.cap)){if(a!==tripT0(t)||b!==tripT1(t))chg.push([t,a,b]);Object.assign(t,{days,vehicle:{...(t.vehicle||{}),cap:cap||t.vehicle?.cap||null},updated:stamp()});n++;}});
-  if(chg.length)tripSetTimesReal(chg);if(n){catLog('alterar','viagem','',n+' viagem(ns): horário/dias/lotação em lote');catChanged({});}toast(n?n+' viagem(ns) atualizada(s).':'Nada mudou.','ok');}]]);$('dlg').classList.add('wide');
+   let n=0;const chg=[],fresh=$('bkFresh').checked;shown.forEach(({t},i)=>{const a=document.querySelector(`[data-bt="${i}"]`).value,b=document.querySelector(`[data-br="${i}"]`).value,days=daysRead('bd'+i),cap=num(document.querySelector(`[data-bc="${i}"]`).value);
+   if(a!==tripT0(t)||b!==tripT1(t)||days.join()!==(t.days||[]).join()||(cap&&cap!==t.vehicle?.cap)||(fresh&&document.querySelector(`[data-bk="${i}"]`).checked)){if(a!==tripT0(t)||b!==tripT1(t)||(fresh&&document.querySelector(`[data-bk="${i}"]`).checked))chg.push([t,a,b]);Object.assign(t,{days,vehicle:{...(t.vehicle||{}),cap:cap||t.vehicle?.cap||null},updated:stamp()});n++;}});
+  if(chg.length)tripSetTimesReal(chg,{fresh});if(n){catLog('alterar','viagem','',n+' viagem(ns): horário/dias/lotação em lote');catChanged({});}toast(n?n+' viagem(ns) atualizada(s).':'Nada mudou.','ok');}]]);$('dlg').classList.add('wide');
+ qsa('[data-bt],[data-br]').forEach(i=>i.addEventListener('input',()=>$('bkFresh').checked=true));
  $('bkAll').onchange=e=>qsa('[data-bk]').forEach(c=>c.checked=e.target.checked);
  $('bkCopy').onclick=()=>{const src={};shown.forEach(({t},i)=>{if(!(t.dir in src))src[t.dir]=i;});qsa('[data-bk]').filter(c=>c.checked).forEach(c=>{const i=+c.dataset.bk,k=src[shown[i].t.dir];if(k==null||k===i)return;const t0=document.querySelector(`[data-bt="${k}"]`).value,d0=daysRead('bd'+k),c0=document.querySelector(`[data-bc="${k}"]`).value,r0=document.querySelector(`[data-br="${k}"]`).value;if(t0)document.querySelector(`[data-bt="${i}"]`).value=t0;if(r0)document.querySelector(`[data-br="${i}"]`).value=r0;qsa('#bd'+i+' input').forEach(x=>x.checked=d0.includes(+x.value));if(c0)document.querySelector(`[data-bc="${i}"]`).value=c0;});};}
 /* ---------- kit: nova linha ---------- */
@@ -6053,10 +6062,10 @@ function pubTrip(rt){const v=catVerActive(rt);if(!v)return null;const SPD=22;
  const sp=tripSpan(rt);if(sp&&rows.length>1){
   /* 3.4.0: terminal acrescentado (Portaria) recebe o início/fim da viagem; peso de cada trecho = posição no traçado (só a ≤ 150 m dele) ou reta × 1,3, a 20 km/h urbano (30 km/h acima de 4 km, 3.4.1) */
   if(addS&&rows[0].m==null)rows[0].m=sp[0];if(addE&&rows.at(-1).m==null)rows.at(-1).m=sp[1];
-  const pos=linePos(rows,g),w=rows.slice(0,-1).map((r,i)=>{const d=pos[i]!=null&&pos[i+1]!=null&&pos[i+1]>=pos[i]?pos[i+1]-pos[i]:distM(r,rows[i+1])*1.3;return d/1000/(d>4000?30:20)*60+(i>0&&r.k==='s'?1:0);}),cum=[0];w.forEach(x=>cum.push(cum.at(-1)+x));const tot=cum.at(-1)||1;
+  const pos=linePos(rows,g),cl=(v.work?.calc?.legs||[]).filter(l=>l&&l.kind==='op'),calW=cl.length===rows.length-1&&cl.every(l=>l.min>0),w=rows.slice(0,-1).map((r,i)=>{if(calW)return cl[i].min+(i>0&&r.k==='s'?1:0);const d=pos[i]!=null&&pos[i+1]!=null&&pos[i+1]>=pos[i]?pos[i+1]-pos[i]:distM(r,rows[i+1])*1.3;return d/1000/(d>4000?30:20)*60+(i>0&&r.k==='s'?1:0);}),cum=[0];w.forEach(x=>cum.push(cum.at(-1)+x));const tot=cum.at(-1)||1;
   let rel=null,keep=false;if(rows.every(r=>r.m!=null)){const a=rows[0].m,b=rows.at(-1).m;if(b>a){rel=rows.map(r=>(r.m-a)/(b-a));keep=Math.abs(a-sp[0])<=2&&Math.abs(b-sp[1])<=2;
    /* horário gravado esmagado (nós a > 500 m com o mesmo minuto ou < 50% do tempo proporcional): só esses são redistribuídos pelo peso dos trechos */
-   if(rows.some((r,i)=>i&&distM(rows[i-1],r)>500&&rel[i]-rel[i-1]<0.5*w[i-1]/tot)){const N=rel.map(x=>sp[0]+x*(sp[1]-sp[0]));N[0]=sp[0];N[N.length-1]=sp[1];tripSpread(N,cum);rel=N.map(m=>(m-sp[0])/((sp[1]-sp[0])||1));keep=false;}}}
+   if(rows.some((r,i)=>i&&distM(rows[i-1],r)>500&&rel[i]-rel[i-1]<0.65*w[i-1]/tot)){rel=null;keep=false;}/* 3.4.2: trecho esmagado → viagem inteira por cum/tot (nada de P5+ congelado) */}}
   if(!rel)rel=cum.map(c=>c/tot);
   if(!keep)rows.forEach((r,i)=>r.m=sp[0]+rel[i]*(sp[1]-sp[0]));
   return pubTripX(rt,{rt,dir:rt.dir,time:rt.time||'',timeRef:rt.timeRef,t0:rt.t0,t1:rt.t1,days:rt.days||[],est:false,rows},g);}
