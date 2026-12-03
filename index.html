@@ -1123,7 +1123,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.4.2';
+const APP_VERSION='3.4.3';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1421,7 +1421,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.4.2';
+const APP_VERSION='3.4.3';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -3804,10 +3804,16 @@ function tripGeom(v){const g=[];try{for(const l of v?.lines||[])decodePoly(l).fo
 function linePos(P,g){const pos=P.map(()=>null);if(!g||g.length<2)return pos;const cum=[0];for(let i=1;i<g.length;i++)cum[i]=cum[i-1]+distM({lat:g[i-1][0],lon:g[i-1][1]},{lat:g[i][0],lon:g[i][1]});
  let j=1;P.forEach((p,i)=>{if(!validLL(p))return;const[px,py]=XY(p.lat,p.lon);let best=null;for(let k=j;k<g.length;k++){const[ax,ay]=XY(...g[k-1]),[bx,by]=XY(...g[k]),r=segProj(px,py,ax,ay,bx,by);if(!best||r.d<best.d)best={k,d:r.d,s:cum[k-1]+r.t*(cum[k]-cum[k-1])};}if(best&&best.d<=150){pos[i]=best.s;j=best.k;}});return pos;}
 /* 3.4.1: `real` (min por trecho vindos do roteador, alinhados a P; null = sem dado) e `v.work.calc.legs` (quando o nº de trechos bate) mandam; sem eles, 20 km/h urbano e 30 km/h em trecho > 4 km (acesso/rodovia com portaria e lombadas) + embarque */
-function tripLegMin(v,P,dw,real){const n=P.length,out=[0],pos=linePos(P,tripGeom(v)),cl=(v?.work?.calc?.legs||[]).filter(l=>l&&l.kind==='op'),cal=cl.length===n-1&&cl.every(l=>l&&l.min>0)?cl:null;
- for(let i=1;i<n;i++){const r=real&&real[i]>0?real[i]:cal?cal[i-1].min:null;if(r!=null){out[i]=r+dw;continue;}if(!validLL(P[i])||!validLL(P[i-1])){out[i]=1+dw;continue;}const d=(pos[i]!=null&&pos[i-1]!=null&&pos[i]>=pos[i-1])?pos[i]-pos[i-1]:distM(P[i-1],P[i])*1.3;out[i]=Math.max(0.5,d/1000/(d>4000?30:20)*60)+dw;}return out;}
+function tripLegMin(v,P,dw,real){const n=P.length,out=[0],pos=linePos(P,tripGeom(v)),cl=(v?.work?.calc?.legs||[]).filter(l=>l&&l.kind==='op'),cal=cl.length===n-1&&cl.every(l=>l&&l.min>0)?cl:null,lm=Array.isArray(v?.legMin)&&v.legMin.length===n-1&&v.legMin.every(x=>x>0)?v.legMin:null;/* 3.4.3: legMin = minutos reais por trecho gravados na versão; shortcut: só confere o nº de trechos, ponto movido sem mudar a contagem mantém o valor antigo até o próximo refino */
+ for(let i=1;i<n;i++){const r=real&&real[i]>0?real[i]:lm?lm[i-1]:cal?cal[i-1].min:null;if(r!=null){out[i]=r+dw;continue;}if(!validLL(P[i])||!validLL(P[i-1])){out[i]=1+dw;continue;}const d=(pos[i]!=null&&pos[i-1]!=null&&pos[i]>=pos[i-1])?pos[i]-pos[i-1]:distM(P[i-1],P[i])*1.3;out[i]=Math.max(0.5,d/1000/(d>4000?30:20)*60)+dw;}return out;}
 /* nós da viagem: [origem?, ...paradas, destino?] (terminal só conta a > 150 m da 1ª/última parada) */
 function tripNodes(v){const SS=v?.stops||[],PS=SS.map(x=>CAT.points?.[x.pid]),far=(t,p)=>!!t&&validLL(t)&&!(validLL(p)&&distM(t,p)<150),hs=far(v?.start,PS[0])?1:0,he=far(v?.end,PS.at(-1))?1:0;return{SS,hs,he,P:[...(hs?[v.start]:[]),...PS,...(he?[v.end]:[])]};}
+/* 3.4.3: duração programada (min) entre dois horários HH:MM, null se faltar um */
+function tripDur(a,b){const s=timeToMin(a);let e=timeToMin(b);if(s==null||e==null)return null;if(e<s)e+=1440;return e-s;}
+/* 3.4.3: duração estimada (min, com embarque) do 1º ao último nó — mesma soma do tripRescale (W[L]); null sem itinerário */
+function tripEst(rt,real){const v=catVerActive(rt)||catVer(rt);if(!v?.stops?.length)return null;const{P}=tripNodes(v);if(P.length<2)return null;const dw=Math.max(0,num(v.sched?.dwell??S.cfg.dwell)||0);return tripLegMin(v,P,dw,real).reduce((a,b)=>a+b,0);}
+/* 3.4.3: mantém o horário de referência (Fim na IDA, Início na VOLTA) e calcula o outro extremo pelo tempo real do roteador (cai em legMin/calc/distância); null sem referência ou sem itinerário */
+async function tripCalcEnd(rt,a,b,dir){const ida=dir!=='VOLTA',ref=timeToMin(ida?b:a);if(ref==null)return null;let real=null;try{real=await tripRouterWeights(rt,null,8000);}catch(e){}const est=tripEst(rt,real);if(!est)return null;const m=Math.round(est),x=((ida?ref-m:ref+m)%1440+1440)%1440,h=clock(x);return ida?{a:h,b,est,real}:{a,b:h,est,real};}
 /* 3.4.1: tempo real (min, sem embarque) entre os nós consecutivos pelo roteador ativo, com cache; offline/erro/prazo → null no trecho (cai no tripLegMin). Prazo em ms (padrão 8000) */
 const RW_CACHE=new Map();
 async function tripRouterWeights(rt,v,ms=8000){const{P}=tripNodes(v||catVerActive(rt)||catVer(rt)),out=P.map(()=>null);if(P.length<2||P.some(p=>!validLL(p)))return out;const adj=1+(num(S.cfg.timeAdj)||0)/100,t0=Date.now(),key=(a,b)=>[a,b].map(p=>(+p.lat).toFixed(5)+','+(+p.lon).toFixed(5)).join('>');
@@ -3819,9 +3825,12 @@ async function tripRouterWeights(rt,v,ms=8000){const{P}=tripNodes(v||catVerActiv
  return out;}
 /* aplica início/fim na hora (estimativa) e depois refina com o tempo real do roteador: volta os horários antigos e reaplica com `real` (prazo total 20 s; offline = fica a estimativa). Chamar no lugar de tripSetTimes nas telas de edição */
 async function tripSetTimesReal(list,opts={}){const snaps=list.map(([rt])=>{const v=catVerActive(rt)||catVer(rt);return{t0:rt.t0,t1:rt.t1,ts:(v?.stops||[]).map(x=>x.t)};});list.forEach(([rt,a,b])=>tripSetTimes(rt,a,b,null,opts));
- const t0=Date.now();let n=0;for(let i=0;i<list.length;i++){const[rt,a,b]=list[i];if(rt.timeMode==='sistema'||Date.now()-t0>=20000)continue;let real=null;try{real=await tripRouterWeights(rt,null,Math.max(1500,20000-(Date.now()-t0)));}catch(e){}
-  if(!real||!real.some(x=>x!=null))continue;const v=catVerActive(rt)||catVer(rt),sn=snaps[i];if(!v||sn.ts.length!==v.stops.length)continue;rt.t0=sn.t0;rt.t1=sn.t1;v.stops.forEach((x,k)=>x.t=sn.ts[k]);tripSetTimes(rt,a,b,real,opts);n++;}
- if(n){catChanged({base:true});toast('Horários refinados pelo tempo real das vias em '+n+' viagem(ns).','ok');try{renderTab();if(typeof pubRender==='function'&&MOD==='pub')pubRender();}catch(e){}}}
+ const t0=Date.now(),sq=[];let n=0;for(let i=0;i<list.length;i++){const[rt,a,b]=list[i];if(rt.timeMode==='sistema'||Date.now()-t0>=20000)continue;let real=null;try{real=await tripRouterWeights(rt,null,Math.max(1500,20000-(Date.now()-t0)));}catch(e){}
+  if(!real||!real.some(x=>x!=null))continue;const v=catVerActive(rt)||catVer(rt),sn=snaps[i];if(!v||sn.ts.length!==v.stops.length)continue;rt.t0=sn.t0;rt.t1=sn.t1;v.stops.forEach((x,k)=>x.t=sn.ts[k]);tripSetTimes(rt,a,b,real,opts);n++;
+  /* 3.4.3: tempo real completo (todos os trechos) fica na versão — a Divulgação e os próximos recálculos o usam em vez da reta × 1,3 */
+  if(real.length===tripNodes(v).P.length&&real.slice(1).every(x=>x>0))v.legMin=real.slice(1).map(x=>+x.toFixed(2));
+  const d=tripDur(a,b),est=tripEst(rt,real);if(d!=null&&est&&d<0.8*est)sq.push(catRouteTitle(rt)+' '+rt.dir+' ('+Math.round(d)+' de ~'+Math.round(est)+' min)');}
+ if(n){catChanged({base:true});toast('Horários refinados pelo tempo real das vias em '+n+' viagem(ns).','ok');if(sq.length)toast('⚠ Janela mais curta que 80% do tempo real das vias (trechos comprimidos): '+sq.slice(0,4).join(' · ')+(sq.length>4?' …':''),'warn',12000);try{renderTab();if(typeof pubRender==='function'&&MOD==='pub')pubRender();}catch(e){}}}
 /* horários N[0..L] com N[0]=início e N[L]=fim: mantém os do meio que não esmagam o trecho vizinho (< 50% do tempo proporcional de W, acumulado) e distribui o resto por W */
 function tripSpread(N,W){const L=N.length-1,s=N[0],e=N[L],sh=(i,j)=>(e-s)*(W[j]-W[i])/(W[L]||1),K=[0];for(let k=1;k<L;k++){const q=K.at(-1);if(N[k]!=null&&N[k]>N[q]&&N[k]<e&&N[k]-N[q]>=0.5*sh(q,k)&&e-N[k]>=0.5*sh(k,L))K.push(k);}K.push(L);
  for(let z=1;z<K.length;z++){const i=K[z-1],j=K[z],dW=W[j]-W[i];for(let m=i+1;m<j;m++)N[m]=N[i]+(N[j]-N[i])*(dW>0?(W[m]-W[i])/dW:(m-i)/(j-i));}return N;}
@@ -3836,7 +3845,7 @@ function tripRescale(rt,t0,t1,real,opts={}){if(rt.timeMode==='sistema')return;co
  const WL=W[L]||1,bad=opts.fresh||N.some((x,i)=>i>0&&i<L&&(x==null||x<=N[i-1]||x>=e))||N.some((x,i)=>{if(i<1||x==null||N[i-1]==null)return false;const sh=(e-s)*(W[i]-W[i-1])/WL;return (x===N[i-1]&&distM(P[i-1],P[i])>500)||(sh>=3&&(x-N[i-1]<0.65*sh||x-N[i-1]>1.8*sh));});
  if(bad)for(let m=1;m<L;m++)N[m]=s+(e-s)*W[m]/WL;else tripSpread(N,W);
  if(v.sched?.round==='all5')for(let m=1;m<L;m++)N[m]=Math.min(e,Math.max(N[m-1],Math.round(N[m]/5)*5));
- SS.forEach((x,i)=>x.t=clock(Math.round(N[i+hs])%1440));}
+ SS.forEach((x,i)=>x.t=clock(Math.round(N[i+hs])%1440));return W[L];}
 function tripSetTimes(rt,t0,t1,real,opts){tripRescale(rt,t0,t1,real,opts);rt.t0=t0||'';rt.t1=t1||'';const ida=rt.dir!=='VOLTA';
  if(ida?t1:!t0&&t1){rt.time=t1;rt.timeRef='chegada';}else if(t0){rt.time=t0;rt.timeRef='saida';}else rt.time='';
  /* 3.4.0: a cópia de trabalho e o horário de referência da versão acompanham — abrir no Planejamento já mostra os novos horários */
@@ -4475,6 +4484,7 @@ function catRouteDlg(rt){const cl=catClients(),vers=[...rt.versions].reverse();c
  <label class="field"><span>Fim (chegada ao último ponto)</span><input id="crT1" type="time" value="${esc(tripT1(rt))}"></label><label class="field"><span>Situação</span><select id="crSt">${Object.entries(ROUTE_ST).map(([k,[l]])=>`<option value="${k}" ${rt.status===k?'selected':''}>${l}</option>`).join('')}</select></label>
  <label class="field"><span>Veículo</span><select id="crVt">${['Ônibus','Micro-ônibus','Van','Carro'].map(t=>`<option ${rt.vehicle?.type===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="field"><span>Lotação (lugares)</span><input id="crCap" type="number" min="1" max="120" value="${rt.vehicle?.cap||''}"></label>
  <label class="field"><span>Passageiros previstos</span><input id="crPax" type="number" min="0" max="200" value="${rt.paxEst||''}" placeholder="usado na ocupação quando não há demanda por ponto"></label></div>
+ <div class="row small" style="gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 4px"><span id="crEst" class="muted small"></span> ${va?.stops?.length>1?'<button class="sm" type="button" id="crCalcEnd"></button>':''}</div>
  <label class="check"><input type="checkbox" id="crFresh"> Recalcular horários de todos os pontos pelas vias (início → fim)</label>
  <label class="field"><span>Dias de operação</span>${daysPick('crDays',rt.days)}</label>
  <label class="check"><input type="checkbox" id="crCalc" ${rt.useInCalc!==false?'checked':''}> Usar no cálculo do Planejamento (quando vigente)</label>
@@ -4490,13 +4500,18 @@ function catRouteDlg(rt){const cl=catClients(),vers=[...rt.versions].reverse();c
   if(st!==rt.status)catSetStatus(rt,st);else catLog('alterar','viagem',rt.id,'dados da viagem');catChanged({base:true});}]]);$('dlg').classList.add('wide');bindDays();
  /* 3.4.2: marca sozinho se início/fim mudou ou a versão tem ponto sem horário / horário repetido */
  {const fr=$('crFresh'),vs=(va?.stops||[]);fr.checked=vs.some((x,i)=>!x.t||(i&&x.t===vs[i-1].t));['crT0','crT1'].forEach(id=>$(id).addEventListener('input',()=>fr.checked=true));}
+ /* 3.4.3: duração programada × estimada pelas vias (legMin/calc/distância; o botão consulta o roteador) e cálculo do extremo livre */
+ {let real=null;const upd=()=>{const el=$('crEst'),d=tripDur($('crT0').value,$('crT1').value),est=va?.stops?.length>1?tripEst(rt,real):null,bt=$('crCalcEnd');if(bt)bt.textContent=$('crDir').value==='VOLTA'?'⏱ Calcular fim pela saída':'⏱ Calcular início pela chegada';
+  if(!el)return;if(d==null||!est){el.textContent='';return;}const r=d/est;el.innerHTML='Duração programada: '+Math.round(d)+' min · Estimado pelas vias: ~'+Math.round(est)+' min'+(r<0.8?' <b style="color:#b45309">(⚠ janela muito curta — os trechos serão comprimidos)</b>':r>1.35?' <b style="color:#b45309">(⚠ janela muito longa — os trechos serão esticados)</b>':'');};
+  ['crT0','crT1','crDir'].forEach(id=>$(id).addEventListener('input',upd));upd();
+  const bt=$('crCalcEnd');if(bt)bt.onclick=async()=>{bt.disabled=true;try{const x=await tripCalcEnd(rt,$('crT0').value,$('crT1').value,$('crDir').value);if(!x){toast('Informe '+($('crDir').value==='VOLTA'?'o início':'o fim')+' para calcular o outro extremo.','warn');return;}real=x.real;$('crT0').value=x.a;$('crT1').value=x.b;$('crFresh').checked=true;upd();}finally{bt.disabled=false;}};}
 
  qsa('[data-cv]').forEach(b=>b.onclick=()=>{const vid=b.dataset.v,k=b.dataset.cv;if(k==='show'){$('dlg').close();catShow(rt,vid);}else if(k==='open'){$('dlg').close();catOpen(rt,vid);}else if(k==='build'){$('dlg').close();catBuildInPlan(rt);}else if(k==='vig'){const pp=catPendingPoints(rt.versions.find(x=>x.id===vid));if(pp.length&&!confirm(pp.length+' ponto(s) desta versão ainda sem vistoria aprovada. Tornar vigente mesmo assim?'))return;catSetStatus(rt,'vigente',vid);$('dlg').close();catChanged({base:true});toast('Versão v'+catVer(rt).n+' agora é a vigente de '+catRouteTitle(rt)+' '+rt.dir+'.','ok');}});}
 /* ---------- horários, dias e lotação em lote (viagens do filtro) ---------- */
 function catBulkDlg(){const trips=catLines(rt=>rt.status!=='arquivada'&&catFilt(rt)).flatMap(L=>L.trips.filter(t=>t.status!=='arquivada').map(t=>({L,t})));if(!trips.length){toast('Nenhuma viagem ativa neste filtro.','warn');return;}
  const shown=trips.slice(0,250);
  dialog('Horários e dias em lote'+(CAT_F.client?' · '+CAT_F.client:'')+(CAT_F.group?' · '+CAT_F.group:''),`<p class="muted small">Início = saída do 1º ponto; fim = chegada ao último ponto (os horários dos pontos do meio saem pela distância). Preencha e clique em Salvar — ou <button class="sm" data-act="catTimes">⬆ Horários do rotograma</button>. “Copiar a 1ª de cada sentido” leva início, fim, dias e lotação da primeira IDA para as IDA marcadas, e da primeira VOLTA para as VOLTA marcadas. Viagens sem dias contam como seg a sex no KM do mês.</p>
- <div class="row small" style="gap:6px;margin-bottom:6px"><label class="check" style="margin:0"><input type="checkbox" id="bkAll"> marcar todas</label><button class="sm" id="bkCopy">Copiar a 1ª de cada sentido para as marcadas</button></div>
+ <div class="row small" style="gap:6px;margin-bottom:6px"><label class="check" style="margin:0"><input type="checkbox" id="bkAll"> marcar todas</label><button class="sm" id="bkCopy">Copiar a 1ª de cada sentido para as marcadas</button><button class="sm" id="bkAdj" title="Mantém o Fim (IDA) ou o Início (VOLTA) e calcula o outro pelo tempo real das vias + embarque">⏱ Ajustar duração pelas vias (marcadas)</button></div>
  <label class="check small"><input type="checkbox" id="bkFresh"> Recalcular horários intermediários pelas vias nas viagens marcadas/alteradas</label>
  <div class="scn-wrap" style="max-height:52vh"><table class="t bulk"><thead><tr><th></th><th>Linha</th><th>Sentido</th><th>Início</th><th>Fim</th><th>Dias</th><th class="r">Lugares</th></tr></thead><tbody>${shown.map(({L,t},i)=>`<tr><td><input type="checkbox" data-bk="${i}"></td><td>${lineBadge(L.code||'?',frenteColor(L.client),'sm')} <span class="small">${esc(lineName(L)).slice(0,28)}</span></td><td><span class="chip ${t.dir==='IDA'?'ida':'volta'}">${t.dir}</span></td><td><input type="time" data-bt="${i}" value="${esc(tripT0(t))}" style="width:104px" title="Saída do 1º ponto"></td><td><input type="time" data-br="${i}" value="${esc(tripT1(t))}" style="width:104px" title="Chegada ao último ponto"></td><td>${daysPick('bd'+i,t.days).replace(/<button[^>]*>[^<]*<\/button>/g,'')}</td><td class="r"><input type="number" min="1" max="120" data-bc="${i}" value="${t.vehicle?.cap||''}" style="width:58px"></td></tr>`).join('')}</tbody></table></div>${trips.length>shown.length?`<p class="muted small">Mostrando ${shown.length} de ${trips.length}: filtre por frente/grupo para ver as outras.</p>`:''}`,
  [['Cancelar',null],['Salvar',()=>{const odd=shown.map((x,i)=>i).filter(i=>{const a=document.querySelector(`[data-bt="${i}"]`),b=document.querySelector(`[data-br="${i}"]`);const bad=tripTimesOdd(a.value,b.value);a.classList.toggle('bad',bad);b.classList.toggle('bad',bad);return bad;});
@@ -4506,6 +4521,7 @@ function catBulkDlg(){const trips=catLines(rt=>rt.status!=='arquivada'&&catFilt(
   if(chg.length)tripSetTimesReal(chg,{fresh});if(n){catLog('alterar','viagem','',n+' viagem(ns): horário/dias/lotação em lote');catChanged({});}toast(n?n+' viagem(ns) atualizada(s).':'Nada mudou.','ok');}]]);$('dlg').classList.add('wide');
  qsa('[data-bt],[data-br]').forEach(i=>i.addEventListener('input',()=>$('bkFresh').checked=true));
  $('bkAll').onchange=e=>qsa('[data-bk]').forEach(c=>c.checked=e.target.checked);
+ $('bkAdj').onclick=async e=>{const bt=e.currentTarget,sel=qsa('[data-bk]').filter(c=>c.checked);if(!sel.length){toast('Marque as viagens.','warn');return;}bt.disabled=true;let n=0,skip=0;try{for(const c of sel){const i=+c.dataset.bk,t=shown[i].t,A=document.querySelector(`[data-bt="${i}"]`),B=document.querySelector(`[data-br="${i}"]`),x=await tripCalcEnd(t,A.value,B.value,t.dir);if(!x){skip++;continue;}A.value=x.a;B.value=x.b;n++;}}finally{bt.disabled=false;}$('bkFresh').checked=true;toast(n+' viagem(ns) ajustada(s) pelas vias'+(skip?' · '+skip+' sem referência ou sem itinerário':'')+'. Confira e clique em Salvar.',skip&&!n?'warn':'ok');};
  $('bkCopy').onclick=()=>{const src={};shown.forEach(({t},i)=>{if(!(t.dir in src))src[t.dir]=i;});qsa('[data-bk]').filter(c=>c.checked).forEach(c=>{const i=+c.dataset.bk,k=src[shown[i].t.dir];if(k==null||k===i)return;const t0=document.querySelector(`[data-bt="${k}"]`).value,d0=daysRead('bd'+k),c0=document.querySelector(`[data-bc="${k}"]`).value,r0=document.querySelector(`[data-br="${k}"]`).value;if(t0)document.querySelector(`[data-bt="${i}"]`).value=t0;if(r0)document.querySelector(`[data-br="${i}"]`).value=r0;qsa('#bd'+i+' input').forEach(x=>x.checked=d0.includes(+x.value));if(c0)document.querySelector(`[data-bc="${i}"]`).value=c0;});};}
 /* ---------- kit: nova linha ---------- */
 /* kit Nova linha: em etapas, em 57h_newline.js */
@@ -6062,7 +6078,7 @@ function pubTrip(rt){const v=catVerActive(rt);if(!v)return null;const SPD=22;
  const sp=tripSpan(rt);if(sp&&rows.length>1){
   /* 3.4.0: terminal acrescentado (Portaria) recebe o início/fim da viagem; peso de cada trecho = posição no traçado (só a ≤ 150 m dele) ou reta × 1,3, a 20 km/h urbano (30 km/h acima de 4 km, 3.4.1) */
   if(addS&&rows[0].m==null)rows[0].m=sp[0];if(addE&&rows.at(-1).m==null)rows.at(-1).m=sp[1];
-  const pos=linePos(rows,g),cl=(v.work?.calc?.legs||[]).filter(l=>l&&l.kind==='op'),calW=cl.length===rows.length-1&&cl.every(l=>l.min>0),w=rows.slice(0,-1).map((r,i)=>{if(calW)return cl[i].min+(i>0&&r.k==='s'?1:0);const d=pos[i]!=null&&pos[i+1]!=null&&pos[i+1]>=pos[i]?pos[i+1]-pos[i]:distM(r,rows[i+1])*1.3;return d/1000/(d>4000?30:20)*60+(i>0&&r.k==='s'?1:0);}),cum=[0];w.forEach(x=>cum.push(cum.at(-1)+x));const tot=cum.at(-1)||1;
+  const pos=linePos(rows,g),cl=(v.work?.calc?.legs||[]).filter(l=>l&&l.kind==='op'),calW=cl.length===rows.length-1&&cl.every(l=>l.min>0),nd=tripNodes(v),lm=v.legMin,off=nd.hs-(addS?1:0),/* 3.4.3: v.legMin (tempo real do roteador, alinhado aos nós origem?+paradas+destino?) manda antes do calc e da reta */lmW=Array.isArray(lm)&&lm.length===nd.P.length-1&&rows.length===v.stops.length+(addS?1:0)+(addE?1:0)&&rows.slice(0,-1).every((r,i)=>lm[i+off]>0),w=rows.slice(0,-1).map((r,i)=>{if(lmW)return lm[i+off]+(i>0&&r.k==='s'?1:0);if(calW)return cl[i].min+(i>0&&r.k==='s'?1:0);const d=pos[i]!=null&&pos[i+1]!=null&&pos[i+1]>=pos[i]?pos[i+1]-pos[i]:distM(r,rows[i+1])*1.3;return d/1000/(d>4000?30:20)*60+(i>0&&r.k==='s'?1:0);}),cum=[0];w.forEach(x=>cum.push(cum.at(-1)+x));const tot=cum.at(-1)||1;
   let rel=null,keep=false;if(rows.every(r=>r.m!=null)){const a=rows[0].m,b=rows.at(-1).m;if(b>a){rel=rows.map(r=>(r.m-a)/(b-a));keep=Math.abs(a-sp[0])<=2&&Math.abs(b-sp[1])<=2;
    /* horário gravado esmagado (nós a > 500 m com o mesmo minuto ou < 50% do tempo proporcional): só esses são redistribuídos pelo peso dos trechos */
    if(rows.some((r,i)=>i&&distM(rows[i-1],r)>500&&rel[i]-rel[i-1]<0.65*w[i-1]/tot)){rel=null;keep=false;}/* 3.4.2: trecho esmagado → viagem inteira por cum/tot (nada de P5+ congelado) */}}
@@ -8092,6 +8108,7 @@ const HELP=[
 {id:'d-horarios',m:'pub',t:'Horários dos pontos no material',k:'horario estimado aproximado calculado previsto ponto diferenca inicio fim saida chegada rotograma distancia',at:[],b:`
 <ul><li>O 1º nó sai no <b>início</b> da viagem e o último chega no <b>fim</b> (horários do rotograma). Quando a versão tem <b>origem</b> ou <b>destino</b> (ex.: Portaria Planta II), são eles as pontas (3.4): na VOLTA a Portaria sai no início e o 1º ponto do bairro recebe o tempo de percurso até ele, sem repetir o horário. Os pontos do meio são distribuídos pelo <b>tempo de percurso</b> de cada trecho (22 km/h na cidade, 50 km/h em trecho acima de 4 km, + embarque).</li>
 <li>Ponto novo fora do traçado gravado (a mais de 150 m da linha) não é “colado” no começo da linha: o trecho dele é medido em linha reta × 1,3. Horário gravado esmagado (nós a mais de 500 m com o mesmo minuto) é redistribuído só naquele pedaço.</li>
+<li>3.4.3: ao salvar início/fim (ou ⏱ no lote) com internet, o <b>tempo real de cada trecho pelas vias</b> fica gravado na versão e o folheto/portal o usam sem refazer por linha reta. No diálogo da viagem, abaixo de Início/Fim, aparece a <b>duração programada × estimada</b> (aviso se a janela for menor que 80% ou maior que 135%) e o botão <b>⏱ Calcular início pela chegada</b> (IDA) / <b>fim pela saída</b> (VOLTA). Em <b>Horários e dias em lote</b>, <b>⏱ Ajustar duração pelas vias (marcadas)</b> mantém o Fim (IDA) ou o Início (VOLTA).</li>
 <li>Se a versão vigente foi salva pelo Planejamento com a rota traçada, vale a proporção calculada no traçado (trânsito e paradas); senão, a distância ao longo do trajeto.</li>
 <li><b>Estimado (≈)</b>: só quando a viagem não tem início e fim — aí o horário de cada ponto sai da velocidade média (22 km/h + 1 min por ponto). O “Antes de divulgar” lista essas viagens; corrija em Base ativa → Linhas → <b>⬆ Horários do rotograma</b>.</li>
 <li>O folheto, o quadro, as placas, o portal e o WhatsApp mostram “sai X · chega Y” em cada viagem.</li>
