@@ -1145,7 +1145,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.5.1';
+const APP_VERSION='3.5.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1443,7 +1443,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.5.1';
+const APP_VERSION='3.5.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -3435,18 +3435,21 @@ async function srcBrasilCep(cep){const d=cepDigits(cep);if(d.length!==8)return n
 /* 2.18.2 — normalizador de endereço brasileiro (função pura). brAddrVariants(rua) → até 3 formas distintas:
    [por extenso, abreviada, original sem complementos]. Tira Bloco/Apto/Casa/Fundos/Lote/Qd e “Próx. a/Perto de/Em frente…”. */
 /*BRN-INI*/
-const BR_ABR={r:'Rua',av:'Avenida',tv:'Travessa',trav:'Travessa',al:'Alameda',pc:'Praça',pca:'Praça',rod:'Rodovia',estr:'Estrada',ver:'Vereador',dr:'Doutor',dra:'Doutora',pres:'Presidente',prof:'Professor',profa:'Professora',cel:'Coronel',sto:'Santo',sta:'Santa',eng:'Engenheiro',gov:'Governador',dep:'Deputado',sen:'Senador',cap:'Capitão',mons:'Monsenhor',pe:'Padre'};
+const BR_ABR={r:'Rua',av:'Avenida',tv:'Travessa',trav:'Travessa',al:'Alameda',pc:'Praça',pca:'Praça',rod:'Rodovia',estr:'Estrada',ver:'Vereador',dr:'Doutor',dra:'Doutora',pres:'Presidente',prof:'Professor',profa:'Professora',jd:'Jardim',pq:'Parque',vl:'Vila',cel:'Coronel',sto:'Santo',sta:'Santa',eng:'Engenheiro',gov:'Governador',dep:'Deputado',sen:'Senador',cap:'Capitão',mons:'Monsenhor',pe:'Padre'};
 const BR_AMB=new Set(['r','av','tv','pc','al','pe','cap','dep','sen','gov']); /* curtas/ambíguas: só expande com ponto ou como 1ª palavra */
 const BR_SHORT={rua:'R.',avenida:'Av.',travessa:'Tv.',alameda:'Al.',praca:'Pç.',vereador:'Ver.',doutor:'Dr.',doutora:'Dra.',presidente:'Pres.',professor:'Prof.',professora:'Profa.',coronel:'Cel.',santo:'Sto.',santa:'Sta.'};
-function brAddrVariants(s){let t=String(s||'').replace(/\s+/g,' ').trim();if(!t)return[];
- t=t.replace(/[,;(–-]?\s*\b(?:pr[óo]x(?:imo)?\.?|perto|em frente|ao lado)\s+.*$/i,'').replace(/[,\s]+\b(?:bloco|bl|apto?|apt|apartamento|casa|sala|lote|lt|quadra|qd)\b\.?\s*(?:n[º°o.]*\s*)?(?:\d[\w-]*|[a-z])(?=[\s,]|$)/gi,'').replace(/[,\s]+fundos\b\.?/gi,'').replace(/[\s,;\-–(]+$/,'').trim();if(!t)return[];
+/* 3.5.2 — separa a rua dos complementos (Apto/Bloco/Casa/Fundos/Próx.…) SEM perder o texto: {rua, comp}. "Rua Beco X" → "Beco X" (tipo duplicado). */
+function brSplitComp(s){let t=String(s||'').replace(/\s+/g,' ').trim();const comp=[],cut=re=>{t=t.replace(re,m=>{comp.push(m.replace(/^[\s,;(–-]+/,'').trim());return '';});};
+ cut(/[,;(–-]?\s*\b(?:pr[óo]x(?:imo)?\.?|perto|em frente|ao lado)\s+.*$/i);cut(/[,\s]+\b(?:bloco|bl|apto?|apt|apartamento|casa|sala|lote|lt|quadra|qd)\b\.?\s*(?:n[º°o.]*\s*)?(?:\d[\w-]*|[a-z])(?=[\s,]|$)/gi);cut(/[,\s]+fundos\b\.?/gi);
+ t=t.replace(/[\s,;\-–(]+$/,'').trim().replace(/^(?:rua|r\.?|avenida|av\.?)\s+(?=(?:beco|viela|travessa|tv\.?|alameda|al\.?|pra[çc]a|p[çc]\.?|rodovia|rod\.?|estrada|estr\.?)\s)/i,'');return{rua:t,comp:comp.filter(Boolean).join(' · ')};}
+function brAddrVariants(s){let t=brSplitComp(s).rua;if(!t)return[];
  const full=t.replace(/\bn\.?\s*sra?\b\.?/gi,'Nossa Senhora').split(' ').map((x,i)=>{const k=norm(x.replace(/\./g,'')),e=BR_ABR[k];return e&&(x.endsWith('.')||i===0||!BR_AMB.has(k))?e:x;}).join(' ');
  const short=full.replace(/Nossa Senhora/gi,'N. Sra.').split(' ').map(x=>BR_SHORT[norm(x)]||x).join(' ');
  const seen=new Set();return[full,short,t].filter(x=>{const k=norm(x).replace(/[^a-z0-9]/g,'');if(seen.has(k))return false;seen.add(k);return true;});}
 /*BRN-FIM*/
 /* ---------- combinação ---------- */
 const GEO_RANK={numero:6,base:5,local:5,cep:4,rua:3,'base-rua':2.5,bairro:1};
-async function geocodeMulti(a,o={}){const ctx=await cityCtx(a.city,a.uf);const SV0=a.street?brAddrVariants(a.street):[];if(SV0[0])a={...a,street:SV0[0]};
+async function geocodeMulti(a,o={}){const ctx=await cityCtx(a.city,a.uf);const SV0=a.street?brAddrVariants(a.street):[];a=geoPrep(a,SV0);
  if(a.rural){if(!a.place)return{q:'none',cands:[]};const T=streetToks(a.place),C=[];for(const x of await srcPhoton(a.place+', '+ctx.city,ctx)){const sim=streetSim(T,streetToks(x.name||''));if(sim>=0.5&&!C.some(c=>distM(c,x)<25))C.push({q:'local',lat:+(+x.lat).toFixed(6),lon:+(+x.lon).toFixed(6),src:'Photon (OpenStreetMap)',label:(x.label||x.name)+' · zona rural, confira',sim});}return pickGeo(C,null,a);}const T=streetToks(a.street||''),nb=norm(a.bairro||''),n=+cepDigits(a.number)||0,C=[];
  const add=c=>{if(c&&validLL(c)&&inCity(ctx,c)&&!C.some(x=>x.q===c.q&&distM(x,c)<25))C.push({...c,lat:+(+c.lat).toFixed(6),lon:+(+c.lon).toFixed(6)});};
  const bairroOk=s=>{const x=norm(s||'');return !!(nb&&x&&(x.includes(nb)||nb.includes(x)));};
@@ -3456,6 +3459,8 @@ async function geocodeMulti(a,o={}){const ctx=await cityCtx(a.city,a.uf);const S
  /* 2) CEP informado */
  let canon=null;if(cepDigits(a.cep).length===8){const aw=await srcAwesome(a.cep);if(aw&&aw.streetLevel){canon={street:aw.street,bairro:aw.bairro,cep:aw.cep};add({q:'cep',lat:aw.lat,lon:aw.lon,src:'CEP (Correios)',label:aw.street+' – '+aw.bairro+' · CEP '+fmtCep(aw.cep)});}else{const vc=await srcViaCep(a.cep);if(vc?.street)canon={street:vc.street,bairro:vc.bairro,cep:vc.cep};}}
  if(cepDigits(a.cep).length===8&&!C.some(c=>c.q==='cep')){const br=await srcBrasilCep(a.cep);if(br){if(br.street&&!canon)canon={street:br.street,bairro:br.bairro,cep:br.cep};if(br.lat!=null&&(!br.city||norm(br.city)===norm(ctx.city)))add({q:'cep',lat:br.lat,lon:br.lon,src:'CEP (BrasilAPI)',label:(br.street||'CEP')+(br.bairro?' – '+br.bairro:'')+' · CEP '+fmtCep(br.cep)});}}
+ /* 2b) 3.5.2 — provedores comerciais pelo proxy do script (HERE → TomTom → Google → Geoapify), sempre dentro da cidade ativa; Guardião de Cota fecha cada um no corte. Só com login Google. */
+ if(a.street||a.bairro){const K=await geoCascata(a,ctx,geoQuery(a,ctx,canon));for(const x of K.C)add(x);if(!o.all&&K.ok)return pickGeo(C,canon,a);}
  /* 3) em paralelo: OpenStreetMap (rua e número), Photon (tolerante a erro) e Correios (rua pelo nome) */
  /* 3.4.1: Photon e Correios primeiro; o Nominatim (fila de 1,1 s) só entra se nem o CEP nem o Photon já trouxeram rua + bairro validados (similaridade ≥ 0,85) */
  const[ph,vs]=await Promise.all([(a.street||a.bairro)?srcPhoton(qFull,ctx):[],a.street&&!canon?srcViaStreet(a,ctx):null]);
@@ -3481,7 +3486,7 @@ async function geocodeMulti(a,o={}){const ctx=await cityCtx(a.city,a.uf);const S
  const an=regAnchor(a);if(an){for(const c of C)if(['numero','rua'].includes(c.q)&&distM(c,an)<=400)c.anc=true;if(!C.some(c=>c.q==='numero'&&!REG_BAD.has(coerencia(a,c).bq)))add({q:'rua',lat:an.lat,lon:an.lon,src:'Inteligência (rua-bairro)',label:'trecho aprendido (±110 m) — confira',learned:true,anc:true});}
  return pickGeo(C,canon,a);}
 function pickGeo(C,canon,a){if(!C.length)return{q:'none',cands:[]};if(a)for(const c of C){const x=coerencia(a,c);c.bq=x.bq;c.bx=x.bx;}
- const sc=c=>GEO_RANK[c.q]+(c.bok?0.6:0)+(c.sim||0)*0.2+(c.src?.startsWith('Google')||c.src==='HERE'?0.3:0)+(c.anc?1.3:0)+(c.learned?0.4:0)-(REG_BAD.has(c.bq)?10:0);const s=[...C].sort((x,y)=>sc(y)-sc(x));
+ const sc=c=>GEO_RANK[c.q]+(c.bok?0.6:0)+(c.sim||0)*0.2+(c.src?.startsWith('Google')||c.src==='HERE'||c.src==='TomTom'||c.src==='Geoapify'?0.3:0)+(c.anc?1.3:0)+(c.learned?0.4:0)-(REG_BAD.has(c.bq)?10:0);const s=[...C].sort((x,y)=>sc(y)-sc(x));
  const b=s[0];return{q:b.q,lat:b.lat,lon:b.lon,label:(b.label||'')+(b.src?' — '+b.src:''),src:b.src,pb:b.pb||'',bq:b.bq,bx:b.bx,canon,cands:s};}
 /* “Rua 7 de Setembro 120 Centro” → rua, número e o resto (bairro): o primeiro número que vem depois de um nome de rua */
 function splitStreetNum(t){const w=String(t||'').trim().split(/\s+/);for(let k=1;k<w.length;k++)if(/^(?:n[º°o]?\.?)?\d{1,5}[a-z]?$/i.test(w[k])&&streetToks(w.slice(0,k).join(' ')).length)return{street:w.slice(0,k).join(' '),number:w[k].replace(/^n[º°o]?\.?/i,''),rest:w.slice(k+1).join(' ').replace(/^[-–—]\s*/,'')};return null;}
@@ -3493,6 +3498,71 @@ async function geoSearchText(text,city,uf){text=String(text||'').trim();const pa
  const r=await geocodeMulti(a,{all:true});const C=[...r.cands];if(cepOnly)return C;const ctx=await cityCtx(a.city,a.uf);const extra=await srcPhoton(text+(norm(text).includes(norm(ctx.city))?'':', '+ctx.city),ctx);
  for(const x of extra)if(!C.some(c=>distM(c,x)<25))C.push({q:x.house?'numero':x.poi?'local':x.type==='street'?'rua':'bairro',lat:x.lat,lon:x.lon,src:'Photon (OpenStreetMap)',label:x.label});return C;}
 
+/* ===================== 3.5.2 — Cascata de geocodificação: registro de provedores (GEO_PROVIDERS) + Guardião de Cota =====================
+ Contrato de cada provedor: {id,nome,janela,limite,buscar(a,ctx,q)→{raw}|{skip}|{erro}, normalizar(raw,ctx,a)→[{lat,lon,niv,label,pb}], cota()→estado do medidor}. Novo provedor = um geoProvReg().
+ Ordem da cascata (tudo isolado pela cidade de Ajustes → Região, regiaoKey): memória da cidade e CEP (geocodeAddr/geocodeMulti) → HERE → TomTom → Google → Geoapify (aqui, pelo proxy do script @36)
+ → Photon/Nominatim (fontes abertas, em geocodeMulti). Os comerciais só entram com login Google + Planejamento; a chave NUNCA passa por aqui: fica em ScriptProperties e o script consulta por nós.
+ Guardião de Cota: o script conta o consumo, fecha o provedor no corte (padrão 90%) ou em 429/402/OVER_QUERY_LIMIT e devolve skip:'cota' + o medidor atualizado; o lote segue na hora no provedor seguinte. */
+const GEO_LOTE=8,GEO_PAR=6,GEO_ORDEM=[],GEO_PROVIDERS={},GEO_COTAS={at:0,provs:{},busy:null,admin:false},GEO_ATIVO={id:'',n:{}},GEO_BQ={};
+const geoSrvOn=()=>!!(AUTH.g&&can('plan')&&liveUrl());
+const geoCota=id=>GEO_COTAS.provs[id]||null,geoFechado=id=>{const c=geoCota(id);return !!c&&(c.estado==='fechado'||c.estado==='sem-chave');};
+const geoCotaSet=c=>{if(c?.id){GEO_COTAS.provs[c.id]=c;GEO_COTAS.at=Date.now();}};
+function geoProvReg(P){GEO_PROVIDERS[P.id]=P;if(!GEO_ORDEM.includes(P.id))GEO_ORDEM.push(P.id);return P;}
+/* ---------- pré-busca: abreviações, tipo duplicado, complementos e sinônimos de bairro (função pura, o texto original fica em streetOrig/comp) ---------- */
+const geoExp=s=>s?brAddrVariants(s)[0]||s:s;
+function geoPrep(a,v){v=v||(a.street?brAddrVariants(a.street):[]);return{...a,street:v[0]||a.street||'',streetOrig:a.streetOrig??a.street??'',comp:[a.comp,brSplitComp(a.street).comp].filter(Boolean).join(' · '),bairro:a.bairro?bxApply(a.bairro):a.bairro};}
+/* “rua número, bairro, cidade, UF” — usa o nome oficial do CEP quando há; abreviações expandidas (Jd. → Jardim) */
+function geoQuery(a,ctx,canon){const n=a.number&&a.number!=='s/n'?' '+a.number:'',rua=canon?.street||a.street;return[rua&&rua+n,geoExp(canon?.bairro||a.bairro),ctx.city,ctx.uf].filter(Boolean).join(', ');}
+/* chave de deduplicação do lote: a mesma rua escrita de formas diferentes (R./Rua, Jd./Jardim) conta uma vez */
+const geoDk=a=>norm([geoPrep(a).street,a.number,a.bairro?bxApply(a.bairro):'',a.city,a.place].join('|'));
+/* ---------- proxy: consultas juntas em um POST só (até GEO_LOTE) ---------- */
+function geoSrvBuscar(p,it){return new Promise(res=>{const Q=GEO_BQ[p]||(GEO_BQ[p]={l:[],tm:0});Q.l.push({it,res});if(Q.l.length>=GEO_LOTE){clearTimeout(Q.tm);Q.tm=0;geoFlush(p);}else if(!Q.tm)Q.tm=setTimeout(()=>{Q.tm=0;geoFlush(p);},30);});}
+async function geoFlush(p){const Q=GEO_BQ[p],L=Q.l.splice(0,GEO_LOTE);if(Q.l.length&&!Q.tm)Q.tm=setTimeout(()=>{Q.tm=0;geoFlush(p);},0);if(!L.length)return;
+ try{const j=await livePost({acao:'geo-buscar',prov:p,itens:L.map(x=>x.it)});if(!j?.ok)throw new Error(j?.erro||'o script não respondeu');geoCotaSet(j.cota);L.forEach((x,i)=>x.res(j.res?.[i]||{erro:'sem resposta'}));}
+ catch(e){L.forEach(x=>x.res({erro:String(e.message||e)}));}}
+function geoSrvProv(id,nome,janela,limite,normalizar){return geoProvReg({id,nome,janela,limite,srv:true,cota:()=>geoCota(id),normalizar,
+ buscar:(a,ctx,q)=>geoSrvBuscar(id,{q,c:[ctx.lat,ctx.lon],r:ctx.raioKm||20,bb:ctx.bbox,cid:ctx.city,uf:ctx.uf})});}
+const geoHasT=(x,L)=>(x.types||[]).some(t=>L.includes(t));
+geoSrvProv('here','HERE','mes',30000,raw=>(raw?.items||[]).map(x=>({lat:x.position?.lat,lon:x.position?.lng,niv:x.resultType==='houseNumber'?'numero':x.resultType==='street'?'rua':'bairro',label:x.title||'',pb:x.address?.district||''})));
+geoSrvProv('tomtom','TomTom','dia',2500,raw=>(raw?.results||[]).map(x=>({lat:x.position?.lat,lon:x.position?.lon,niv:x.type==='Point Address'?'numero':/Street/.test(x.type||'')?'rua':'bairro',label:x.address?.freeformAddress||'',pb:x.address?.municipalitySubdivision||''})));
+geoSrvProv('google','Google Maps','mes',10000,raw=>(raw?.results||[]).map(x=>({lat:x.geometry?.location?.lat,lon:x.geometry?.location?.lng,niv:geoHasT(x,['street_address','premise','subpremise'])&&x.geometry?.location_type!=='APPROXIMATE'?'numero':geoHasT(x,['route','street_address'])?'rua':'bairro',label:x.formatted_address||'',pb:(x.address_components||[]).find(c=>geoHasT(c,['sublocality_level_1','sublocality','neighborhood']))?.long_name||''})));
+geoSrvProv('geoapify','Geoapify','dia',3000,raw=>(raw?.features||[]).map(f=>{const p=f.properties||{};return{lat:p.lat,lon:p.lon,niv:p.housenumber?'numero':p.result_type==='street'?'rua':'bairro',label:p.formatted||'',pb:p.suburb||p.district||''};}));
+/* ---------- medidores ---------- */
+async function geoCotasLoad(force){if(!geoSrvOn())return false;if(GEO_COTAS.busy)return GEO_COTAS.busy;if(!force&&Date.now()-GEO_COTAS.at<60e3&&Object.keys(GEO_COTAS.provs).length)return true;
+ GEO_COTAS.busy=liveGet('base=cotas').then(j=>{if(!j?.ok)return false;j.provs.forEach(geoCotaSet);GEO_COTAS.admin=!!j.admin;return true;}).catch(()=>false).finally(()=>{GEO_COTAS.busy=null;});return GEO_COTAS.busy;}
+/* ---------- a cascata ---------- */
+/* → {C:[candidatos],ok,tent:[provedores que responderam]}. Para no primeiro provedor com resposta de alta precisão (número exato na rua pedida, bairro coerente, dentro da cidade);
+   se só voltar nível rua/bairro, ou bairro divergente, consulta o próximo antes de desistir. Provedor fechado (corte/429/sem chave) é pulado — também no meio do lote. */
+async function geoCascata(a,ctx,q){const C=[],r={C,ok:false,tent:[]};if(!geoSrvOn()||!q||ctx.lat==null||!ctx.bbox)return r;await geoCotasLoad();const n=+cepDigits(a.number)||0;
+ for(const id of GEO_ORDEM){const P=GEO_PROVIDERS[id];if(!P?.srv||geoFechado(id))continue;const s=await P.buscar(a,ctx,q);if(!s||s.skip||s.erro||!s.raw)continue;
+  r.tent.push(id);GEO_ATIVO.id=id;GEO_ATIVO.n[id]=(GEO_ATIVO.n[id]||0)+1;let bom=false;
+  for(const x of P.normalizar(s.raw,ctx,a)){if(!validLL(x)||!inCity(ctx,x))continue;const c={q:x.niv==='numero'&&n?'numero':x.niv==='bairro'?'bairro':'rua',lat:+x.lat,lon:+x.lon,src:P.nome,label:x.label,pb:x.pb};C.push(c);
+   if(!REG_BAD.has(coerencia(a,c).bq)&&(c.q==='numero'||(!n&&c.q==='rua')))bom=true;}
+  if(bom){r.ok=true;break;}}
+ return r;}
+/* ---------- barra de progresso da importação: provedor ativo e % de cota ---------- */
+const GEO_EST={ativo:['Ativo','ok'],atencao:['Atenção','warn'],fechado:['Fechado','bad'],'sem-chave':['Sem chave','']};
+function geoProgHtml(){if(!geoSrvOn()||!GEO_ATIVO.id)return '';const c=geoCota(GEO_ATIVO.id),P=GEO_PROVIDERS[GEO_ATIVO.id];
+ return `<span class="chip ${GEO_EST[c?.estado]?.[1]||''}" title="Provedor ativo da cascata">${esc(P.nome)} ativo${c?' · '+c.pct+'% da cota':''}</span>`+Object.values(GEO_COTAS.provs).filter(c=>c.estado==='fechado'&&c.chave).map(c=>` <span class="chip bad" title="${esc(c.motivo)}">${esc(c.nome)} fechado</span>`).join('');}
+/* ---------- Configurações → Buscas e Cotas (ADMIN grava; ANALISTA só vê) ---------- */
+const geoNf=n=>Number(n).toLocaleString('pt-BR'),geoDt=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});};
+function geoCard(c,adm){const e=GEO_EST[c.estado]||['',''],cor=c.estado==='fechado'?'var(--bad)':c.estado==='atencao'?'var(--warn-mark)':'var(--ok)';
+ return `<div class="sec gbc" data-p="${esc(c.id)}"><div class="row" style="justify-content:space-between;gap:8px"><h3 style="margin:0">${esc(c.nome)} <span class="chip ${e[1]}">${e[0]}</span></h3><span class="small muted">${c.janela==='dia'?'diária':'mensal'} · renova ${esc(geoDt(c.renova))}</span></div>
+ <div class="idxbar" style="width:100%;margin:6px 0 2px" role="img" aria-label="${esc(c.nome)}: ${c.pct}% da cota usado"><i style="width:${Math.min(100,c.pct)}%;background:${cor}"></i></div>
+ <p class="small" style="margin:2px 0">${geoNf(c.usado)} / ${geoNf(c.limite)} (${c.pct}%) · corte em ${geoNf(c.teto)} (${c.corte}%)${c.motivo&&c.chave?' · <b>'+esc(c.motivo)+'</b>':''}</p>
+ ${adm?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input type="password" data-gk autocomplete="off" placeholder="${c.chave?'Chave salva no servidor — cole outra para trocar':'Cole a chave da API para salvar no servidor'}" style="flex:1;min-width:200px"><label class="small">Corte % <input type="number" data-gc min="10" max="100" value="${c.corte}" style="width:64px"></label><button class="sm primary" data-act="geoBuscasSave" data-p="${esc(c.id)}">Salvar</button>${c.chave?`<button class="sm" data-act="geoBuscasDel" data-p="${esc(c.id)}">Apagar chave</button>`:''}${c.estado==='fechado'&&c.chave?`<button class="sm" data-act="geoBuscasReabrir" data-p="${esc(c.id)}">Reabrir</button>`:''}</div>`:''}</div>`;}
+const cfgBuscas=()=>`<div class="sec"><h3>🔎 Buscas e cotas</h3><p class="small muted">Cascata de localização de endereços em <b>${esc(regiaoOf().cidade)}-${esc(regiaoOf().uf)}</b>: memória da cidade → CEP (ViaCEP/BrasilAPI) → HERE → TomTom → Google → Geoapify → Photon/Nominatim. Cada provedor fecha sozinho ao atingir o corte e o lote segue no próximo. As chaves ficam <b>só no servidor</b> — nunca neste navegador, na base ou nos arquivos publicados.</p>${GEO_ATIVO.id?`<p class="small">Último provedor ativo: <b>${esc(GEO_PROVIDERS[GEO_ATIVO.id].nome)}</b></p>`:''}<div class="row"><button class="sm" data-act="geoBuscasRefresh">↻ Atualizar medidores</button></div></div><div id="gbBody"><p class="muted">Carregando…</p></div>`;
+function geoBuscasRender(){const b=$('gbBody');if(!b)return;const L=GEO_ORDEM.map(id=>geoCota(id)).filter(Boolean);b.innerHTML=L.length?L.map(c=>geoCard(c,GEO_COTAS.admin&&can('admin'))).join(''):'<p class="note bad">Não consegui ler os medidores do servidor (sem conexão ou script desatualizado — publique o @36).</p>';}
+async function geoBuscasLoad(){await geoCotasLoad(true);geoBuscasRender();}
+async function geoBuscasPost(body,ok){const j=await livePost({acao:'cotas-gravar',...body}).catch(e=>({erro:e.message}));if(j?.ok){j.provs.forEach(geoCotaSet);geoBuscasRender();toast(ok,'ok',6000);}else toast('Não salvou: '+(j?.erro||'erro'),'bad',9000);return !!j?.ok;}
+const GEOP_ACT={
+ geoBuscasRefresh:()=>geoBuscasLoad(),
+ geoBuscasSave:async el=>{const p=el.dataset.p,box=el.closest('.gbc'),k=(box.querySelector('[data-gk]').value||'').trim(),c=+box.querySelector('[data-gc]').value,cur=geoCota(p);
+  if(k&&!/^[A-Za-z0-9_-]{16,120}$/.test(k)){toast('A chave tem formato inválido (16 a 120 letras, números, “-” ou “_”).','warn',8000);return;}if(!(c>=10&&c<=100)){toast('O corte deve ficar entre 10% e 100%.','warn');return;}
+  const body={cortes:{[p]:c}};if(k)body.chaves={[p]:k};if(!k&&cur&&cur.corte===c){toast('Nada mudou.','warn');return;}
+  box.querySelector('[data-gk]').value='';await geoBuscasPost(body,'✓ '+(cur?.nome||p)+': '+(k?'chave salva no servidor; ':'')+'corte em '+c+'%.');},
+ geoBuscasDel:async el=>{const p=el.dataset.p;if(!confirm('Apagar a chave de '+(geoCota(p)?.nome||p)+' do servidor? A cascata passa a pular este provedor.'))return;await geoBuscasPost({chaves:{[p]:''}},'✓ Chave apagada.');},
+ geoBuscasReabrir:async el=>{await geoBuscasPost({reabrir:[el.dataset.p]},'✓ Provedor reaberto.');}};
 /* ===================== Planilha de endereços → pontos no mapa / KML (My Maps) =====================
  1) mapear colunas (detecção automática, cabeçalho em qualquer uma das 10 primeiras linhas)
  2) localizar com várias fontes (51_geocode.js): coordenada da planilha → chave própria opcional (Google/HERE/…) →
@@ -3506,7 +3576,7 @@ function sheetHeader(rows){let best=0,bs=-1;for(let i=0;i<Math.min(10,rows.lengt
 function openSheetWizard(t,dest){const hi=sheetHeader(t.rows);const fx=fixRagged(t.rows.slice(hi));const H=fx[0].map((h,i)=>String(h??'').trim()||('Coluna '+(i+1)));const rows=fx.slice(1).filter(r=>r.some(v=>String(v??'').trim()));
  const F=detectFields(H);if(F.point){const ix=H.indexOf(F.point),vals=rows.slice(0,30).map(r=>r[ix]).filter(Boolean);if(vals.length&&vals.filter(looksLikePerson).length>=vals.length*0.7){if(!F.person)F.person=F.point;delete F.point;}}
  SHEET={file:t.file,H,rows,F,hi,city:regiaoOf().cidade,uf:regiaoOf().uf,res:null,dest:/^pax/.test(dest)?'pax':'',diff:dest==='paxdiff',warn:/^pax/.test(dest)?paxDetect(F,H,rows):[]};/* 3.5.0: dest 'pax' = importação de passageiros vigentes (grava só na parte protegida) */
-  IDB.get('sheetJob').then(j=>{const k=j&&j.sig===sheetSig(SHEET)&&j.res?.length===rows.length?j.res.filter(Boolean).length:0;if(k&&confirm('Esta planilha já foi localizada em parte ('+k+' de '+rows.length+' linhas). Retomar de onde parou?')){Object.assign(SHEET,{F:j.F,city:j.city,uf:j.uf,res:j.res});sheetGeocode();}else sheetStep1();});}
+  IDB.get('sheetJob').then(j=>{const k=j&&j.sig===sheetSig(SHEET)&&j.rk===regiaoKey()&&j.res?.length===rows.length?j.res.filter(Boolean).length:0;if(k&&confirm('Retomar de onde parou ('+k.toLocaleString('pt-BR')+'/'+rows.length.toLocaleString('pt-BR')+')? Esta planilha já foi localizada em parte em '+regiaoOf().cidade+'-'+regiaoOf().uf+'.')){Object.assign(SHEET,{F:j.F,city:j.city,uf:j.uf,res:j.res});sheetGeocode();}else sheetStep1();});}
 function sheetRec(row){const d={};SHEET.H.forEach((h,i)=>d[h]=String(row[i]??'').trim());return d;}
 function sheetAddr(d,F=SHEET.F){const g=k=>F[k]?d[F[k]]||'':'';let street=g('street'),number=g('number'),bairro=g('bairro'),city=g('city')||SHEET?.city||regiaoOf().cidade,uf=g('uf')||SHEET?.uf||regiaoOf().uf,cep=g('cep'),comp=g('comp');const addr=g('addr');
  let place='',rural='';if(addr&&!street){const pa=parseBrAddress(addr);if(pa.rural){place=pa.place;rural=pa.rural;}street=pa.rural?'':pa.street||addr;number=number||pa.number||'';bairro=bairro||pa.bairro||'';cep=cep||pa.cep||'';if(pa.city)city=pa.city;if(pa.uf)uf=pa.uf;comp=comp||pa.comp||'';}
@@ -3540,7 +3610,7 @@ function nomPick(res,a){if(!Array.isArray(res))return null;const T=streetToks(a.
 async function geocodeAddr(a){if(!a.street&&!a.bairro&&!a.place&&cepDigits(a.cep).length!==8)return{q:'none'};const gm=geoMemGet(a);if(gm)return gm;const r=await geocodeMulti(a);return r.q==='none'?{q:'none',cands:[]}:r;}
 /* lote grande: cache persistente de endereços (IDB 'rs2-geocache', vale entre sessões) e checkpoint a cada GEO_CK linhas
    (IDB 'sheetJob'); reabrir a mesma planilha pergunta se retoma. Endereço igual ao de um ponto da Base/padrão não vai à rede. */
-const GEO_CK=20,GEO_MAX=20000;
+const GEO_CK=25,GEO_MAX=20000;
 const sheetSig=W=>hash36(W.file+'|'+W.rows.length+'|'+JSON.stringify(W.rows.slice(0,3))+JSON.stringify(W.rows.slice(-3)));
 function gazExactList(){const L=gazBuild().list.slice();if(CAT_READY)for(const p of Object.values(CAT.points)){if(!validLL(p)||['inativo','reprovado'].includes(p.status))continue;const sp=splitName(p.name||'');if(!sp.street||!+sp.number)continue;L.push({toks:streetToks(sp.street),bairro:norm(sp.bairro||p.bairro||''),num:+sp.number,lat:p.lat,lon:p.lon,name:p.name});}return L;}
 function gazExact(a,L){const n=+a.number||0;if(!n||!a.street)return null;const T=streetToks(a.street),nb=norm(a.bairro);if(!T.length)return null;const x=L.find(x=>x.num===n&&streetSim(T,x.toks)>=0.9&&(!nb||!x.bairro||x.bairro===nb||x.bairro.includes(nb)||nb.includes(x.bairro)));return x?{q:'base',lat:x.lat,lon:x.lon,label:'mesmo endereço do ponto '+x.name,src:'Base'}:null;}
@@ -3551,13 +3621,23 @@ function sheetRegeo(){if(!paxDiffScopeOk())return;const W=SHEET,old=Array.isArra
  const go=k=>{W.res=k;sheetGeocode();if(k)toast('✓ '+n+' endereço(s) corrigido(s) por IA/manualmente foram preservados.','ok',9000);};
  dialog('Correções preservadas',`<p>⚠ <b>${n} endereço(s) corrigido(s) por IA/manualmente foram preservados</b> — a nova localização pula essas linhas.</p><p class="small muted">Para localizar também essas linhas de novo, use “Sobrescrever correções…” (pede confirmação; as correções serão perdidas).</p>`,
   [['Sobrescrever correções…',()=>{dialog('Sobrescrever correções?',`<p>As <b>${n}</b> linha(s) corrigida(s) por IA/manualmente serão localizadas de novo e <b>as correções serão perdidas</b>.</p>`,[['Não, preservar',()=>{go(keep);return false;}],['Sim, sobrescrever',()=>{go(null);return false;}]]);return false;}],['Localizar preservando as correções',()=>{go(keep);return false;}]]);}
-async function sheetGeocode(){const W=SHEET;W.stop=false;if(!Array.isArray(W.res)||W.res.length!==W.rows.length)W.res=new Array(W.rows.length);if(W.diff)paxDiffPre();const cache=new Map();const cnt={};let done=0,net=true,fresh=0,hits=0;const t0=Date.now(),gc=(await IDB.get('rs2-geocache'))||{},EX=gazExactList();await geoMemReady();
-  const ckpt=async fin=>{try{const ks=Object.keys(gc);if(ks.length>GEO_MAX)for(const x of ks.sort((a,b)=>String(gc[a].at).localeCompare(String(gc[b].at))).slice(0,ks.length-GEO_MAX))delete gc[x];await IDB.set('rs2-geocache',gc);if(fin)await IDB.del('sheetJob');else await IDB.set('sheetJob',{sig:sheetSig(W),file:W.file,F:W.F,city:W.city,uf:W.uf,res:W.res,at:nowIso()});}catch{}};
- const paint=()=>{const el=$('shProg');if(!el)return;const n=W.rows.length,eta=done?Math.round((Date.now()-t0)/done*(n-done)/1000):0;el.innerHTML=`<b>${done}/${n}</b> linha(s) · ${Object.entries(cnt).map(([q,c])=>`<span class="chip ${GEO_Q[q][1]}">${c} ${GEO_Q[q][0].split(' (')[0].split(' —')[0].toLowerCase()}</span>`).join(' ')}${hits?' <span class="chip">'+hits+' do cache</span>':''}${done<n?'<br><span class="muted small">Faltam ~'+(eta>90?Math.round(eta/60)+' min':eta+' s')+' (os serviços gratuitos aceitam poucas consultas por segundo).</span>':''}<div class="idxbar" style="margin-top:6px"><i style="width:${n?done/n*100:0}%"></i></div>`;};
- dialog('Localizando endereços · '+esc(W.file),`<div id="shProg"></div><p class="muted small">Fontes consultadas para cada endereço: coordenada da planilha → ${geoKeyGet()?GEO_PROV[geoKeyGet().prov].name+' (sua chave) → ':''}CEP nos Correios (ViaCEP) com a coordenada do trecho da rua (AwesomeAPI) → OpenStreetMap rua e número (Nominatim) → busca tolerante a erro de digitação (Photon) → rua pelo nome nos Correios (corrige a grafia e acha o CEP do trecho pela numeração) → base de pontos padrão → bairro. Você revisa tudo no final e pode corrigir linha a linha (🔎).</p>`,[['Parar e revisar',()=>{W.stop=true;return false;}]]);paint();
- for(let i=0;i<W.rows.length;i++){const d=sheetRec(W.rows[i]),F=W.F,lat=num(F.lat?d[F.lat]:''),lon=num(F.lon?d[F.lon]:'');let r;
-  if(W.res[i])r=W.res[i];else if(validLL({lat,lon}))r={q:'coord',lat,lon};else{const a=sheetAddr(d),key=norm([a.street,a.number,a.bairro,a.city,a.place].join('|'));if((r=geoMemGet(a)))cache.set(key,r);else if(cache.has(key))r=cache.get(key);else if(gc[key]?.r&&gc[key].r.q!=='bairro'){/* 2.18: só o bairro volta à rede; 3.4.1: entrada divergente NÃO sai do cache (era a causa dos ~5 min por 100 endereços): só reavalia a coerência com o bairro atual */r=coerencia(a,{...gc[key].r,bq:undefined,bx:undefined});hits++;cache.set(key,r);}else if((r=gazExact(a,EX))){cache.set(key,r);}else if(W.stop||!net){const g=gazMatch(a)||bairroCentroid(a.bairro);r=g||{q:'none'};}else{try{r=await geocodeAddr(a);if(r.q!=='none'&&r.lat!=null)gc[key]={r:{q:r.q,lat:r.lat,lon:r.lon,label:r.label||'',src:r.src||'',pb:r.pb||'',cv:2},at:nowIso()};}catch(e){net=false;toast('OpenStreetMap indisponível ('+e.message+'): seguindo só com a base de pontos padrão.','warn',8000);r=gazMatch(a)||bairroCentroid(a.bairro)||{q:'none'};}cache.set(key,r);}}
-  if(r&&r.lat!=null&&!r.bq&&!sheetKept(r))r=coerencia(sheetAddr(d),r);W.res[i]=r;cnt[r.q]=(cnt[r.q]||0)+1;done++;paint();if(++fresh%GEO_CK===0)await ckpt();if(net&&GEO_DOWN.nominatim>Date.now()&&GEO_DOWN.photon>Date.now()&&GEO_DOWN.cep>Date.now()){net=false;toast('Sem conexão com os serviços de endereço: seguindo só com a base de pontos padrão.','warn',8000);}}
+/* 3.5.2 — lote grande: passe 1 sem rede (planilha, memória da cidade, cache, base); o que sobra é deduplicado (geoDk: “R. X” = “Rua X”) e consultado por um pool de GEO_PAR trabalhadores
+   (as fontes abertas continuam em fila de 1 consulta por vez; os provedores comerciais juntam as consultas em um POST). Checkpoint a cada GEO_CK endereços, atrelado ao arquivo e à cidade (rk). */
+async function sheetGeocode(){const W=SHEET;W.stop=false;if(!Array.isArray(W.res)||W.res.length!==W.rows.length)W.res=new Array(W.rows.length);if(W.diff)paxDiffPre();const cache=new Map();const cnt={};let done=0,net=true,fresh=0,hits=0;const t0=Date.now(),gc=(await IDB.get('rs2-geocache'))||{},EX=gazExactList(),rk=regiaoKey();await geoMemReady();GEO_ATIVO.id='';GEO_ATIVO.n={};await geoCotasLoad();
+  const ckpt=async fin=>{try{const ks=Object.keys(gc);if(ks.length>GEO_MAX)for(const x of ks.sort((a,b)=>String(gc[a].at).localeCompare(String(gc[b].at))).slice(0,ks.length-GEO_MAX))delete gc[x];await IDB.set('rs2-geocache',gc);if(fin)await IDB.del('sheetJob');else await IDB.set('sheetJob',{sig:sheetSig(W),rk,file:W.file,F:W.F,city:W.city,uf:W.uf,res:W.res,at:nowIso()});}catch{}};
+  const paint=()=>{const el=$('shProg');if(!el)return;const n=W.rows.length,eta=done?Math.round((Date.now()-t0)/done*(n-done)/1000):0;el.innerHTML=`<b>${done}/${n}</b> linha(s) · ${Object.entries(cnt).map(([q,c])=>`<span class="chip ${GEO_Q[q][1]}">${c} ${GEO_Q[q][0].split(' (')[0].split(' —')[0].toLowerCase()}</span>`).join(' ')}${hits?' <span class="chip">'+hits+' do cache</span>':''} ${geoProgHtml()}${done<n?'<br><span class="muted small">Faltam ~'+(eta>90?Math.round(eta/60)+' min':eta+' s')+' (os serviços gratuitos aceitam poucas consultas por segundo).</span>':''}<div class="idxbar" style="margin-top:6px"><i style="width:${n?done/n*100:0}%"></i></div>`;};
+ dialog('Localizando endereços · '+esc(W.file),`<div id="shProg"></div><p class="muted small">Fontes consultadas para cada endereço: coordenada da planilha → memória de endereços da cidade → ${geoKeyGet()?GEO_PROV[geoKeyGet().prov].name+' (sua chave) → ':''}CEP nos Correios (ViaCEP) com a coordenada do trecho da rua (AwesomeAPI) → ${geoSrvOn()?'HERE → TomTom → Google → Geoapify (chaves e cotas no servidor, em Configurações → Buscas e Cotas) → ':''}OpenStreetMap rua e número (Nominatim) → busca tolerante a erro de digitação (Photon) → rua pelo nome nos Correios (corrige a grafia e acha o CEP do trecho pela numeração) → base de pontos padrão → bairro. Você revisa tudo no final e pode corrigir linha a linha (🔎).</p>`,[['Parar e revisar',()=>{W.stop=true;return false;}]]);paint();
+  const setRow=(i,r)=>{if(r&&r.lat!=null&&!r.bq&&!sheetKept(r))r=coerencia(sheetAddr(sheetRec(W.rows[i])),r);W.res[i]=r;cnt[r.q]=(cnt[r.q]||0)+1;done++;paint();},grupos=new Map();
+  for(let i=0;i<W.rows.length;i++){const d=sheetRec(W.rows[i]),F=W.F,lat=num(F.lat?d[F.lat]:''),lon=num(F.lon?d[F.lon]:'');let r;
+   if(W.res[i])r=W.res[i];else if(validLL({lat,lon}))r={q:'coord',lat,lon};else{const a=sheetAddr(d),key=norm([a.street,a.number,a.bairro,a.city,a.place].join('|'));if((r=geoMemGet(a)))cache.set(key,r);else if(cache.has(key))r=cache.get(key);else if(gc[key]?.r&&gc[key].r.q!=='bairro'){/* 2.18: só o bairro volta à rede; 3.4.1: entrada divergente NÃO sai do cache: só reavalia a coerência com o bairro atual */r=coerencia(a,{...gc[key].r,bq:undefined,bx:undefined});hits++;cache.set(key,r);}else if((r=gazExact(a,EX)))cache.set(key,r);else{const dk=geoDk(a),g=grupos.get(dk)||grupos.set(dk,{a,key,idx:[]}).get(dk);g.idx.push(i);continue;}}
+   setRow(i,r);}
+  const lista=[...grupos.values()];let nx=0;
+  const sem=g=>{for(const i of g.idx){const a=sheetAddr(sheetRec(W.rows[i]));setRow(i,gazMatch(a)||bairroCentroid(a.bairro)||{q:'none'});}};
+  const work=async()=>{while(nx<lista.length){const g=lista[nx++];if(W.stop||!net){sem(g);continue;}let r=null;
+    try{r=await geocodeAddr(g.a);if(r.q!=='none'&&r.lat!=null)gc[g.key]={r:{q:r.q,lat:r.lat,lon:r.lon,label:r.label||'',src:r.src||'',pb:r.pb||'',cv:2},at:nowIso()};}catch(e){if(net)toast('OpenStreetMap indisponível ('+e.message+'): seguindo só com a base de pontos padrão.','warn',8000);net=false;r=null;}
+    if(r)for(const i of g.idx)setRow(i,{...r});else sem(g);
+    if(++fresh%GEO_CK===0)await ckpt();if(net&&GEO_DOWN.nominatim>Date.now()&&GEO_DOWN.photon>Date.now()&&GEO_DOWN.cep>Date.now()){net=false;toast('Sem conexão com os serviços de endereço: seguindo só com a base de pontos padrão.','warn',8000);}}};
+  await Promise.all(Array.from({length:Math.min(GEO_PAR,lista.length)},work));
  await ckpt(true);{const pm=new Map();W.res.forEach((r,i)=>{if(r?.bq==='pendente'){const k=regKey(r.bx?.decl||'');if(!k)return;const o=pm.get(k)||{nome:r.bx.decl,n:0,ex:[]};o.n++;if(o.ex.length<3)o.ex.push(i+1);pm.set(k,o);}});regPendSet(pm);}
  sheetStep3();}
 /* chave opcional de geocodificação (fica só neste navegador) */
@@ -8672,7 +8752,8 @@ const HELP=[
 <p><b>Formatos aceitos</b>: “Rua: R. dos Coqueiros; Nº 04, Primavera”, “Rua Cajueiro, 11 - Primavera. 38606-274”, “Rua 16, 115 - Bandeirantes”. CEP no fim é aproveitado. <b>Zona rural</b> (“Zona Rural - Ponto no Posto Paracatu”): não há rua — o sistema procura o lugar com nome (posto, escola…) e, se não achar, o ponto fica pendente para você posicionar.</p>
 <p><b>Resolver pendentes com IA gratuita</b> (2.18.3): na revisão, o bloco “✨ Resolver pendentes com IA” gera um prompt em lotes de 40 linhas para o Gemini, ChatGPT ou Claude com <b>só ID, endereço, bairro, CEP, cidade e UF — nenhum nome, matrícula ou telefone sai do sistema</b>. Cole a resposta (ou importe um KML corrigido) e clique em Aplicar: coordenadas fora da cidade são recusadas e as aceitas ficam como “Corrigido por IA — conferir”; confira-as no mapa antes de usar.</p>
 <p><b>IA 3.4</b>: o prompt não pede mais “pesquise na internet” (várias IAs recusavam) — usa o conhecimento de ruas, bairros e CEPs da própria IA e pede para não usar “;” nos textos. Ele fica sempre visível na caixa abaixo dos lotes, com “Selecionar e copiar” e a quantidade de endereços. A resposta pode vir em bloco CSV, tabela com “|”, com vírgula decimal (-17,2215), grau (°) ou “;” a mais na Obs. Sem internet, a cidade é conferida pela Região de operação. Bairro da IA diferente do cadastro não descarta a linha: a coordenada entra <b>bloqueada para conferir o bairro no mapa</b> (✔ exceção ou 🔎 na revisão). O resultado mostra quantas foram aplicadas, quantas vieram sem coordenada e o motivo de cada recusa.</p>
-<p><b>Localizar de novo</b> (2.18.4): voltar e clicar em “Localizar endereços →” <b>preserva</b> as linhas corrigidas pela IA ou escolhidas à mão na revisão (aviso “X endereços corrigidos por IA/manualmente foram preservados”). Para localizar também essas linhas, use “Sobrescrever correções…” e confirme — as correções se perdem.</p>`},
+<p><b>Localizar de novo</b> (2.18.4): voltar e clicar em “Localizar endereços →” <b>preserva</b> as linhas corrigidas pela IA ou escolhidas à mão na revisão (aviso “X endereços corrigidos por IA/manualmente foram preservados”). Para localizar também essas linhas, use “Sobrescrever correções…” e confirme — as correções se perdem.</p>
+<p><b>Cascata de buscas e cotas</b> (3.5.2, só com login Google e Planejamento): depois da memória da cidade e do CEP, cada endereço é procurado em <b>HERE → TomTom → Google → Geoapify</b>, sempre dentro da cidade de Ajustes → Região; só depois entram Photon e OpenStreetMap. Se um provedor devolver só o bairro (ou um bairro divergente), o próximo é consultado antes de desistir. Endereços repetidos (R. = Rua, Jd. = Jardim…) são consultados uma vez só, e o lote é salvo a cada 25 endereços — ao reabrir a planilha o sistema oferece “Retomar de onde parou (N/total)”. Em <b>Configurações → Buscas e Cotas</b> o ADMIN guarda as chaves (<b>só no servidor</b>) e o % de corte (padrão 90%); o ANALISTA vê os medidores. Ao chegar no corte (ou se o provedor recusar por limite), ele fecha sozinho até a próxima virada (dia ou mês, UTC) e o lote continua no provedor seguinte, sem erro.</p>`},
 {id:'p-paradas',m:'plan',t:'Paradas: endereços × pontos recomendados',k:'paradas pontos recomendados agrupar enderecos raio caminhada reagrupar base primeiro passageiros embarque',at:['h:pontos de parada','tab:stops'],go:{mod:'plan',tab:'stops'},b:`
 <ul><li><b>Endereços</b>: uma parada por endereço (porta a porta).</li>
 <li><b>💡 Recomendações no mapa</b>: os pontos recomendados aparecem sempre no mapa como círculos <b>tracejados</b> (roxo = ponto novo, verde = ponto padrão) com o número de passageiros e linhas pontilhadas até eles. São recalculados a cada mudança (passageiro movido, raio, critério) e não fazem parte da rota até você usar: clique no círculo → <b>Usar os pontos recomendados</b>, ou no modo agrupado <b>+ Usar só este ponto</b>. O botão 💡 no mapa mostra/oculta.</li>
@@ -9710,7 +9791,7 @@ async function srvKeySave(){if(!AUTH.g||!can('admin')){toast('Só o administrado
  if(!/^[A-Za-z0-9_-]{16,80}$/.test(k)){toast('Cole no campo acima a chave do Geoapify (myprojects.geoapify.com) antes de salvar para a equipe.','warn',8000);return;}
  const j=await livePost({acao:'chaves-gravar',geoapify:k}).catch(e=>({erro:e.message}));
  if(j?.ok){SRV_KEYS={geoapify:k};toast('✓ Chave Geoapify salva no servidor para a equipe (quem tem o Planejamento passa a usá-la ao entrar).','ok',9000);}else toast('Não salvou a chave: '+(j?.erro||'erro'),'bad',9000);}
-function authOut(){SRV_KEYS={};paxClear();Object.assign(AUTH,{g:'',email:'',nome:'',perfil:'',perm:null,exp:0});try{sessionStorage.removeItem('rs-auth');window.google?.accounts?.id?.disableAutoSelect?.();}catch{}}
+function authOut(){SRV_KEYS={};GEO_COTAS.provs={};GEO_COTAS.at=0;GEO_COTAS.admin=false;GEO_ATIVO.id='';paxClear();Object.assign(AUTH,{g:'',email:'',nome:'',perfil:'',perm:null,exp:0});try{sessionStorage.removeItem('rs-auth');window.google?.accounts?.id?.disableAutoSelect?.();}catch{}}
 /* login vencido ou negado pelo script: pede de novo (uma vez) */
 function authSeen(j){if(j?.auth&&!j.pedido&&(AUTH.g||DIST)&&!IDENT_WAIT){authOut();identGate(j.erro||'Entre com o Google de novo.');}return j;}
 /* o Google entrega outro token antes de vencer, sem perguntar, para quem já aceitou */
@@ -10056,7 +10137,7 @@ function adotar_() {
    Os dados do projeto ficam num único arquivo (base/Rota Studio - base.json) que SÓ este script grava, com número de versão
    e trava: quem tenta gravar a partir de uma versão velha recebe "conflito", junta as alterações (no computador) e grava de novo.
    Versões antigas do Estúdio de Rotas não gravam aqui (BASE_MIN). Cópia diária em versoes/ (guarda 30). */
-const BASE_MIN = '3.5.0', APP_MIN = '2.13.2', BASE_NOME = 'Rota Studio - base.json';  // versão mínima da ferramenta e do app: abaixo disso pedem para recarregar
+const BASE_MIN = '3.5.2', APP_MIN = '2.13.2', BASE_NOME = 'Rota Studio - base.json';  // versão mínima da ferramenta e do app: abaixo disso pedem para recarregar
 function raiz_() { return DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next(); }
 function baseArq_() { return ultimo_(sub_(raiz_(), 'base'), BASE_NOME); }
 function baseVer_() { const pr = PropertiesService.getScriptProperties(); return { ver: +(pr.getProperty('BASE_VER') || 0), at: pr.getProperty('BASE_AT') || '', by: pr.getProperty('BASE_BY') || '' }; }
@@ -10228,6 +10309,7 @@ function admin_(d, u) {
       return json_({ ok: true, rel: rel });
     }
     if (d.acao === 'chaves-gravar') return chavesGravar_(d, u);
+    if (d.acao === 'cotas-gravar') return cotasGravar_(d, u);
     if (d.acao === 'compactar') return compactarBase_(d, u);
     if (d.acao === 'migrar') return migrar_(d, u);
     if (d.acao === 'desmigrar') return desmigrar_(d, u);
@@ -10319,6 +10401,98 @@ function chavesGravar_(d, u) {
   histAdd_({ ver: baseVer_().ver, at: new Date().toISOString(), by: u.nome, email: u.email, mat: u.mat, itens: [{ t: 'Serviços', a: k ? 'gravou' : 'apagou', n: 'chave Geoapify da equipe' }] });
   return json_({ ok: true, geoapify: !!k });
 }
+/* ===== 3.5.2 / @36 — cascata de geocodificação: proxy HERE/TomTom/Google/Geoapify, chaves e Guardião de Cota =====
+   Chaves só em ScriptProperties (KEY_HERE, KEY_TOMTOM, KEY_GOOGLE; Geoapify = GEOAPIFY_KEY, a mesma da 2.18.4); nunca voltam ao navegador.
+   Consumo: COTA_<prov> = {j: janela UTC ('AAAA-MM-DD' diária | 'AAAA-MM' mensal), n: consultas, x: 1 se o provedor recusou}. Corte: COTA_CORTE = {prov: %}, padrão 90. */
+const GEO_PROVS_ = {
+  here: { nome: 'HERE', janela: 'mes', limite: 30000, chave: 'KEY_HERE' },
+  tomtom: { nome: 'TomTom', janela: 'dia', limite: 2500, chave: 'KEY_TOMTOM' },
+  google: { nome: 'Google Maps', janela: 'mes', limite: 10000, chave: 'KEY_GOOGLE' },
+  geoapify: { nome: 'Geoapify', janela: 'dia', limite: 3000, chave: 'GEOAPIFY_KEY' }
+};
+const GEO_LOTE_ = 8, GEO_KEY_RE_ = /^[A-Za-z0-9_-]{16,120}$/;
+function cotaJanela_(p) { const iso = new Date().toISOString(); return GEO_PROVS_[p].janela === 'dia' ? iso.slice(0, 10) : iso.slice(0, 7); }
+function cotaRenova_(p) { const d = new Date(), a = d.getUTCFullYear(), m = d.getUTCMonth(); return new Date(GEO_PROVS_[p].janela === 'dia' ? Date.UTC(a, m, d.getUTCDate() + 1) : Date.UTC(a, m + 1, 1)).toISOString(); }
+function cotaLer_(p) {
+  let o = null; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('COTA_' + p) || 'null'); } catch (x) {}
+  const j = cotaJanela_(p); return o && o.j === j ? { j: j, n: +o.n || 0, x: o.x ? 1 : 0 } : { j: j, n: 0, x: 0 };   // virou a janela: zera sozinho
+}
+function cotaCorte_(p) { let c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('COTA_CORTE') || '{}'); } catch (x) {} const v = Math.floor(+c[p]); return v >= 10 && v <= 100 ? v : 90; }
+function geoChave_(p) { return PropertiesService.getScriptProperties().getProperty(GEO_PROVS_[p].chave) || ''; }
+function cotaEstado_(p) {
+  const G = GEO_PROVS_[p], c = cotaLer_(p), corte = cotaCorte_(p), teto = Math.floor(G.limite * corte / 100), pct = Math.round(c.n / G.limite * 1000) / 10, tem = !!geoChave_(p), fechado = !!c.x || c.n >= teto, bruto = c.n / G.limite * 100;   // o estado usa a razão exata (74,997% ainda é verde)
+  return { id: p, nome: G.nome, janela: G.janela, limite: G.limite, corte: corte, teto: teto, usado: c.n, pct: pct, chave: tem, renova: cotaRenova_(p),
+    estado: !tem ? 'sem-chave' : fechado ? 'fechado' : bruto >= 75 ? 'atencao' : 'ativo', motivo: c.x ? 'recusado pelo provedor' : c.n >= teto ? 'corte de ' + corte + '% atingido' : '' };
+}
+/* quantas das k consultas ainda cabem abaixo do corte (já somadas ao contador); -1 = servidor ocupado */
+function cotaReservar_(p, k) {
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(8000)) return -1;
+  try { const e = cotaEstado_(p); if (e.estado === 'fechado' || e.estado === 'sem-chave') return 0; const ok = Math.max(0, Math.min(k, e.teto - e.usado)), c = cotaLer_(p);
+    PropertiesService.getScriptProperties().setProperty('COTA_' + p, JSON.stringify({ j: c.j, n: c.n + ok, x: 0 })); return ok; } finally { lk.releaseLock(); }
+}
+function cotaFechar_(p) {
+  const lk = LockService.getScriptLock(); lk.tryLock(8000);
+  try { const c = cotaLer_(p); PropertiesService.getScriptProperties().setProperty('COTA_' + p, JSON.stringify({ j: c.j, n: c.n, x: 1 })); } finally { lk.releaseLock(); }
+}
+function geoNum_(v, a, b) { return typeof v === 'number' && isFinite(v) && v >= a && v <= b; }
+function geoItemOk_(it) {
+  return !!it && typeof it.q === 'string' && it.q.length >= 3 && Array.isArray(it.c) && geoNum_(it.c[0], -34, 6) && geoNum_(it.c[1], -75, -33) && Array.isArray(it.bb) && it.bb.length === 4 && it.bb.every(function (v) { return typeof v === 'number' && isFinite(v); });
+}
+function geoUrl_(p, it, k) {
+  const q = encodeURIComponent(it.q.slice(0, 200)), c = it.c, bb = it.bb, r = Math.round(Math.min(Math.max(+it.r || 60, 1), 200) * 1000), K = encodeURIComponent(k);
+  if (p === 'here') return 'https://geocode.search.hereapi.com/v1/geocode?lang=pt-BR&limit=3&in=circle:' + c[0] + ',' + c[1] + ';r=' + r + '&q=' + q + '&apiKey=' + K;
+  if (p === 'tomtom') return 'https://api.tomtom.com/search/2/geocode/' + q + '.json?language=pt-BR&countrySet=BR&limit=3&lat=' + c[0] + '&lon=' + c[1] + '&radius=' + r + '&key=' + K;
+  if (p === 'google') return 'https://maps.googleapis.com/maps/api/geocode/json?language=pt-BR&region=br&components=' + encodeURIComponent('country:BR|administrative_area:' + String(it.uf || '').slice(0, 2) + '|locality:' + String(it.cid || '').slice(0, 60)) + '&bounds=' + bb[1] + ',' + bb[0] + encodeURIComponent('|') + bb[3] + ',' + bb[2] + '&address=' + q + '&key=' + K;
+  return 'https://api.geoapify.com/v1/geocode/search?lang=pt&limit=3&text=' + q + '&filter=rect:' + bb.join(',') + '&bias=proximity:' + c[1] + ',' + c[0] + '&apiKey=' + K;
+}
+/* POST geo-buscar {prov, itens:[{q,c:[lat,lon],r(km),bb:[w,s,e,n],cid,uf}]} → {res:[{raw}|{skip:'cota'|'chave'|'sem-chave'|'ocupado'}|{erro}], cota} */
+function geoBuscar_(d) {
+  const p = String(d.prov || ''), G = GEO_PROVS_[p]; if (!G) return json_({ ok: false, erro: 'provedor desconhecido' });
+  const itens = Array.isArray(d.itens) ? d.itens.slice(0, GEO_LOTE_) : []; if (!itens.length) return json_({ ok: false, erro: 'sem consultas' });
+  const skip = function (s) { return json_({ ok: true, res: itens.map(function () { return { skip: s }; }), cota: cotaEstado_(p) }); }, c = CacheService.getScriptCache(), k = geoChave_(p);
+  if (!k) return skip('sem-chave'); if (c.get('GEOX_' + p)) return skip('chave');
+  const val = itens.map(geoItemOk_), n = val.filter(Boolean).length, ok = n ? cotaReservar_(p, n) : 0; if (ok < 0) return skip('ocupado');
+  const res = itens.map(function (it, i) { return val[i] ? { skip: 'cota' } : { erro: 'consulta inválida' }; }), idx = [], reqs = [];
+  itens.forEach(function (it, i) { if (val[i] && idx.length < ok) { idx.push(i); reqs.push({ url: geoUrl_(p, it, k), muteHttpExceptions: true }); } });
+  let resp = []; try { resp = reqs.length ? UrlFetchApp.fetchAll(reqs) : []; } catch (x) { idx.forEach(function (i) { res[i] = { erro: 'falha de rede' }; }); }
+  let fechar = false, ruim = false;
+  resp.forEach(function (r, j) {
+    const i = idx[j], cod = r.getResponseCode(); let o = null;
+    if (cod === 429 || cod === 402) { fechar = true; res[i] = { skip: 'cota' }; return; }
+    if (cod === 401 || cod === 403) { ruim = true; res[i] = { skip: 'chave' }; return; }
+    if (cod !== 200) { res[i] = { erro: 'HTTP ' + cod }; return; }
+    try { o = JSON.parse(r.getContentText()); } catch (x) { res[i] = { erro: 'resposta ilegível' }; return; }
+    if (p === 'google' && o.status && ['OK', 'ZERO_RESULTS'].indexOf(o.status) < 0) {
+      if (o.status === 'OVER_QUERY_LIMIT' || o.status === 'OVER_DAILY_LIMIT') { fechar = true; res[i] = { skip: 'cota' }; } else if (o.status === 'REQUEST_DENIED') { ruim = true; res[i] = { skip: 'chave' }; } else res[i] = { erro: String(o.status) };
+      return;
+    }
+    res[i] = { raw: o };
+  });
+  if (fechar) cotaFechar_(p); if (ruim) c.put('GEOX_' + p, '1', 600);   // chave recusada: não insiste por 10 min
+  return json_({ ok: true, res: res, cota: cotaEstado_(p) });
+}
+function cotas_(u) {
+  if (!u || !permDe_(u).plan) return json_({ ok: false, negado: true, erro: 'os medidores de busca só valem para quem entrou com o Google e tem o Planejamento' });
+  return json_({ ok: true, provs: Object.keys(GEO_PROVS_).map(function (p) { return cotaEstado_(p); }), admin: !!permDe_(u).admin });
+}
+/* chamado por admin_ (só ADMIN). chaves:{prov:'chave'|''} (ausente = não mexe; '' apaga), cortes:{prov:10..100}, reabrir:[prov]. O histórico registra quem mexeu e em quê, nunca a chave. */
+function cotasGravar_(d, u) {
+  const ch = d.chaves || {}, ct = d.cortes || {}, pr = PropertiesService.getScriptProperties(), ps = Object.keys(GEO_PROVS_), mud = [];
+  for (let i = 0; i < ps.length; i++) {
+    const p = ps[i];
+    if (p in ch) { const k = String(ch[p] == null ? '' : ch[p]).trim(); if (k && !GEO_KEY_RE_.test(k)) return json_({ ok: false, erro: 'chave do ' + GEO_PROVS_[p].nome + ' em formato inválido' }); }
+    if (p in ct) { const v = Math.floor(+ct[p]); if (!(v >= 10 && v <= 100)) return json_({ ok: false, erro: 'o corte do ' + GEO_PROVS_[p].nome + ' deve ficar entre 10 e 100%' }); }
+  }
+  const C = JSON.parse(pr.getProperty('COTA_CORTE') || '{}'), reabrir = Array.isArray(d.reabrir) ? d.reabrir : [];
+  ps.forEach(function (p) {
+    if (p in ch) { const k = String(ch[p] == null ? '' : ch[p]).trim(); if (k) pr.setProperty(GEO_PROVS_[p].chave, k); else pr.deleteProperty(GEO_PROVS_[p].chave); CacheService.getScriptCache().remove('GEOX_' + p); mud.push(GEO_PROVS_[p].nome + (k ? ' (chave)' : ' (chave apagada)')); if (k) reabrir.push(p); }
+    if (p in ct) { C[p] = Math.floor(+ct[p]); mud.push(GEO_PROVS_[p].nome + ' (corte ' + C[p] + '%)'); }
+  });
+  pr.setProperty('COTA_CORTE', JSON.stringify(C));
+  reabrir.forEach(function (p) { if (GEO_PROVS_[p]) { const c = cotaLer_(p); pr.setProperty('COTA_' + p, JSON.stringify({ j: c.j, n: c.n, x: 0 })); CacheService.getScriptCache().remove('GEOX_' + p); } });
+  if (mud.length) histAdd_({ ver: baseVer_().ver, at: new Date().toISOString(), by: u.nome, email: u.email, mat: u.mat, itens: [{ t: 'Serviços', a: 'gravou', n: 'buscas e cotas: ' + mud.join(', ') }] });
+  return json_({ ok: true, provs: ps.map(function (p) { return cotaEstado_(p); }) });
+}
 /* abas abertas (últimos 45 s) abaixo de BASE_MIN: as 2.17+ mandam v (a partir da 2.18.4); as sem v ou só na presença antiga contam como antigas */
 function velhos_(u) {
   const c = CacheService.getScriptCache(), agora = Date.now(), P = JSON.parse(c.get('PRES2') || '{}'), m = JSON.parse(c.get('PRES') || '{}'), o = {}, vistos = {};
@@ -10385,6 +10559,7 @@ function baseGet_(p, a) {
   p.u = a && a.u;
   if (p.base === 'historico') return historico_(p);
   if (p.base === 'chaves') return chaves_(p.u);
+  if (p.base === 'cotas') return cotas_(p.u);
   if (p.base === 'inteligencia') return intelLer_();
   if (p.base === 'versao') { const v = baseVer_(), x = presenca2_(p), o = { ok: true, ver: v.ver, at: v.at, by: v.by, on: presenca_(p.quem), min: BASE_MIN, pres: x.pres, locks: x.locks, trava: x.trava, fmt: fmt_() }; if (o.fmt === 2) { const q = partesVer_(p); o.partes = q.partes; o.kb = q.kb; if (q.cen) o.cen = q.cen; } return json_(o); }
   if (p.base === 'parte') return parteLer_(p);
@@ -10812,7 +10987,8 @@ function doPost(e) {
   if (!a.ok) return json_({ ok: false, erro: a.erro, auth: true, pedido: !!a.pedido });
   const u = a.u, pode = function (k) { return !u || !!permDe_(u)[k]; };
   if (d.acao === 'auth') return u ? json_({ ok: true, email: u.email, nome: u.nome, mat: u.mat, perfil: u.perfil, perm: permDe_(u), modo: authModo_() }) : json_({ ok: false, erro: 'entre com o Google' });
-  if (/^(usuarios-|reconciliar$|legado$|compactar$|chaves-gravar$|migrar$|desmigrar$)/.test(String(d.acao || ''))) return u && permDe_(u).admin ? admin_(d, u) : json_({ ok: false, negado: true, erro: 'só o administrador' });
+  if (/^(usuarios-|reconciliar$|legado$|compactar$|chaves-gravar$|cotas-gravar$|migrar$|desmigrar$)/.test(String(d.acao || ''))) return u && permDe_(u).admin ? admin_(d, u) : json_({ ok: false, negado: true, erro: 'só o administrador' });
+  if (d.acao === 'geo-buscar') return u && permDe_(u).plan ? geoBuscar_(d) : json_({ ok: false, negado: true, erro: 'a busca de endereços só vale com o login do Google e o Planejamento' });   // 3.5.2: a chave do campo nunca
   if (d.acao === 'inteligencia-gravar') return ['plan', 'base'].some(pode) ? intelGravar_(d) : negado_('gravar a inteligência de rotas');
   if (d.acao === 'usuario') return usuario_(d);
   if (d.acao === 'base-gravar') return ['plan', 'base', 'pub', 'acomp', 'sst'].some(pode) ? baseGravar_(d, u) : negado_('gravar a base');
@@ -10844,9 +11020,9 @@ function renderShell(){const c=$('crumb');if(c){const m=MODS.find(x=>x[0]===MOD)
  const n=userName(),a=$('railAv'),me=$('railMe');if(a)a.textContent=initials(n)||'·';if(me)me.title='Minha conta'+(n?' — '+n:'')+(AUTH.perfil?' · perfil '+AUTH.perfil:'');panelApply();}
 function mapNote(msg){const t=document.querySelector('.leaflet-control-layers-toggle');if(!t){toast(msg,'warn',8000);return;}t.classList.add('tilewarn');t.title=msg;t.setAttribute('aria-label','Camadas do mapa — '+msg);}
 /* ---------- Configurações: Serviços + Dados + conta numa janela só; abas conforme o perfil ---------- */
-const CFG_TABS=[['conta','Conta','user'],['integ','Integrações','gear'],['dados','Dados','dados'],['regiao','Região','pontos'],['equipe','Equipe','user'],['manut','Manutenção','alert']];
+const CFG_TABS=[['conta','Conta','user'],['integ','Integrações','gear'],['dados','Dados','dados'],['regiao','Região','pontos'],['buscas','Buscas e Cotas','gear'],['equipe','Equipe','user'],['manut','Manutenção','alert']];
 /* Equipe e Manutenção só para ADMIN com login Google (as próprias telas e o script também conferem) */
-const cfgTabOk=k=>k==='equipe'||k==='manut'?!!AUTH.g&&can('admin'):true;
+const cfgTabOk=k=>k==='equipe'||k==='manut'?!!AUTH.g&&can('admin'):k==='buscas'?!!AUTH.g&&can('plan'):true;   /* Buscas e Cotas: ADMIN grava, ANALISTA só vê (o script confere de novo) */
 function cfgNav(k){const b=$('dlgBody'),d=$('dlg');if(!b||!d)return;b.querySelector(':scope>.cfgnav')?.remove();b.classList.add('cfgbody');d.classList.add('wide');
  const n=document.createElement('nav');n.className='cfgnav';n.setAttribute('aria-label','Seções das configurações');
  n.innerHTML=CFG_TABS.filter(([t])=>cfgTabOk(t)).map(([t,l,i])=>`<button type="button" data-act="config" data-t="${t}" class="${t===k?'on':''}" aria-current="${t===k?'page':'false'}">${ic(i)}<span>${l}</span></button>`).join('');
@@ -10861,7 +11037,7 @@ const cfgManut=()=>`<div class="sec"><h3>🗂 Base dividida em partes</h3><p cla
  <div class="sec"><h3>🧹 Compactar a base</h3><p class="small muted">O servidor guarda uma cópia selada antes e tira o que não é mais usado. Só com todas as abas na versão atual.</p><button data-act="compOpen">🧹 Compactar a base</button></div>`;
 function openConfig(k){if(!CFG_TABS.some(x=>x[0]===k)||!cfgTabOk(k))k='conta';
  if(k==='integ')return openProviders();if(k==='dados')return openDados();
- dialog('Configurações',k==='equipe'?cfgEquipe():k==='manut'?cfgManut():k==='regiao'?cfgRegiao():cfgConta());cfgNav(k);if(k==='regiao')regBind();}
+ dialog('Configurações',k==='equipe'?cfgEquipe():k==='manut'?cfgManut():k==='regiao'?cfgRegiao():k==='buscas'?cfgBuscas():cfgConta());cfgNav(k);if(k==='regiao')regBind();if(k==='buscas')geoBuscasLoad();}
 /* ---------- Ctrl K: buscar linha, ponto, rota ou ação ---------- */
 const CMD={q:'',i:0,list:[]};
 function cmdItems(){const L=[],ed=!READONLY;
@@ -10946,7 +11122,7 @@ function routeMenu(ev){const r=cur();const go=i=>{S.cur=i;SEL.stop=null;SEL.leg=
 function addRoute(r){if(MOD!=='plan')setMod('plan');S.routes.push(r);S.cur=S.routes.length-1;SEL.stop=null;changed({fit:true});setTab('stops');}
 async function traceAll(){const list=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked!==false),keep=cur();for(const r of list){showProgress('Traçando '+(list.indexOf(r)+1)+'/'+list.length+': '+r.name);await runRecalc(r,!r.calc||isStale(r));}hideProgress();if(keep&&S.routes.includes(keep))S.cur=S.routes.indexOf(keep);renderAll();toast(list.length+' rota(s) traçada(s).','ok');}
 const selectedExport=()=>{const boxes=qsa('[data-exp]');if(!boxes.length)return[...S.routes];const sel=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked);if(!sel.length)toast('Marque ao menos uma rota na lista.','warn');return sel;};
-const ACT={...PAX_ACT,...GEO_ACT,...BX_ACT,...AI_ACT,...MOTOR_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
+const ACT={...PAX_ACT,...GEO_ACT,...GEOP_ACT,...BX_ACT,...AI_ACT,...MOTOR_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
  mod:el=>setMod(el.dataset.m),
  board:()=>{if(MOD!=='base')setMod('base');BOARD_ON=!BOARD_ON;renderBoard();},boardCsv:()=>boardCsv(),boardPrint:()=>{document.body.classList.add('bdprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('bdprint'),500);},100);},
  catNetFit:()=>{LY.temp?.clearLayers();NET_ACT.netFit();},
