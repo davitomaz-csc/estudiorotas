@@ -1087,7 +1087,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 .pxview .catfilter{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pxview .catfilter select{flex:1 1 140px;min-width:0}
 .pxview td,.pxview th{overflow-wrap:break-word;vertical-align:top}
 .pxview .health{flex-wrap:wrap;overflow:visible}.pxview .health .hc{flex:0 1 auto;height:28px;padding:0 10px}
-.pxview .pxt{width:100%;table-layout:fixed}.pxview .pxt th:nth-child(1){width:42%}.pxview .pxt th:nth-child(2){width:20%}.pxview .pxt th:nth-child(4){width:40px}
+.pxview .pxt{width:100%;table-layout:fixed}.pxview .pxt th.pxsel{width:30px}.pxview .pxt th:nth-child(2){width:40%}.pxview .pxt th:nth-child(3){width:19%}.pxview .pxt th:nth-child(5){width:40px}.pxview .pxsel{text-align:center;padding-left:4px;padding-right:4px}
 .pxview .pxt .pxn{font-weight:600}.pxview .pxt .pxm{display:block;font-weight:400;font-size:11px;color:var(--muted)}.pxview .pxt td.r{text-align:right}
 .pxview .scn-wrap{overflow-x:hidden}
 .pxview .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -1145,7 +1145,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.5.0';
+const APP_VERSION='3.5.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1443,7 +1443,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.5.0';
+const APP_VERSION='3.5.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -3371,7 +3371,7 @@ async function regMapear(){if(READONLY||!can('base')){toast('Sem permissão para
  try{const s=regSeed(CAT.points);for(const b of Object.values(s))if(regAddBairro(g,b.nome,b.c,b.raioM,'urbano','base',[]))seed++;
   try{osm=await regOsm(g);}catch(e){erro=e.message||'sem resposta';}
   regTouch();regGuard();catLog('mapear','região','','bairros: +'+seed+' da Base, +'+osm+' do OpenStreetMap');catChanged();const n=regRevalidate();
-  toast('✓ Bairros: +'+seed+' da Base'+(erro?' · OpenStreetMap indisponível ('+erro+'): usei só a Base':' · +'+osm+' do OpenStreetMap')+(n?' · '+n+' endereço(s) liberado(s)':'')+'.',erro?'warn':'ok',8000);}
+  toast('✓ Bairros: +'+seed+' da Base'+(erro?' · OpenStreetMap indisponível ('+erro+'): usei só a Base':' · +'+osm+' do OpenStreetMap')+(n?' · '+n+' endereço(s) liberado(s)':'')+'.',erro?'warn':'ok',8000);bxAfter();}
  finally{REG_BUSY=false;}if($('dlgBody')?.classList.contains('cfgbody'))openConfig('regiao');}
 function regMarkSet(k,ll){const g=regiaoOf(),p=g.pend[k];if(!p)return;regAddBairro(g,p.nome,{lat:+ll.lat.toFixed(6),lon:+ll.lng.toFixed(6)},300,REG_RURAL.test(norm(p.nome))?'rural':'urbano','manual',[]);delete g.pend[k];regTouch();catLog('mapear','região','',p.nome);catChanged();regRevalidate();}
 function regAliasSet(k,id){const g=regiaoOf(),p=g.pend[k],b=g.bairros[id];if(!p||!b)return;if(b.aliases.length>=REG_MAX.aliases){toast('Este bairro já tem '+REG_MAX.aliases+' sinônimos.','warn');return;}if(norm(p.nome)!==norm(b.nome)&&!b.aliases.some(x=>norm(x)===norm(p.nome)))b.aliases.push(p.nome);delete g.pend[k];regTouch();
@@ -3511,7 +3511,7 @@ function sheetRec(row){const d={};SHEET.H.forEach((h,i)=>d[h]=String(row[i]??'')
 function sheetAddr(d,F=SHEET.F){const g=k=>F[k]?d[F[k]]||'':'';let street=g('street'),number=g('number'),bairro=g('bairro'),city=g('city')||SHEET?.city||regiaoOf().cidade,uf=g('uf')||SHEET?.uf||regiaoOf().uf,cep=g('cep'),comp=g('comp');const addr=g('addr');
  let place='',rural='';if(addr&&!street){const pa=parseBrAddress(addr);if(pa.rural){place=pa.place;rural=pa.rural;}street=pa.rural?'':pa.street||addr;number=number||pa.number||'';bairro=bairro||pa.bairro||'';cep=cep||pa.cep||'';if(pa.city)city=pa.city;if(pa.uf)uf=pa.uf;comp=comp||pa.comp||'';}
  if(street&&!number){const x=!street.includes(',')&&splitStreetNum(street);if(x&&x.rest.length<=40){street=x.street;number=x.number;if(/^(qd|quadra|lt|lote|casa|apto?|apartamento|bloco|bl|fundos|condom|sala|loja|km)\b/i.test(x.rest))comp=comp||x.rest;else if(x.rest&&!bairro)bairro=x.rest;}else{const m=/^(.*?[A-Za-zÀ-ú.])\s*,?\s+(?:n[º°o]\.?\s*)?(\d{1,5}[A-Za-z]?)$/.exec(street.trim());if(m){street=m[1];number=m[2];}}}
- street=cleanStreet(street);number=cleanNumber(number);bairro=cleanText(bairro);city=cleanText(city);uf=String(UF_NAME[String(uf).toUpperCase()]?uf:Object.keys(UF_NAME).find(k=>norm(UF_NAME[k])===norm(uf))||regiaoOf().uf).toUpperCase();
+ street=cleanStreet(street);number=cleanNumber(number);bairro=bxApply(cleanText(bairro));city=cleanText(city);uf=String(UF_NAME[String(uf).toUpperCase()]?uf:Object.keys(UF_NAME).find(k=>norm(UF_NAME[k])===norm(uf))||regiaoOf().uf).toUpperCase();
  return{street,number,bairro,city,uf,cep,comp,place,rural,full:rural?[rural,comp,city].filter(Boolean).join(', '):[street&&(street+(number?', '+number:'')),comp,bairro,city].filter(Boolean).join(', ')};}
 function sheetMapHtml(){const W=SHEET;return (W.dest==='pax'?PAX_FIELDS:SHEET_FIELDS).map(([k,l])=>`<label class="field"><span>${l}</span><select data-smap="${k}"><option value="">— nenhum —</option>${W.H.map(h=>`<option ${W.F[k]===h?'selected':''}>${esc(h)}</option>`).join('')}</select></label>`).join('');}
 function sheetPreview(){const W=SHEET;const rows=W.rows.slice(0,5).map(r=>{const d=sheetRec(r),a=sheetAddr(d),g=k=>W.F[k]?d[W.F[k]]:'';const ll=validLL({lat:num(g('lat')),lon:num(g('lon'))});return `<tr><td>${esc(g('person')||'—')}</td><td>${esc(a.full||'—')}</td><td>${ll?'✔ tem':'—'}</td>${W.F.group?`<td>${esc(g('group'))}</td>`:''}</tr>`;}).join('');
@@ -3537,7 +3537,7 @@ function gazMatch(a){if(!a.street)return null;const T=streetToks(a.street);if(!T
 function bairroCentroid(b){const nb=norm(b);if(!nb)return null;const L=gazBuild().list.filter(x=>x.bairro===nb);if(!L.length)return null;const lat=L.reduce((s,x)=>s+x.lat,0)/L.length,lon=L.reduce((s,x)=>s+x.lon,0)/L.length;const best=L.sort((p,q)=>distM(p,{lat,lon})-distM(q,{lat,lon}))[0];return{q:'bairro',lat:best.lat,lon:best.lon,label:'centro do bairro pela base ('+L.length+' ponto(s) padrão)'};}
 async function nomStructured(a){if(!nomOn())return[];useAdd('nominatim');const RG=regiaoOf(),local=!a.city||norm(a.city)===norm(RG.cidade);const url=NOMINATIM+'/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&accept-language=pt-BR'+(local?'&viewbox='+[RG.bbox[0],RG.bbox[3],RG.bbox[2],RG.bbox[1]].join(',')+'&bounded=1':'')+'&street='+encodeURIComponent((a.number&&a.number!=='s/n'?a.number+' ':'')+a.street)+'&city='+encodeURIComponent(a.city||RG.cidade)+'&state='+encodeURIComponent(UF_NAME[RG.uf]||RG.uf)+'&country=Brasil';return queued('nominatim',1100,()=>fetchJSON(nomUrl(url)));}
 function nomPick(res,a){if(!Array.isArray(res))return null;const T=streetToks(a.street),nb=norm(a.bairro);let best=null;for(const r of res){const ad=r.address||{},lat=+r.lat,lon=+r.lon;if(!validLL({lat,lon}))continue;const road=ad.road||ad.pedestrian||ad.residential||'';const rs=road?streetSim(T,streetToks(road)):0.5;if(T.length&&rs<0.5)continue;const sub=norm(ad.suburb||ad.neighbourhood||ad.quarter||ad.city_district||'');const bok=!!(nb&&sub&&(sub.includes(nb)||nb.includes(sub)));const num=!!(ad.house_number&&a.number);const sc=(num?2:0)+(bok?1.5:0)+rs;if(!best||sc>best.sc)best={sc,lat:+lat.toFixed(6),lon:+lon.toFixed(6),num,bok,label:r.display_name||''};}return best;}
-async function geocodeAddr(a){if(!a.street&&!a.bairro&&!a.place&&cepDigits(a.cep).length!==8)return{q:'none'};const r=await geocodeMulti(a);return r.q==='none'?{q:'none',cands:[]}:r;}
+async function geocodeAddr(a){if(!a.street&&!a.bairro&&!a.place&&cepDigits(a.cep).length!==8)return{q:'none'};const gm=geoMemGet(a);if(gm)return gm;const r=await geocodeMulti(a);return r.q==='none'?{q:'none',cands:[]}:r;}
 /* lote grande: cache persistente de endereços (IDB 'rs2-geocache', vale entre sessões) e checkpoint a cada GEO_CK linhas
    (IDB 'sheetJob'); reabrir a mesma planilha pergunta se retoma. Endereço igual ao de um ponto da Base/padrão não vai à rede. */
 const GEO_CK=20,GEO_MAX=20000;
@@ -3551,12 +3551,12 @@ function sheetRegeo(){if(!paxDiffScopeOk())return;const W=SHEET,old=Array.isArra
  const go=k=>{W.res=k;sheetGeocode();if(k)toast('✓ '+n+' endereço(s) corrigido(s) por IA/manualmente foram preservados.','ok',9000);};
  dialog('Correções preservadas',`<p>⚠ <b>${n} endereço(s) corrigido(s) por IA/manualmente foram preservados</b> — a nova localização pula essas linhas.</p><p class="small muted">Para localizar também essas linhas de novo, use “Sobrescrever correções…” (pede confirmação; as correções serão perdidas).</p>`,
   [['Sobrescrever correções…',()=>{dialog('Sobrescrever correções?',`<p>As <b>${n}</b> linha(s) corrigida(s) por IA/manualmente serão localizadas de novo e <b>as correções serão perdidas</b>.</p>`,[['Não, preservar',()=>{go(keep);return false;}],['Sim, sobrescrever',()=>{go(null);return false;}]]);return false;}],['Localizar preservando as correções',()=>{go(keep);return false;}]]);}
-async function sheetGeocode(){const W=SHEET;W.stop=false;if(!Array.isArray(W.res)||W.res.length!==W.rows.length)W.res=new Array(W.rows.length);if(W.diff)paxDiffPre();const cache=new Map();const cnt={};let done=0,net=true,fresh=0,hits=0;const t0=Date.now(),gc=(await IDB.get('rs2-geocache'))||{},EX=gazExactList();
+async function sheetGeocode(){const W=SHEET;W.stop=false;if(!Array.isArray(W.res)||W.res.length!==W.rows.length)W.res=new Array(W.rows.length);if(W.diff)paxDiffPre();const cache=new Map();const cnt={};let done=0,net=true,fresh=0,hits=0;const t0=Date.now(),gc=(await IDB.get('rs2-geocache'))||{},EX=gazExactList();await geoMemReady();
   const ckpt=async fin=>{try{const ks=Object.keys(gc);if(ks.length>GEO_MAX)for(const x of ks.sort((a,b)=>String(gc[a].at).localeCompare(String(gc[b].at))).slice(0,ks.length-GEO_MAX))delete gc[x];await IDB.set('rs2-geocache',gc);if(fin)await IDB.del('sheetJob');else await IDB.set('sheetJob',{sig:sheetSig(W),file:W.file,F:W.F,city:W.city,uf:W.uf,res:W.res,at:nowIso()});}catch{}};
  const paint=()=>{const el=$('shProg');if(!el)return;const n=W.rows.length,eta=done?Math.round((Date.now()-t0)/done*(n-done)/1000):0;el.innerHTML=`<b>${done}/${n}</b> linha(s) · ${Object.entries(cnt).map(([q,c])=>`<span class="chip ${GEO_Q[q][1]}">${c} ${GEO_Q[q][0].split(' (')[0].split(' —')[0].toLowerCase()}</span>`).join(' ')}${hits?' <span class="chip">'+hits+' do cache</span>':''}${done<n?'<br><span class="muted small">Faltam ~'+(eta>90?Math.round(eta/60)+' min':eta+' s')+' (os serviços gratuitos aceitam poucas consultas por segundo).</span>':''}<div class="idxbar" style="margin-top:6px"><i style="width:${n?done/n*100:0}%"></i></div>`;};
  dialog('Localizando endereços · '+esc(W.file),`<div id="shProg"></div><p class="muted small">Fontes consultadas para cada endereço: coordenada da planilha → ${geoKeyGet()?GEO_PROV[geoKeyGet().prov].name+' (sua chave) → ':''}CEP nos Correios (ViaCEP) com a coordenada do trecho da rua (AwesomeAPI) → OpenStreetMap rua e número (Nominatim) → busca tolerante a erro de digitação (Photon) → rua pelo nome nos Correios (corrige a grafia e acha o CEP do trecho pela numeração) → base de pontos padrão → bairro. Você revisa tudo no final e pode corrigir linha a linha (🔎).</p>`,[['Parar e revisar',()=>{W.stop=true;return false;}]]);paint();
  for(let i=0;i<W.rows.length;i++){const d=sheetRec(W.rows[i]),F=W.F,lat=num(F.lat?d[F.lat]:''),lon=num(F.lon?d[F.lon]:'');let r;
-  if(W.res[i])r=W.res[i];else if(validLL({lat,lon}))r={q:'coord',lat,lon};else{const a=sheetAddr(d),key=norm([a.street,a.number,a.bairro,a.city,a.place].join('|'));if(cache.has(key))r=cache.get(key);else if(gc[key]?.r&&gc[key].r.q!=='bairro'){/* 2.18: só o bairro volta à rede; 3.4.1: entrada divergente NÃO sai do cache (era a causa dos ~5 min por 100 endereços): só reavalia a coerência com o bairro atual */r=coerencia(a,{...gc[key].r,bq:undefined,bx:undefined});hits++;cache.set(key,r);}else if((r=gazExact(a,EX))){cache.set(key,r);}else if(W.stop||!net){const g=gazMatch(a)||bairroCentroid(a.bairro);r=g||{q:'none'};}else{try{r=await geocodeAddr(a);if(r.q!=='none'&&r.lat!=null)gc[key]={r:{q:r.q,lat:r.lat,lon:r.lon,label:r.label||'',src:r.src||'',pb:r.pb||'',cv:2},at:nowIso()};}catch(e){net=false;toast('OpenStreetMap indisponível ('+e.message+'): seguindo só com a base de pontos padrão.','warn',8000);r=gazMatch(a)||bairroCentroid(a.bairro)||{q:'none'};}cache.set(key,r);}}
+  if(W.res[i])r=W.res[i];else if(validLL({lat,lon}))r={q:'coord',lat,lon};else{const a=sheetAddr(d),key=norm([a.street,a.number,a.bairro,a.city,a.place].join('|'));if((r=geoMemGet(a)))cache.set(key,r);else if(cache.has(key))r=cache.get(key);else if(gc[key]?.r&&gc[key].r.q!=='bairro'){/* 2.18: só o bairro volta à rede; 3.4.1: entrada divergente NÃO sai do cache (era a causa dos ~5 min por 100 endereços): só reavalia a coerência com o bairro atual */r=coerencia(a,{...gc[key].r,bq:undefined,bx:undefined});hits++;cache.set(key,r);}else if((r=gazExact(a,EX))){cache.set(key,r);}else if(W.stop||!net){const g=gazMatch(a)||bairroCentroid(a.bairro);r=g||{q:'none'};}else{try{r=await geocodeAddr(a);if(r.q!=='none'&&r.lat!=null)gc[key]={r:{q:r.q,lat:r.lat,lon:r.lon,label:r.label||'',src:r.src||'',pb:r.pb||'',cv:2},at:nowIso()};}catch(e){net=false;toast('OpenStreetMap indisponível ('+e.message+'): seguindo só com a base de pontos padrão.','warn',8000);r=gazMatch(a)||bairroCentroid(a.bairro)||{q:'none'};}cache.set(key,r);}}
   if(r&&r.lat!=null&&!r.bq&&!sheetKept(r))r=coerencia(sheetAddr(d),r);W.res[i]=r;cnt[r.q]=(cnt[r.q]||0)+1;done++;paint();if(++fresh%GEO_CK===0)await ckpt();if(net&&GEO_DOWN.nominatim>Date.now()&&GEO_DOWN.photon>Date.now()&&GEO_DOWN.cep>Date.now()){net=false;toast('Sem conexão com os serviços de endereço: seguindo só com a base de pontos padrão.','warn',8000);}}
  await ckpt(true);{const pm=new Map();W.res.forEach((r,i)=>{if(r?.bq==='pendente'){const k=regKey(r.bx?.decl||'');if(!k)return;const o=pm.get(k)||{nome:r.bx.decl,n:0,ex:[]};o.n++;if(o.ex.length<3)o.ex.push(i+1);pm.set(k,o);}});regPendSet(pm);}
  sheetStep3();}
@@ -3568,8 +3568,8 @@ function geoKeyRead(){const p=$('shGeoProv'),k=$('shGeoKey');if(!p||!k)return;co
 /* correção de uma linha na revisão: opções de todas as fontes ou endereço digitado */
 function sheetFix(i){const W=SHEET,d=sheetRec(W.rows[i]),a=sheetAddr(d),r=W.res[i]||{q:'none'};const txt=[a.street&&(a.street+(a.number?', '+a.number:'')),a.bairro,a.cep&&('CEP '+a.cep)].filter(Boolean).join(', ');
  const list=c=>c.length?c.map((x,k)=>`<div class="sug"><span class="chip ${GEO_Q[x.q]?.[1]||'warn'}">${GEO_Q[x.q]?.[0]||x.q}</span> <span class="small">${esc(x.label||'')}</span> <span class="small muted">· ${esc(x.src||'')}${r.lat!=null?' · '+Math.round(distM(x,r))+' m da posição atual':''}</span><button class="sm primary" data-fix="${k}">Usar</button></div>`).join(''):'<p class="muted">Nenhuma fonte achou. Tente só a rua e o bairro, ou corrija a grafia.</p>';
- dialog('Corrigir endereço · linha '+(i+1),`<p class="small muted">${esc(W.F.person?d[W.F.person]:'')} — localização atual: <b>${GEO_Q[r.q][0]}</b>${r.label?' ('+esc(r.label)+')':''}</p><div class="row"><input id="fixQ" style="flex:1" value="${esc(txt)}"><button data-act="sheetFixRun">Buscar</button></div><p class="muted small">Busca em todas as fontes (Correios/CEP, OpenStreetMap, Photon${geoKeyGet()?', '+GEO_PROV[geoKeyGet().prov].name:''} e base de pontos) dentro de ${esc(a.city)}-${esc(a.uf)}. Pode digitar o CEP.</p><div id="fixRes">${list(r.cands||[])}</div>`,[['← Voltar à revisão',()=>{sheetStep3();return false;}]]);
- const bind=c=>qsa('[data-fix]').forEach(b=>b.onclick=()=>{const x=c[+b.dataset.fix];regLearnRB({r:a.street,b:a.bairro,c:a.city,u:a.uf},x);W.res[i]={q:x.q==='numero'||x.q==='cep'||x.q==='base'?x.q:'manual',man:true,lat:x.lat,lon:x.lon,label:(x.label||'')+' — escolhido na revisão',src:x.src,cands:c};sheetStep3();});bind(r.cands||[]);
+ dialog('Corrigir endereço · linha '+(i+1),`<p class="small muted">${esc(W.F.person?d[W.F.person]:'')} — localização atual: <b>${GEO_Q[r.q][0]}</b>${r.label?' ('+esc(r.label)+')':''}</p><div class="row"><input id="fixQ" style="flex:1" value="${esc(txt)}"><button data-act="sheetFixRun">Buscar</button></div><p class="muted small">Busca em todas as fontes (Correios/CEP, OpenStreetMap, Photon${geoKeyGet()?', '+GEO_PROV[geoKeyGet().prov].name:''} e base de pontos) dentro de ${esc(a.city)}-${esc(a.uf)}. Pode digitar o CEP.</p><div id="fixRes">${list(r.cands||[])}</div>${geoManualHtml(i)}`,[['← Voltar à revisão',()=>{sheetStep3();return false;}]]);
+ const bind=c=>qsa('[data-fix]').forEach(b=>b.onclick=()=>{const x=c[+b.dataset.fix];regLearnRB({r:a.street,b:a.bairro,c:a.city,u:a.uf},x);geoMemPut(a,x,'revisão');W.res[i]={q:x.q==='numero'||x.q==='cep'||x.q==='base'?x.q:'manual',man:true,lat:x.lat,lon:x.lon,label:(x.label||'')+' — escolhido na revisão',src:x.src,cands:c};sheetStep3();});bind(r.cands||[]);
  ACT.sheetFixRun=async()=>{const q=$('fixQ').value.trim();if(!q)return;$('fixRes').innerHTML='<p class="muted">Buscando nas fontes…</p>';try{const pa=parseBrAddress(q),c=await geoSearchText(q+(pa.cep||/\d{5}-?\d{3}/.test(q)?'':''),a.city,a.uf);$('fixRes').innerHTML=list(c);bind(c);}catch(e){$('fixRes').innerHTML='<p class="note bad">'+esc(e.message)+'</p>';}};}
 /* ---------- IA gratuita para os pendentes (2.18.3) ----------
    LGPD: o prompt leva só ID;Endereco;Bairro;CEP;Cidade;UF — nunca nome, matrícula ou telefone.
@@ -3578,10 +3578,10 @@ const AI_LOTE=40,AI_RAIO=25000;
 const aiClean=v=>String(v??'').replace(/[;\r\n\t]+/g,' ').trim();
 function aiRows(inc){const W=SHEET,qs=inc?['none','bairro','rua']:['none','bairro'],out=[];W.rows.forEach((row,i)=>{const q=(W.res?.[i]||{q:'none'}).q;if(!qs.includes(q)&&!REG_BAD.has(W.res?.[i]?.bq))return;const a=sheetAddr(sheetRec(row));const rs=W.res?.[i],has=rs&&rs.lat!=null&&validLL(rs)&&rs.q!=='none';out.push({id:'L'+(i+1),i,la:has?(+rs.lat).toFixed(5):'',lo:has?(+rs.lon).toFixed(5):'',sit:!has?'sem_posicao':rs.bq==='divergente'?'bairro_divergente':rs.q==='bairro'?'so_bairro':rs.q==='rua'?'so_rua':'aproximada',addr:aiClean(a.rural||[a.street,a.number].filter(Boolean).join(', ')),bairro:aiClean(a.bairro),cep:aiClean(a.cep),city:aiClean(a.city),uf:aiClean(a.uf)});});return out;}
 function aiPrompt(rows,cidade,uf){const c=(cidade||regiaoOf().cidade)+'-'+(uf||regiaoOf().uf);
- /* 3.4.0: sem pedir “pesquise na internet” — várias IAs recusavam por não ter acesso em tempo real; vale o conhecimento de ruas, bairros e CEPs que ela já tem */
+ /* 3.5.1: usa busca na web quando a IA tiver; senão, o que ela já sabe (a 3.4.0 dizia “não precisa de internet”) */
  return `Tarefa: corrigir e localizar endereços em ${c} (Brasil). A tabela não tem nomes de pessoas, só endereços.
 
-Use o que você já sabe sobre ruas, bairros, CEPs e pontos de referência de ${c}. Não precisa de internet: responda com o seu melhor conhecimento e marque a confiança.
+Se você tiver busca na internet (web) ou acesso ao Google Maps, USE-A para confirmar rua, bairro, CEP e coordenadas de ${c}. Sem busca, use o que você já sabe sobre ruas, bairros, CEPs e pontos de referência de ${c} e marque a confiança.
 
 Para cada linha (ID):
 1. Corrija a grafia e as abreviações (R., Av., Ver., Dr., Pres.) e confirme ou corrija o bairro (Endereco_Corrigido e Bairro sempre preenchidos, mesmo que mantenha a coordenada).
@@ -3635,7 +3635,7 @@ async function aiApply(list){const W=SHEET,ok=[],bad=[],ign=[],conf=[];
   if(!validLL(ll)||Math.abs(x.lat)>90||Math.abs(x.lon)>180||!inCity(c,ll)||(c?.lat!=null&&distM(c,ll)>AI_RAIO)){bad.push(x.id+': fora de '+W.city+' — recusada');continue;}
   /* 3.4.0: bairro da IA diferente do cadastro não descarta a linha — a coordenada entra bloqueada (“divergente”), com o ✔ exceção e a correção 🔎 da revisão */
   const a0=sheetAddr(sheetRec(W.rows[i])),cx=coerencia(a0,{q:'ia',lat:x.lat,lon:x.lon}),dv=cx.bq==='divergente';if(dv)conf.push(x.id+': conferir bairro no mapa — '+regWhy('divergente',cx.bx));
-  const old=W.res?.[i]||{q:'none'};W.res[i]={...old,bq:cx.bq==='pendente'?'ok':cx.bq,bx:cx.bq==='pendente'?undefined:cx.bx,q:'ia',lat:x.lat,lon:x.lon,label:'Corrigido por IA'+(x.conf?' ('+x.conf+')':'')+(x.obs?' — '+x.obs:''),src:dv?'IA — conferir bairro no mapa':'IA — conferir no mapa',ai:{addr:x.addr,bairro:x.bairro,conf:x.conf,obs:x.obs,prevQ:old.q}};if(!dv)regLearnRB({r:a0.street,b:a0.bairro,c:a0.city,u:a0.uf},ll);ok.push(x.id);}
+  const old=W.res?.[i]||{q:'none'};W.res[i]={...old,bq:cx.bq==='pendente'?'ok':cx.bq,bx:cx.bq==='pendente'?undefined:cx.bx,q:'ia',lat:x.lat,lon:x.lon,label:'Corrigido por IA'+(x.conf?' ('+x.conf+')':'')+(x.obs?' — '+x.obs:''),src:dv?'IA — conferir bairro no mapa':'IA — conferir no mapa',ai:{addr:x.addr,bairro:x.bairro,conf:x.conf,obs:x.obs,prevQ:old.q}};if(!dv){regLearnRB({r:a0.street,b:a0.bairro,c:a0.city,u:a0.uf},ll);if(x.conf==='alta')geoMemPut(a0,ll,'IA (alta)');}ok.push(x.id);}
  return{ok,bad,ign,conf};}
 async function aiRun(list){const A=SHEET.ai,r=await aiApply(list),nc=r.ign.filter(t=>/sem coordenada/.test(t)).length;
  A.msg=[r.ok.length+' aplicada(s)'+(r.conf.length?' ('+r.conf.length+' com bairro a conferir)':'')+' · '+nc+' sem coordenada · '+r.bad.length+' recusada(s) (fora da cidade) · '+(r.ign.length-nc)+' com ID desconhecido',...r.conf,...r.bad,...r.ign].slice(0,40);
@@ -3661,7 +3661,7 @@ function sheetStep3(){const W=SHEET;const cnt={};W.res.forEach(r=>cnt[r.q]=(cnt[
  const rows=W.rows.map((row,i)=>{const d=sheetRec(row),a=sheetAddr(d),r=W.res[i]||{q:'none'};return `<tr><td class="r">${i+1}</td><td>${esc(g(d,'person')||'—')}</td><td>${esc(a.full||'—')}</td><td><span class="chip ${GEO_Q[r.q][1]}" title="${esc(r.label||'')}">${GEO_Q[r.q][0]}</span>${bqChip(r)}${r.src?`<div class="small muted">${esc(r.src)}</div>`:''}${r.ai?.addr?`<div class="small muted">IA: ${esc(r.ai.addr)}${r.ai.bairro?' · '+esc(r.ai.bairro):''}</div>`:''}</td><td class="r small muted">${r.lat!=null?nf(r.lat,5)+', '+nf(r.lon,5):''}</td><td><button class="sm" data-act="sheetFix" data-i="${i}" title="Ver as opções de todas as fontes ou corrigir o endereço">🔎</button>${r.bq==='divergente'&&r.lat!=null?`<button class="sm" data-act="sheetExc" data-i="${i}" title="Confirmar que este endereço fica mesmo onde o mapa achou (morador de divisa)">✔ exceção</button>`:''}</td></tr>`;}).join('');
  const nOk=W.res.filter(r=>r.lat!=null&&!REG_BAD.has(r.bq)).length,nBq=W.res.filter(r=>REG_BAD.has(r?.bq)).length;
  dialog('Revisar endereços · '+esc(W.file),`<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${Object.keys(GEO_Q).filter(q=>cnt[q]).map(q=>`<span class="chip ${GEO_Q[q][1]}">${cnt[q]} · ${GEO_Q[q][0]}</span>`).join('')}</div>
-  ${geoapifyWarn()}${nBq?`<p class="small" style="margin:8px 0;padding:6px 8px;border-radius:6px;background:#fdecec;border:1px solid #dc3c3c">⚠ <b>${nBq} endereço(s) bloqueado(s)</b> por bairro divergente ou não mapeado: não entram na rota até você corrigir (🔎), confirmar a exceção ou mapear o bairro. <button class="sm" data-act="regPend">Mapear bairros</button></p>`:''}<p class="muted small"><b>${nOk}</b> de ${W.rows.length} no mapa. Os aproximados ficam marrons na rota para conferir e arrastar; os não localizados entram como pendentes (📍 para posicionar). No KML, os não localizados vão para a pasta “Não localizados” com o endereço.</p>
+  ${geoapifyWarn()}${bxSheetNote(W)}${nBq?`<p class="small" style="margin:8px 0;padding:6px 8px;border-radius:6px;background:#fdecec;border:1px solid #dc3c3c">⚠ <b>${nBq} endereço(s) bloqueado(s)</b> por bairro divergente ou não mapeado: não entram na rota até você corrigir (🔎), confirmar a exceção ou mapear o bairro. <button class="sm" data-act="regPend">Mapear bairros</button></p>`:''}<p class="muted small"><b>${nOk}</b> de ${W.rows.length} no mapa. Os aproximados ficam marrons na rota para conferir e arrastar; os não localizados entram como pendentes (📍 para posicionar). No KML, os não localizados vão para a pasta “Não localizados” com o endereço.</p>
   <div class="scn-wrap" style="max-height:46vh;overflow:auto"><table class="t"><thead><tr><th class="r">#</th><th>Colaborador</th><th>Endereço</th><th>Localização</th><th class="r">Lat, Lon</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${aiBlock()}`,
   [['← Voltar',()=>{sheetStep1();return false;}],...(W.dest==='pax'?[[W.diff?'Comparar com a base →':'Gravar passageiros',()=>{W.diff?paxDiffPlan():paxImportApply();return false;}]]:[['Baixar CSV com coordenadas',()=>{sheetCsv();return false;}],['Baixar KML (My Maps)',()=>{sheetKml();return false;}],['Criar rota'+(W.F.group?'s':''),()=>{sheetCreate();}]])]);$('dlg').classList.add('wide');const ak=$('aiKml');if(ak)ak.onchange=()=>aiKmlFile(ak);}
 function sheetGroups(){const W=SHEET,gs=new Map();W.rows.forEach((row,i)=>{const d=sheetRec(row);const k=W.F.group?(d[W.F.group]||'(sem '+W.F.group+')'):'';if(!gs.has(k))gs.set(k,[]);gs.get(k).push(i);});return gs;}
@@ -4168,6 +4168,7 @@ const paxKeyOk=k=>typeof k==='string'&&k.includes('§')&&!k.includes('|');   /* 
 const paxNm=s=>norm(String(s??'')).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 function paxNorm(d){const o=d&&typeof d==='object'&&d.kind===PAX_KIND?d:paxEmpty();o.v=1;
  if(!o.pessoas||typeof o.pessoas!=='object'||Array.isArray(o.pessoas))o.pessoas={};if(!Array.isArray(o.lotes))o.lotes=[];if(!Array.isArray(o.hist))o.hist=[];
+ if(o.geoMem&&(typeof o.geoMem!=='object'||Array.isArray(o.geoMem)))delete o.geoMem;   /* 3.5.1: memória de endereços por cidade (56q_geomem), aditiva */
  for(const p of Object.values(o.pessoas)){if(!PAX_ST.some(s=>s[0]===p.st))p.st='ativo';if(p.turnoFixo!=='D'&&p.turnoFixo!=='N')p.turnoFixo='';p.turma=String(p.turma||'');p.vinc=p.vinc&&typeof p.vinc==='object'&&!Array.isArray(p.vinc)?p.vinc:{};
   for(const d of['IDA','VOLTA'])if(p.vinc[d]&&!paxKeyOk(p.vinc[d].ln))delete p.vinc[d];}
  return o;}
@@ -4246,7 +4247,8 @@ async function paxLoad(force){if(!paxCan()||!liveUrl())return null;if(PAX.doc&&!
   catch(e){PAX.err=e.message;return PAX.doc;}finally{PAX.loading=null;}})();}
 /* junção em 3 vias (igual às outras partes): pessoas item a item; lotes e histórico por união */
 function paxMerge(b,m,t,cf){const u=(x,y,z,key)=>{const bs=new Set((x||[]).map(key)),ts=new Set((z||[]).map(key));return[...(z||[]),...(y||[]).filter(e=>!bs.has(key(e))&&!ts.has(key(e)))];};
- return{kind:PAX_KIND,v:1,pessoas:m3(b?.pessoas||{},m?.pessoas||{},t?.pessoas||{},'p.pessoas',cf),lotes:u(b?.lotes,m?.lotes,t?.lotes,e=>e.id).slice(-200),hist:u(b?.hist,m?.hist,t?.hist,e=>[e.at,e.id,e.campo,e.de,e.para].join('|')).sort((x,y)=>String(x.at).localeCompare(String(y.at))).slice(-2000)};}
+ const gm=b?.geoMem||m?.geoMem||t?.geoMem?{geoMem:m3(b?.geoMem||{},m?.geoMem||{},t?.geoMem||{},'p.geoMem',[])}:{};   /* conflito na memória não avisa: vale o mais novo dos dois lados por chave */
+ return{kind:PAX_KIND,v:1,...gm,pessoas:m3(b?.pessoas||{},m?.pessoas||{},t?.pessoas||{},'p.pessoas',cf),lotes:u(b?.lotes,m?.lotes,t?.lotes,e=>e.id).slice(-200),hist:u(b?.hist,m?.hist,t?.hist,e=>[e.at,e.id,e.campo,e.de,e.para].join('|')).sort((x,y)=>String(x.at).localeCompare(String(y.at))).slice(-2000)};}
 /* grava a parte; conflito → junta com o servidor e tenta de novo. resumo = só contagens (vai para o histórico do script) */
 async function paxSave(resumo){if(!paxCan()||!PAX.doc)return false;if(PAX.busy){PAX.again=true;return false;}PAX.busy=true;let ok=false;
  try{for(let k=0;k<4;k++){if(deq(PAX.doc,PAX.base)){ok=true;break;}
@@ -4260,7 +4262,7 @@ async function paxSave(resumo){if(!paxCan()||!PAX.doc)return false;if(PAX.busy){
 /* outra pessoa gravou (rev nova no base=versao): recarrega se este computador não tem nada pendente */
 function paxSeen(r){if(PAX.doc&&r!=null&&+r>PAX.rev&&!PAX.busy&&deq(PAX.doc,PAX.base))paxLoad(true).then(()=>{if(typeof MOD!=='undefined'&&MOD==='base'&&CAT_VIEW==='pax')renderTab();});}
 /* Trocar de usuário / sair / login vencido: nada de passageiro fica na memória nem no IDB (D9) */
-function paxClear(){const had=PAX.touched;PAX.doc=PAX.base=PAX.fp=null;PAX.rev=0;PAX.err='';PAX.loading=null;PAX.wp=null;PAX.touched=false;PAX.joint=false;PAX.xr.clear();try{IDB.del('pax');IDB.del('pax-pre-diff');if(had){IDB.del('sheetJob');IDB.del('rs2-geocache');}}catch{}}
+function paxClear(){const had=PAX.touched;PAX.doc=PAX.base=PAX.fp=null;PAX.rev=0;PAX.err='';PAX.loading=null;PAX.wp=null;PAX.touched=false;PAX.joint=false;PAX.xr.clear();if(typeof geoMemClear==='function')geoMemClear();try{IDB.del('pax');IDB.del('pax-pre-diff');if(had){IDB.del('sheetJob');IDB.del('rs2-geocache');}}catch{}}
 /* ---------- trava Zero-Data: impressão digital (só em memória) ---------- */
 /* FNV-1a duplo (53 bits) de nomes normalizados (2+ palavras), matrículas e “logradouro número”; nunca guarda o texto */
 function paxH(s){let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a^=c;a=Math.imul(a,16777619)>>>0;b=(Math.imul(b,33)^c)>>>0;}return(a>>>0)*2097152+(b>>>11);}
@@ -4275,7 +4277,7 @@ function paxLeak(t,place){const F=PAX.fp;if(!F||!F.size||!t)return[];const hit=n
  const re=/(?<![\w.,-])[A-Za-z]?\d{5,12}(?![\w]|[.,]\d)/g;let m;while((m=re.exec(raw)))if(F.get(paxH(m[0].toLowerCase()))==='matrícula'){hit.add('matrícula');break;}
  return[...hit];}
 /* estrutura de passageiros em qualquer arquivo/pacote que sai da ferramenta (vale mesmo sem a parte carregada) */
-const PAX_STRUCT=/"pessoas"\s*:|"turnoFixo"\s*:|rota-studio-passageiros|"vinc"\s*:\s*\{/;
+const PAX_STRUCT=/"pessoas"\s*:|"geoMem"\s*:|"turnoFixo"\s*:|rota-studio-passageiros|"vinc"\s*:\s*\{/;
 function paxGuard(txt,label,place){const bad=[],s=String(txt||'');if(PAX_STRUCT.test(s))bad.push(label+' · estrutura de passageiros');const h=paxLeak(s,place||'');if(h.length)bad.push(label+' · dado de passageiro ('+h.join(', ')+')');return bad;}
 function paxGuardPack(pk){const b=paxGuard(JSON.stringify(pk),'pacote do campo');if(b.length){toast('Pacote do campo recusado (Zero-Data): '+b[0],'bad',12000);throw new Error(b[0]);}return pk;}
 /* ===================== Fase 1b — SLA de caminhada, exceção, zerados, integridade de pontos, expurgo LGPD =====================
@@ -4728,7 +4730,7 @@ const timeRefOpts=(dir,sel)=>`<option value="chegada" ${sel==='chegada'?'selecte
 const tripTimeTxt=rt=>tripSpan(rt)?rt.t0+' → '+rt.t1:rt.time?(rt.timeRef==='saida'?'sai ':'chega ')+rt.time:'sem horário';
 /* ---------- casca da aba ---------- */
 function tabCat(){if(!CAT_READY)return '<p class="muted">Carregando a Base ativa…</p>';
- const lines=catLines(rt=>rt.status==='vigente'&&catFilt(rt)),nAll=catLines(rt=>rt.status!=='arquivada').length,pend=catPendPts().length,al=catAlerts(catFilt).length,dupN=catDupCount();
+ const lines=catLines(rt=>rt.status==='vigente'&&catFilt(rt)),nAll=catLines(rt=>rt.status!=='arquivada').length,pend=catPendPts().length,al=catAlerts(catFilt).length+bxAlertN(),dupN=catDupCount();
  /* 2.10.4: etapas da Base (a primeira pendente fica destacada) e atalhos que abrem só o próprio escopo */
  const ok=[nAll>0,!dupN,!pend,lines.length>0&&!al],c=ok.indexOf(false);
  const step=(i,name,sub,act,v,tip)=>{const st=ok[i]?'done':i===c?'cur':'';return `<button type="button" role="listitem" class="fstep ${st}" data-act="${act}"${v?` data-v="${v}"`:''} aria-current="${st==='cur'?'step':'false'}" title="${esc(tip)}"><span class="fn">${ok[i]?ic('check'):i+1}</span><span class="fl"><b>${name}</b><small>${esc(sub)}</small></span></button>`;};
@@ -4741,15 +4743,15 @@ const catPendPts=()=>Object.values(CAT.points).filter(p=>p.status==='proposto'&&
 let DUP_N={k:'',n:0};
 function catDupCount(){const k=(CAT.meta.rev||0)+'|'+Object.keys(CAT.points).length+'|'+(CAT.meta.notDup||[]).length;if(DUP_N.k!==k)DUP_N={k,n:catDupGroups().length};return DUP_N.n;}
 /* 2.10.4: visões exclusivas dos atalhos — só os alertas / só os pontos a vistoriar */
-function catAlertsView(){const al=catAlerts(catFilt);if(!al.length)return `<div class="note ok">✓ Nenhum alerta${CAT_F.client?' nesta frente':''}: as linhas vigentes têm IDA e VOLTA, horário, dias, lotação dentro da capacidade e pontos vistoriados.</div>`;
+function catAlertsView(){const al=catAlerts(catFilt),bx=bxAlertsHtml();if(!al.length&&!bx)return `<div class="note ok">✓ Nenhum alerta${CAT_F.client?' nesta frente':''}: as linhas vigentes têm IDA e VOLTA, horário, dias, lotação dentro da capacidade e pontos vistoriados.</div>`;
  const byK=new Map();for(const a of al)byK.set(a.k,(byK.get(a.k)||0)+1);
- return `<div class="sec"><h3>Alertas (${al.length})</h3><div class="row" style="gap:6px;margin-bottom:8px">${[...byK].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span class="chip warn">${n} ${esc(k)}</span>`).join('')}</div><div class="catlist">${al.slice(0,200).map(a=>`<div class="catrow"><div class="ci">${lineBadge(a.L.code||'?',frenteColor(a.L.client),'sm')} <span class="small">${esc(a.t)}</span></div>${a.idle?`<button class="sm edit-only" data-act="catIdleFix" data-id="${a.rt.id}" title="Abre a viagem no Planejamento com o ocioso traçado pela rua (garagem → 1º ponto e último ponto → garagem). Ajuste arrastando a linha e clique em Salvar na Base.">🧭 Traçar ocioso</button>`:`<button class="sm" data-act="catLine" data-k="${esc(a.L.key)}" title="Abrir a linha para resolver">⋯ abrir</button>`}</div>`).join('')}</div>${al.length>200?`<p class="muted small">Mostrando 200 de ${al.length}.</p>`:''}</div>`;}
+ return `${bx}${al.length?`<div class="sec"><h3>Alertas (${al.length})</h3><div class="row" style="gap:6px;margin-bottom:8px">${[...byK].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span class="chip warn">${n} ${esc(k)}</span>`).join('')}</div><div class="catlist">${al.slice(0,200).map(a=>`<div class="catrow"><div class="ci">${lineBadge(a.L.code||'?',frenteColor(a.L.client),'sm')} <span class="small">${esc(a.t)}</span></div>${a.idle?`<button class="sm edit-only" data-act="catIdleFix" data-id="${a.rt.id}" title="Abre a viagem no Planejamento com o ocioso traçado pela rua (garagem → 1º ponto e último ponto → garagem). Ajuste arrastando a linha e clique em Salvar na Base.">🧭 Traçar ocioso</button>`:`<button class="sm" data-act="catLine" data-k="${esc(a.L.key)}" title="Abrir a linha para resolver">⋯ abrir</button>`}</div>`).join('')}</div>${al.length>200?`<p class="muted small">Mostrando 200 de ${al.length}.</p>`:''}</div>`:''}`;}
 function catInspView(){const list=catPendPts().sort((a,b)=>catPointLabel(a).localeCompare(catPointLabel(b),'pt-BR')),shown=list.slice(0,300);
  const acts=`<div class="actions edit-only" style="margin-top:4px"><button style="grid-column:1/-1" data-act="acompGo">📱 Campo e vistorias: Acompanhamentos</button></div>`;
  if(!list.length)return `<div class="note ok">✓ Nenhum ponto a vistoriar${CAT_F.client?' nesta frente':''}.</div>`+acts;
  return `<div class="sec"><h3>Pontos a vistoriar (${list.length})</h3>${acts}<div class="catlist">${shown.map(p=>`<div class="catrow"><div class="ci"><b>${esc(catPointLabel(p))}</b> <span class="muted small">${esc(p.code||'')}</span><div class="row" style="gap:4px;margin-top:2px">${ptDirChip(p)}${p.bairro?`<span class="muted small">${esc(p.bairro)}</span>`:''}${p.client?`<span class="chip">${esc(p.client)}</span>`:''}</div></div><span class="row" style="flex-wrap:nowrap;gap:3px"><button class="sm edit-only" data-act="catPtOk" data-id="${p.id}" title="Validar este ponto (vistoria aprovada) — passa a ser sugerido no Planejamento" aria-label="Validar ${esc(catPointLabel(p))}">✔</button><button class="sm" data-act="catPtShow" data-id="${p.id}" title="Ver no mapa">⌖</button><button class="sm" data-act="catPt" data-id="${p.id}" title="Detalhes, edição e vistorias">⋯</button></span></div>`).join('')}</div>${list.length>shown.length?`<p class="muted small">Mostrando ${shown.length} de ${list.length}.</p>`:''}</div>`;}
 /* 2.10.4: Painéis & Indicadores — os números que ficavam no alto de todas as abas e o painel de decisão */
-function catHubTop(){const lines=catLines(rt=>rt.status==='vigente'&&catFilt(rt)),trips=Object.values(CAT.routes).filter(r=>r.status==='vigente'&&catFilt(r)),pend=catPendPts().length,al=catAlerts(catFilt).length;
+function catHubTop(){const lines=catLines(rt=>rt.status==='vigente'&&catFilt(rt)),trips=Object.values(CAT.routes).filter(r=>r.status==='vigente'&&catFilt(r)),pend=catPendPts().length,al=catAlerts(catFilt).length+bxAlertN();
  return `<div class="kpis"><button type="button" class="kpi ok" data-act="catView" data-v="linhas" title="Linhas com pelo menos uma viagem vigente">${ic('linhas')}<b>${lines.length}</b><span>linha(s) vigente(s)</span></button><button type="button" class="kpi" data-act="catView" data-v="linhas" title="Viagens vigentes (IDA e VOLTA)">${ic('trip')}<b>${trips.length}</b><span>viagem(ns)</span></button><button type="button" class="kpi ${pend?'warn':'ok'}" data-act="catView" data-v="vistoriar" title="Pontos propostos que ainda precisam de vistoria">${ic('pontos')}<b>${pend}</b><span>ponto(s) a vistoriar</span></button><button type="button" class="kpi ${al?'warn':'ok'}" data-act="catView" data-v="alertas" title="Pendências que afetam a operação ou a divulgação">${ic('alert')}<b>${al}</b><span>alerta(s)</span></button></div>
  <div class="catsum"><button class="sm boardbtn" data-act="board" title="Indicadores e gráficos em tela cheia: KM, ocupação, horários, situação e alertas">${ic('board')} Abrir o painel de decisão (tela cheia)</button></div>`;}
 /* ---------- Linhas ---------- */
@@ -5133,7 +5135,7 @@ function paxPointBlock(p){const V=CAT.vinc;if(!V||!Object.values(V).some(c=>c?.o
 /* ---------- Base → Passageiros ---------- */
 function catPaxView(){
  if(!paxCan())return `<div class="note warn">👥 Passageiros vigentes: só com o login do Google e a permissão <b>pax</b> (administrador ou analista).</div>`;
- if(!PAX.doc){if(!PAX.loading)paxLoad().then(()=>{if(typeof MOD!=='undefined'&&MOD==='base'&&CAT_VIEW==='pax')renderTab();});return `<p class="muted">Carregando os passageiros…${PAX.err?' '+esc(PAX.err):''}</p>`;}
+ if(!PAX.doc){/* só re-renderiza se a lista chegou (sem login/link o paxLoad devolve null na hora: renderizar de novo era um laço infinito) */if(!PAX.loading)paxLoad().then(d=>{if(d&&typeof MOD!=='undefined'&&MOD==='base'&&CAT_VIEW==='pax')renderTab();});return paxCan()?`<p class="muted">Carregando os passageiros…${PAX.err?' '+esc(PAX.err):''}</p>`:`<p class="muted">Os passageiros só abrem com o login Google e a permissão <b>pax</b>.</p>`;}
  const M=new Map(paxLinesAll().map(x=>[x.key,x])),vinc=Object.keys(CAT.vinc||{}).filter(k=>CAT.vinc[k]?.on),P=Object.entries(PAX.doc.pessoas),q=paxNm(PXF.q),cnt={};P.forEach(([,p])=>cnt[p.st]=(cnt[p.st]||0)+1);
  const semPonto=P.filter(([,p])=>p.st==='ativo'&&!p.vinc?.IDA&&!p.vinc?.VOLTA).length,opt=(a,v)=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt-BR')).map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
  const sl=new Map();let nFora=0,nExc=0;for(const k of vinc){const s=paxSlaOf(PAX.doc,k);for(const x of s.fora){nFora++;if(!sl.has(x.id))sl.set(x.id,[]);sl.get(x.id).push('fora');}for(const x of s.exc){nExc++;if(!sl.has(x.id))sl.set(x.id,[]);sl.get(x.id).push('exc');}}
@@ -5145,7 +5147,7 @@ function catPaxView(){
  <div class="health" role="group" aria-label="Situação dos passageiros">${chip('st','','Todos',P.length)}${PAX_ST.map(([k,l])=>chip('st',k,esc(l),cnt[k]||0)).join('')}<span class="hc ${semPonto?'warn':'ok'}" title="Ativos que ainda não foram ligados a um ponto">sem ponto <b>${semPonto}</b></span>${chip('sla','fora','fora do SLA',nFora)}${chip('sla','exc','exceções aceitas',nExc)}</div>
  <div class="catfilter"><select data-paxsel="emp" aria-label="Empresa"><option value="">Todas as empresas</option>${opt(P.map(([,p])=>p.emp),PXF.emp)}</select><select data-paxsel="grupo" aria-label="Grupo"><option value="">Todos os grupos</option>${opt(P.map(([,p])=>p.grupo),PXF.grupo)}</select><select data-paxsel="turma" aria-label="Turma"><option value="">Todas as turmas</option>${opt(P.map(([,p])=>p.turma),PXF.turma)}</select><select data-paxsel="ln" aria-label="Linha vinculada"><option value="">Todas as linhas</option>${vinc.map(k=>`<option value="${esc(k)}" ${PXF.ln===k?'selected':''}>${esc(paxLineCode(k,M))}</option>`).join('')}</select></div>
  ${PAX.err?`<div class="note warn small">${esc(PAX.err)}</div>`:''}${P.length?'':'<div class="empty"><b>Nenhum passageiro ainda.</b><br>Use “📥 Importar planilha” com o efetivo do cliente. Os dados ficam só na parte protegida (login Google + permissão pax) e nunca vão para a Divulgação, o portal, o campo nem o GitHub.</div>'}
- <div class="scn-wrap"><table class="t pxt"><thead><tr><th>Passageiro</th><th>Situação</th><th>Embarque</th><th><span class="sr-only">Editar</span></th></tr></thead><tbody>${R.slice(0,PXF.n).map(([id,p])=>`<tr><td><span class="pxn">${esc(p.nome)}</span><span class="pxm">${[p.mat,p.emp,p.grupo,p.turma&&'turma '+p.turma,p.turnoFixo&&'fixo '+p.turnoFixo].filter(Boolean).map(esc).join(' · ')}</span></td><td>${paxStChip(p.st)}</td><td class="small">${[['IDA',p.vinc?.IDA],['VOLTA',p.vinc?.VOLTA]].map(([d,v])=>v?`<span class="pxm" style="color:inherit">${d}: ${ln(v)}${wk(p,d)}</span>`:'').join('')||'<span class="muted">—</span>'}</td><td class="r"><button class="sm edit-only" data-act="paxEdit" data-id="${esc(id)}" aria-label="Editar ${esc(p.nome)}">✎</button></td></tr>`).join('')}</tbody></table></div>
+ ${paxBulkBar(R.map(x=>x[0]))}<div class="scn-wrap"><table class="t pxt"><thead><tr>${paxBulkTh(R.map(x=>x[0]))}<th>Passageiro</th><th>Situação</th><th>Embarque</th><th><span class="sr-only">Editar</span></th></tr></thead><tbody>${R.slice(0,PXF.n).map(([id,p])=>`<tr>${paxBulkTd(id)}<td><span class="pxn">${esc(p.nome)}</span><span class="pxm">${[p.mat,p.emp,p.grupo,p.turma&&'turma '+p.turma,p.turnoFixo&&'fixo '+p.turnoFixo].filter(Boolean).map(esc).join(' · ')}</span></td><td>${paxStChip(p.st)}</td><td class="small">${[['IDA',p.vinc?.IDA],['VOLTA',p.vinc?.VOLTA]].map(([d,v])=>v?`<span class="pxm" style="color:inherit">${d}: ${ln(v)}${wk(p,d)}</span>`:'').join('')||'<span class="muted">—</span>'}</td><td class="r"><button class="sm edit-only" data-act="paxEdit" data-id="${esc(id)}" aria-label="Editar ${esc(p.nome)}">✎</button></td></tr>`).join('')}</tbody></table></div>
  <p class="muted small">${R.length} de ${P.length} passageiro(s)${R.length>PXF.n?` · <button class="sm" data-act="paxMore">Mostrar mais 100</button>`:''}. Nomes e endereços aparecem só aqui, para quem tem a permissão.</p></div>`;}
 /* ---------- editar um passageiro ---------- */
 function paxPointOpts(key,dir,sel,ll){const seen=new Set(),o=[];for(const L of catLines(rt=>lineKey(rt)===key&&rt.dir===dir&&rt.status!=='arquivada'))for(const rt of L.trips)for(const x of catVerActive(rt)?.stops||[]){const p=x.pid&&!seen.has(x.pid)&&CAT.points[x.pid];if(!p)continue;seen.add(x.pid);const m=ll&&validLL(p)?paxWalk(ll,p):null;o.push({id:p.id,t:catPointLabel(p)+(m!=null?' · ≈'+m+' m':''),m});}
@@ -5242,7 +5244,7 @@ function paxPointExt(p){if(!PAX.doc||!paxCan())return '';const out=[];for(const 
  return `<div class="small" style="margin-top:6px">${out.map(x=>`🛣 Exclusivo da turma <b>${esc(x.turma)}</b> (${esc(x.dir)}) · desvio ${paxDevTxt(x)}${x.over?` <button class="sm edit-only" data-act="paxXf" data-k="${esc(x.key)}" data-d="${x.dir}" data-pid="${esc(x.pid)}">Formalizar como extensão da turma ${esc(x.turma)}</button>`:''}`).join('<br>')}</div>`;}
 /* nota no Planejamento: a rota veio dos vigentes; defasagem = diferenças com os vigentes de hoje */
 function paxCenNote(r){if(!r?.pxs||!paxCan())return '';
- if(!PAX.doc){if(!PAX.loading&&!PAX.err)paxLoad().then(()=>{if(MOD==='plan')renderTab();});return `<div class="note info small pxcen">👥 Passageiros vigentes: ${PAX.err?esc(PAX.err):'conferindo a cópia…'}</div>`;}
+ if(!PAX.doc){if(!PAX.loading&&!PAX.err)paxLoad().then(x=>{if(x&&MOD==='plan')renderTab();});return `<div class="note info small pxcen">👥 Passageiros vigentes: ${PAX.err?esc(PAX.err):'conferindo a cópia…'}</div>`;}
  const d=paxCenDiff(r),n=r.pxs.ids.length;
  return `<div class="note info small pxcen">👥 <b>Passageiros vigentes copiados neste cenário</b> — ${n} pessoa(s)${r.pxs.res?', com reservas (vem de carro)':''}, em ${esc(String(r.pxs.at||'').slice(0,10))}. ${d&&d.n?`<b>${d.n} diferença(s) com os passageiros vigentes</b> (${d.add} novo(s), ${d.rem} a menos, ${d.mov} em outro ponto). <button class="sm edit-only" data-act="paxCenUpd">Atualizar a cópia do cenário</button>`:'Em dia com os vigentes.'} <span class="muted">A cópia não altera a lista de passageiros; só “Salvar na Base” (Aplicar à operação) grava.</span></div>`;}
 const paxTrazerBtn=()=>paxCan()&&Object.values(CAT.vinc||{}).some(c=>c?.on)?`<button data-act="paxTrazer" title="Copia os passageiros vigentes das linhas vinculadas para as paradas do cenário (sem gravar na lista de passageiros)">👥 Trazer passageiros vigentes</button>`:'';
@@ -5381,6 +5383,214 @@ async function paxDiffApply(){if(!PD||!PD.sel.size){toast('Nada marcado para apl
 Object.assign(PAX_ACT,{pdAll:el=>{if(!PD)return;const on=el.dataset.on==='1';qsa(`#dlgBody [data-pdb="${el.dataset.b}"] [data-pdk]`).forEach(c=>{if(c.disabled)return;c.checked=on;on?PD.sel.add(c.dataset.pdk):PD.sel.delete(c.dataset.pdk);});paxDiffImpact();}});
 document.addEventListener('change',e=>{const t=e.target;if(!PD)return;if(t.dataset?.pdk){t.checked?PD.sel.add(t.dataset.pdk):PD.sel.delete(t.dataset.pdk);paxDiffImpact();}
  else if(t.dataset?.pdch!==undefined){const v=t.value,i=+t.dataset.pdch;PD.choice[i]=v==='skip'?{a:'skip'}:v==='new'?{a:'new'}:{a:'link',id:v.slice(5)};PD.P=paxDiffBuild(PD.W,PD.choice);paxDiffSync();paxDiffShow();}});
+/* ===================== 3.5.1 — Base → Passageiros: ações em lote (módulo isolado) =====================
+ Contrato com o 57p: ele só chama paxBulkTh/paxBulkTd/paxBulkBar; tudo o mais vive aqui. As regras (paxBulkDelete/Unlink/Undo) não tocam o DOM.
+ Snapshot antes de qualquer lote em IDB 'pax-pre-diff' ({k:'lote',tipo,at,n,doc}); o Diff do efetivo grava a mesma chave sem k — o desfazer só vale para k:'lote'.
+ Dado de pessoa continua só em PAX.doc (parte protegida); aqui nada vai para o CAT, o S ou o log: lote e histórico levam só contagens. */
+const PXB={sel:new Set(),ids:[],pre:null,loaded:false};
+const paxBulkFilterOn=()=>!!(PXF.q||PXF.st||PXF.emp||PXF.grupo||PXF.turma||PXF.ln||PXF.sla);
+const paxBulkPl=(n,s,p)=>n+' '+(n===1?s:p);
+/* a seleção só guarda quem está no filtro atual (nunca um registro oculto) */
+function paxBulkSync(ids){PXB.ids=ids;const ok=new Set(ids);for(const id of[...PXB.sel])if(!ok.has(id)||!PAX.doc?.pessoas[id])PXB.sel.delete(id);}
+function paxBulkTh(ids){paxBulkSync(ids);const n=ids.filter(id=>PXB.sel.has(id)).length;return `<th class="pxsel"><input type="checkbox" data-pxselall aria-label="Selecionar todos do filtro atual (${ids.length})" title="Selecionar todos do filtro atual" ${ids.length&&n===ids.length?'checked':''}></th>`;}
+const paxBulkTd=id=>`<td class="pxsel"><input type="checkbox" data-pxsel="${esc(id)}" aria-label="Selecionar passageiro" ${PXB.sel.has(id)?'checked':''}></td>`;
+function paxBulkBar(ids){paxBulkSync(ids);if(!PXB.loaded&&PAX.doc){PXB.loaded=true;IDB.get('pax-pre-diff').then(k=>{if(k?.k==='lote'&&k.doc&&!PXB.pre){PXB.pre=k;if(MOD==='base'&&CAT_VIEW==='pax')renderTab();}}).catch(()=>{});}
+ const n=PXB.sel.size;if(!n&&!paxBulkFilterOn()&&!PXB.pre)return '';const u=PXB.pre;
+ return `<div class="row pxbulk edit-only" role="group" aria-label="Ações em lote" style="gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><span class="small" aria-live="polite"><b>${n}</b> selecionado(s) de ${PXB.ids.length} no filtro</span>
+  <button class="sm" data-act="paxBulkDel" ${n?'':'disabled'}>🗑 Excluir selecionados</button><button class="sm" data-act="paxBulkUnl" ${n?'':'disabled'} title="Remove o vínculo com linha e ponto; o passageiro continua cadastrado">⛓ Desvincular selecionados</button><button class="sm" data-act="paxBulkScope" title="Apaga uma carga inteira (ex.: teste) escolhendo a empresa ou o grupo">🧹 Limpar por empresa / grupo…</button>${n?'<button class="sm" data-act="paxBulkNone">Limpar seleção</button>':''}
+  ${u?`<button class="sm" data-act="paxBulkUndo" title="Restaura a lista exatamente como estava antes do último lote (${esc(u.tipo==='exclusao'?'exclusão':'desvínculo')} de ${u.n})">↶ Desfazer última ${u.tipo==='exclusao'?'exclusão':'desvinculação'} (${u.n})</button>`:''}</div>`;}
+/* ---------- regras ---------- */
+async function paxBulkSnap(tipo,n){const k={k:'lote',tipo,at:nowIso(),n,doc:clone(PAX.doc)};PXB.pre=k;try{await IDB.set('pax-pre-diff',k);}catch{}return k;}
+/* depois de mexer nas pessoas: tira referências órfãs e recalcula demanda, SLA e impressão digital */
+function paxBulkAfter(gone){if(gone)for(const id of gone)PXB.sel.delete(id);
+ if(gone&&gone.size)for(const r of S.routes)if(r.pxs&&Array.isArray(r.pxs.ids))r.pxs.ids=r.pxs.ids.filter(id=>!gone.has(id));
+ PAX.xr.clear();paxFpBuild();paxDerive();paxSlaSync();}
+/* grava; se não gravar, volta ao que estava (snapshot) */
+async function paxBulkCommit(pre,resumo){const ok=await paxSave(resumo);if(!ok){PAX.doc=paxNorm(clone(pre.doc));PXB.pre=null;try{await IDB.del('pax-pre-diff');}catch{}paxBulkAfter();toast('Não consegui gravar: a lista voltou ao que estava.','bad',9000);}return ok;}
+async function paxBulkDelete(ids,rotulo){if(!paxCan()||!PAX.doc)return{n:0,ok:false};const D=PAX.doc,list=[...new Set(ids)].filter(id=>D.pessoas[id]);if(!list.length)return{n:0,ok:true};
+ const pre=await paxBulkSnap('exclusao',list.length),gone=new Set(list),emps=[...new Set(list.map(id=>D.pessoas[id].emp).filter(Boolean))].slice(0,10);
+ for(const id of list)delete D.pessoas[id];D.hist=D.hist.filter(e=>!gone.has(e.id));   /* histórico de quem saiu também sai (tem nomes em de/para) */
+ D.lotes.push({id:uid('lt'),at:nowIso(),by:userName()||'',arquivo:('exclusão em lote'+(rotulo?': '+rotulo:'')).slice(0,80),empresas:emps,resumo:{excl:list.length}});
+ paxBulkAfter(gone);const ok=await paxBulkCommit(pre,'exclusão em lote: '+list.length+' passageiro(s)');return{n:list.length,ok};}
+async function paxBulkUnlink(ids){if(!paxCan()||!PAX.doc)return{n:0,ok:false};const D=PAX.doc,list=[...new Set(ids)].filter(id=>{const v=D.pessoas[id]?.vinc;return v&&(v.IDA||v.VOLTA);});if(!list.length)return{n:0,ok:true};
+ const pre=await paxBulkSnap('desvinculo',list.length),at=nowIso(),by=userName()||'';
+ for(const id of list){const p=D.pessoas[id];for(const d of['IDA','VOLTA'])if(p.vinc[d])D.hist.push({at,by,id,campo:'vinc.'+d,de:p.vinc[d].ln+' · '+p.vinc[d].pt,para:''});p.vinc={};p.walk={};p.exc=(p.exc||[]).filter(e=>e.tipo!=='walk');p.at=at;p.by=by;}
+ D.lotes.push({id:uid('lt'),at,by,arquivo:'desvínculo em lote',empresas:[],resumo:{desv:list.length}});
+ paxBulkAfter();const ok=await paxBulkCommit(pre,'desvínculo em lote: '+list.length+' passageiro(s)');return{n:list.length,ok};}
+async function paxBulkUndo(){const k=PXB.pre;if(!k?.doc||!PAX.doc)return false;PAX.doc=paxNorm(clone(k.doc));PXB.pre=null;try{await IDB.del('pax-pre-diff');}catch{}paxBulkAfter();
+ return paxSave('desfez '+(k.tipo==='exclusao'?'exclusão':'desvínculo')+' em lote ('+k.n+')');}
+/* ids de uma carga: tudo de uma empresa (grupo '' ) ou de um grupo dentro da empresa */
+const paxBulkScopeIds=(emp,grupo)=>Object.entries(PAX.doc?.pessoas||{}).filter(([,p])=>(p.emp||'')===emp&&(!grupo||(p.grupo||'')===grupo)).map(x=>x[0]);
+/* ---------- telas ---------- */
+function paxBulkConfirm(titulo,msg,rotulo,fn){dialog(titulo,`<p>${msg}</p><p class="small muted">Uma cópia da lista fica guardada: dá para desfazer em “↶ Desfazer última exclusão”. Nada vai para a Divulgação, o portal ou o campo.</p>`,[['Cancelar',null],[rotulo,()=>{fn();}]]);}
+async function paxBulkRun(kind,ids,rotulo){const r=kind==='del'?await paxBulkDelete(ids,rotulo):await paxBulkUnlink(ids);
+ toast(r.ok?(kind==='del'?'✓ '+paxBulkPl(r.n,'passageiro excluído','passageiros excluídos')+'.':'✓ '+paxBulkPl(r.n,'passageiro desvinculado','passageiros desvinculados')+'.'):'Não gravou.',r.ok?'ok':'bad');renderTab();}
+function paxBulkScopeDlg(){const P=Object.values(PAX.doc.pessoas),E=new Map(),G=new Map();for(const p of P){const e=p.emp||'',g=e+'§'+(p.grupo||'');E.set(e,(E.get(e)||0)+1);if(p.grupo)G.set(g,(G.get(g)||0)+1);}
+ if(!E.size){toast('Não há passageiros.','info');return;}
+ dialog('🧹 Limpar por empresa / grupo',`<p class="small muted" style="margin-top:0">Escolha a carga a apagar. Você vê a contagem exata e confirma na etapa seguinte.</p><label class="field"><span>O que apagar</span><select id="pxbScope">${[...E].sort().map(([e,n])=>`<option value="e|${esc(e)}">Empresa: ${esc(e||'sem empresa')} (${n})</option>`).join('')}${[...G].sort().map(([g,n])=>`<option value="g|${esc(g)}">Grupo: ${esc(g.split('§').join(' › '))} (${n})</option>`).join('')}</select></label>`,
+  [['Cancelar',null],['Continuar…',()=>{const[t,...v]=($('pxbScope')?.value||'').split('|'),s=v.join('|'),[e,g]=t==='g'?s.split('§'):[s,''],ids=paxBulkScopeIds(e,g),nm=(g?g+' de ':'')+(e||'sem empresa');
+   if(!ids.length)return;setTimeout(()=>paxBulkConfirm('Excluir a carga?',`Excluir <b>${paxBulkPl(ids.length,'passageiro','passageiros')}</b> de ${esc(nm)}? As linhas vinculadas serão atualizadas.`,'Excluir '+ids.length,()=>paxBulkRun('del',ids,nm)),0);}]]);}
+Object.assign(PAX_ACT,{
+ paxBulkDel:()=>{const ids=[...PXB.sel];if(!ids.length)return;const lig=ids.filter(id=>{const v=PAX.doc.pessoas[id]?.vinc;return v&&(v.IDA||v.VOLTA);}).length,emp=[...new Set(ids.map(id=>PAX.doc.pessoas[id]?.emp||'sem empresa'))];
+  paxBulkConfirm('Excluir selecionados?',`Excluir <b>${paxBulkPl(ids.length,'passageiro','passageiros')}</b>${emp.length===1?' de '+esc(emp[0]):''}? As linhas vinculadas serão atualizadas${lig?' ('+lig+' ligado(s) a linhas)':''}.`,'Excluir '+ids.length,()=>paxBulkRun('del',ids,''));},
+ paxBulkUnl:()=>{const ids=[...PXB.sel];if(!ids.length)return;paxBulkConfirm('Desvincular selecionados?',`Desvincular <b>${paxBulkPl(ids.length,'passageiro','passageiros')}</b> de linhas e pontos? Eles continuam cadastrados.`,'Desvincular '+ids.length,()=>paxBulkRun('unl',ids,''));},
+ paxBulkScope:()=>paxBulkScopeDlg(),paxBulkNone:()=>{PXB.sel.clear();renderTab();},
+ paxBulkUndo:async()=>{const ok=await paxBulkUndo();toast(ok?'✓ Lista restaurada ao estado anterior ao lote.':'Não consegui desfazer.',ok?'ok':'bad');renderTab();}});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(!d)return;
+ if(d.pxsel!==undefined){t.checked?PXB.sel.add(d.pxsel):PXB.sel.delete(d.pxsel);renderTab();}
+ else if(d.pxselall!==undefined){if(t.checked)PXB.ids.forEach(id=>PXB.sel.add(id));else PXB.sel.clear();renderTab();}});
+/* ===================== 3.5.1 — Correção manual de coordenada + memória permanente de endereços por cidade =====================
+ Módulo isolado: o 52_sheet só chama geoManualHtml (modal “Corrigir endereço”), geoMemGet/geoMemPut (geocodificador e correções) e geoMemReady.
+ Memória: PAX.doc.geoMem[regiaoKey]['rua|numero|bairro']={lat,lon,bairro,origem,at} — SÓ na parte passageiros (login Google + pax); nunca no CAT, S, portal, campo ou dist.
+ Sem nome, matrícula ou CPF. regiaoKey = cidade|UF de Ajustes → Região: trocar a cidade passa a usar a memória da nova cidade, a da anterior fica intacta.
+ Espelho local: IDB 'geomem' (apagado no paxClear, junto com os passageiros). Parser e checagem da cidade são puros. */
+const GM={mir:null,n:0,map:null,lay:null,mk:null,pt:null},GM_MAX=8000;
+const regiaoKey=reg=>{reg=reg||regiaoOf();return norm(reg.cidade)+'|'+String(reg.uf||'').toUpperCase();};
+/* ---------- puros ---------- */
+const geoNum=v=>{const x=+String(v).replace(',','.');return isFinite(x)?x:null;};
+/* “-17.21572, -46.88631”, “lat;lon” (vírgula decimal ok com “;”) ou link do Google Maps com !3d!4d, @lat,lon ou q=/ll=/query=lat,lon. Link curto (maps.app.goo.gl) não dá para ler offline. */
+function geoParseCoord(text){let s=String(text??'').trim();if(!s)return null;try{s=decodeURIComponent(s.replace(/\+/g,'%20'));}catch{}
+ let m=/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(s)||/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(s)||/[?&](?:q|query|ll|center|destination|daddr|saddr)=\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/.exec(s);
+ if(!m){const p=s.replace(/[°º]/g,'').replace(/^\s*(?:lat(?:itude)?|coord(?:enadas?)?)\s*[:=]?\s*/i,'');m=/^(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(p)||/^(-?\d{1,3}(?:,\d+)?)\s*;\s*(-?\d{1,3}(?:,\d+)?)$/.exec(p);}
+ if(!m)return null;const lat=geoNum(m[1]),lon=geoNum(m[2]);return lat!=null&&lon!=null&&Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat,lon}:null;}
+/* dentro do raio operacional da cidade configurada (centro + raioKm de Ajustes → Região) */
+const geoInRegion=(ll,reg=regiaoOf())=>!!ll&&validLL(ll)&&distM(reg.centro,ll)<=reg.raioKm*1000;
+/* chave do endereço: rua por extenso sem acento + número + bairro oficial (sinônimos da cidade aplicados). Sem rua ou sem número não entra na memória */
+function geoMemKey(a){const rua=norm((typeof brAddrVariants==='function'&&brAddrVariants(a?.street)[0])||a?.street||'').replace(/[^a-z0-9]+/g,' ').trim(),num=String(a?.number??'').toLowerCase().replace(/[^0-9a-z]/g,'');
+ if(!rua||!num||num==='sn')return '';const b=typeof bxApply==='function'?bxApply(a.bairro):a.bairro;return rua+'|'+num+'|'+norm(b||'').replace(/[^a-z0-9]+/g,' ').trim();}
+/* ---------- memória ---------- */
+function geoMemMap(create){if(!paxCan())return null;const rk=regiaoKey();if(PAX.doc){if(!create)return PAX.doc.geoMem?.[rk]||null;if(!PAX.doc.geoMem||typeof PAX.doc.geoMem!=='object')PAX.doc.geoMem={};return PAX.doc.geoMem[rk]||(PAX.doc.geoMem[rk]={});}return create?null:GM.mir?.[rk]||null;}
+/* 0 ms e sem rede: o geocodificador pergunta aqui primeiro; devolve um resultado “escolhido à mão” (bq ok) ou null */
+function geoMemGet(a){const k=geoMemKey(a);if(!k)return null;const m=geoMemMap(false)?.[k];return m&&validLL(m)&&geoInRegion(m)?{q:'manual',man:true,lat:m.lat,lon:m.lon,label:'memória de endereços de '+regiaoOf().cidade+(m.bairro?' — '+m.bairro:''),src:'Memória da cidade'}:null;}
+const geoMemFlush=debounce(()=>{if(!PAX.doc)return;GM.mir={...(GM.mir||{}),[regiaoKey()]:clone(geoMemMap(false)||{})};IDB.set('geomem',GM.mir).catch(()=>{});const n=GM.n;GM.n=0;paxSave('memória de endereços da cidade (+'+n+')');},1500);
+function geoMemPut(a,ll,origem){const k=geoMemKey(a);if(!k||!ll||!validLL(ll)||!geoInRegion(ll)||!PAX.doc||!paxCan())return false;const M=geoMemMap(true),v={lat:+(+ll.lat).toFixed(6),lon:+(+ll.lon).toFixed(6),bairro:cleanText(a.bairro||'').slice(0,60),origem:String(origem||'manual').slice(0,20),at:nowIso()};
+ if(M[k]&&M[k].lat===v.lat&&M[k].lon===v.lon)return false;if(!M[k]&&Object.keys(M).length>=GM_MAX)return false;M[k]=v;GM.n++;geoMemFlush();return true;}
+async function geoMemReady(){if(!paxCan())return;if(GM.mir===null){try{GM.mir=(await IDB.get('geomem'))||{};}catch{GM.mir={};}}if(!PAX.doc&&liveUrl()){try{await paxLoad();}catch{}}}
+function geoMemClear(){GM.mir=null;GM.n=0;try{IDB.del('geomem');}catch{}if(GM.map){try{GM.map.remove();}catch{}GM.map=null;}}
+/* ---------- modal “Corrigir endereço”: entrada manual ---------- */
+const geoMsg=(t,bad)=>{const e=$('fixCoordMsg');if(e){e.textContent=t;e.className='small '+(bad?'pxfora':'muted');}};
+function geoManualHtml(i){const g=regiaoOf();return `<div class="sec geoman" style="margin-top:10px"><h3 style="font-size:13px;margin:0 0 4px">Entrada manual</h3>
+ <label class="field"><span>Colar coordenada ou link do Google Maps</span><span class="row" style="gap:6px"><input id="fixCoord" style="flex:1" placeholder="-17.21572, -46.88631  ·  lat;lon  ·  link do Google Maps" autocomplete="off"><button type="button" class="sm primary" data-act="geoUseCoord" data-i="${i}">Usar coordenada</button></span></label>
+ <div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0"><button type="button" class="sm" data-act="geoOpenMaps" data-i="${i}" title="Abre a busca no Google Maps, em outra aba, com o endereço, o bairro e ${esc(g.cidade)}-${esc(g.uf)}">Abrir no Google Maps ↗</button><button type="button" class="sm" data-act="geoPickMap" data-i="${i}">📍 Marcar no mapa</button></div>
+ <p id="fixCoordMsg" class="small muted" role="status">Só vale dentro de ${esc(g.cidade)}-${esc(g.uf)} (raio de ${g.raioKm} km, de Ajustes → Região).</p>
+ <div id="fixMapWrap" hidden><div class="row" style="gap:6px;margin-bottom:4px"><button type="button" class="sm" data-act="geoMapLayer" data-l="ruas" aria-pressed="true">Ruas</button><button type="button" class="sm" data-act="geoMapLayer" data-l="sat" aria-pressed="false">Satélite</button><button type="button" class="sm primary" id="fixMapOk" data-act="geoMapOk" data-i="${i}" disabled>Confirmar ponto</button><span class="small muted">Clique no ponto exato.</span></div><div id="fixMap" style="height:280px;border-radius:6px"></div></div></div>`;}
+/* aplica uma coordenada escolhida à mão na linha i da revisão; grava na memória da cidade */
+function geoFixApply(i,ll,origem){const W=SHEET,a=sheetAddr(sheetRec(W.rows[i])),old=W.res[i]||{},g=regiaoOf();
+ if(!ll||!validLL(ll)){geoMsg('Não reconheci a coordenada. Use “-17.21572, -46.88631”, “lat;lon” ou um link do Google Maps com a posição.',true);return false;}
+ if(!geoInRegion(ll)){geoMsg('Fora de '+g.cidade+'-'+g.uf+' (a '+Math.round(distM(g.centro,ll)/1000)+' km do centro; o limite é '+g.raioKm+' km). Não aplicada.',true);return false;}
+ regLearnRB({r:a.street,b:a.bairro,c:a.city,u:a.uf},ll);
+ W.res[i]={q:'manual',man:true,lat:+(+ll.lat).toFixed(6),lon:+(+ll.lon).toFixed(6),label:origem+' — escolhido na revisão',src:origem,cands:old.cands};geoMemPut(a,ll,origem);sheetStep3();return true;}
+function geoPickOpen(i){const W=SHEET,r=W.res[i]||{},has=r.lat!=null&&validLL(r),c=has?{lat:r.lat,lon:r.lon}:regiaoOf().centro,wrap=$('fixMapWrap'),box=$('fixMap');
+ if(!wrap||!box)return;if(!window.L){geoMsg('O mapa não carregou (sem internet?). Use a coordenada colada.',true);return;}wrap.hidden=false;if(GM.map){try{GM.map.remove();}catch{}GM.map=null;}
+ const m=GM.map=L.map(box),ruas=L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:18,attribution:'© OpenStreetMap'}),sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagens © Esri'});
+ GM.lay={ruas,sat};GM.pt=null;GM.mk=null;m.setView([c.lat,c.lon],has?17:13);ruas.addTo(m);if(has)L.circleMarker([c.lat,c.lon],{radius:6,color:'#6b7280',weight:2,fillOpacity:.4}).addTo(m).bindTooltip('posição atual');
+ m.on('click',e=>{GM.pt=e.latlng;if(GM.mk)GM.mk.setLatLng(e.latlng);else GM.mk=L.circleMarker(e.latlng,{radius:9,color:'#dc3c3c',weight:3,fillOpacity:.5}).addTo(m);const b=$('fixMapOk');if(b)b.disabled=false;});
+ setTimeout(()=>m.invalidateSize(),60);}
+const GEO_ACT={
+ geoUseCoord:el=>{const t=$('fixCoord')?.value||'',ll=geoParseCoord(t);if(!ll&&/goo\.gl|maps\.app/i.test(t)){geoMsg('Link curto do Google Maps: abra-o no navegador e copie o link completo (ou só as coordenadas).',true);return;}geoFixApply(+el.dataset.i,ll,'Coordenada colada');},
+ geoOpenMaps:el=>{const a=sheetAddr(sheetRec(SHEET.rows[+el.dataset.i])),g=regiaoOf(),q=[[a.street,a.number].filter(Boolean).join(' '),a.bairro,g.cidade+' - '+g.uf].filter(Boolean).join(', ');window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),'_blank','noopener');},
+ geoPickMap:el=>geoPickOpen(+el.dataset.i),
+ geoMapLayer:el=>{if(!GM.map||!GM.lay)return;const l=el.dataset.l;for(const k of Object.keys(GM.lay))if(k!==l&&GM.map.hasLayer(GM.lay[k]))GM.map.removeLayer(GM.lay[k]);GM.lay[l].addTo(GM.map);qsa('[data-act="geoMapLayer"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===l)));},
+ geoMapOk:el=>{if(!GM.pt)return;geoFixApply(+el.dataset.i,{lat:GM.pt.lat,lon:GM.pt.lng},'Marcado no mapa');}};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='fixCoord'){e.preventDefault();qsa('[data-act="geoUseCoord"]')[0]?.click();}});
+/* ===================== 3.5.1 — Higiene de bairros: auditoria, alertas e unificação (multi-cidade) =====================
+ Módulo isolado e extensível. Contratos:
+  • fontes de dados = registro BX_SRC {id,label,avail?(),scan(cb(nome,ref,cidade)),apply(ref,novo)} — para auditar outra origem, basta bxSrcAdd (nada do core muda);
+  • núcleo puro (bxKey, bxClusters): só usa norm;
+  • configuração aditiva CAT.bairrosCfg[regiaoKey]={al:{chave:'Nome Oficial'},ign:{id:1},at} — só nomes públicos de bairros (Zero-PII), isolada por cidade (cidade|UF de Ajustes → Região).
+ Trocar a cidade troca a tabela de sinônimos, os grupos ignorados e os alertas (itens com outra cidade não entram na auditoria). */
+const BX_ABR={jd:'jardim',jdm:'jardim',vl:'vila',pq:'parque',pqe:'parque',res:'residencial',resid:'residencial',sta:'santa',sto:'santo',cj:'conjunto',conj:'conjunto',lot:'loteamento',cond:'condominio',set:'setor'};
+const BX_ROM={I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10},BX_ART=new Set(['de','da','do','das','dos']);
+const BX_TIPO={grafia:['Grafia parecida / duplicado','Mesmo bairro escrito de formas diferentes.'],coord:['Coordenada em outro bairro','O ponto está dentro de outro bairro mapeado.'],rua:['Mesma rua, bairros diferentes','Pontos a menos de 300 m, na mesma rua, com bairros diferentes.'],viz:['Diverge dos vizinhos','Os pontos em volta (200 m) são de outro bairro.']};
+/* chave de comparação: sem acento, abreviações abertas (Jd.→jardim, Vl.→vila, Pq.→parque…), romano→arábico (II→2), sem artigos */
+function bxKey(n){const raw=String(n??'').replace(/[ªº°]/g,'').trim();if(!raw)return '';
+ return raw.replace(/[.,;()\/-]+/g,' ').split(/\s+/).filter(Boolean).map((t,i)=>{const r=BX_ROM[t.toUpperCase()];if(i&&r&&(t===t.toUpperCase()||t.length>1))return String(r);const k=norm(t);return BX_ABR[k]||k;}).filter(t=>t&&!BX_ART.has(t)).join(' ');}
+function bxLev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+/* grupos de nomes que parecem o mesmo bairro: mesma chave (2 = II); ou distância de edição ≤ 1 (≤ 2 em nomes longos) com o mesmo número final. Devolve listas de nomes (≥ 2 grafias distintas) */
+function bxClusters(names){const K=new Map();for(const n of names){const k=bxKey(n);if(k)(K.get(k)||K.set(k,[]).get(k)).push(n);}
+ const keys=[...K.keys()],par=keys.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i])),base=k=>k.replace(/ \d+$/,''),num=k=>(/ (\d+)$/.exec(k)||[])[1]||'';
+ for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){const a=keys[i],b=keys[j],ba=base(a),bb=base(b),na=num(a),nb=num(b),sh=Math.min(ba.length,bb.length);
+  if(na===nb&&sh>=5&&bxLev(ba,bb)<=(sh>=11?2:1))par[f(i)]=f(j);}   /* etapas (I, II, III… = 1, 2, 3…) são bairros diferentes: nunca agrupa “X” com “X 2” nem “X I” com “X II” */
+ const G=new Map();keys.forEach((k,i)=>{const r=f(i);(G.get(r)||G.set(r,[]).get(r)).push(...K.get(k));});
+ return[...G.values()].map(l=>[...new Set(l)]).filter(l=>l.length>1);}
+/* ---------- configuração por cidade ---------- */
+function bxCfg(create){if(typeof CAT_READY==='undefined'||!CAT_READY)return null;const rk=regiaoKey();let c=CAT.bairrosCfg&&CAT.bairrosCfg[rk];
+ if(!c&&create){if(!CAT.bairrosCfg||typeof CAT.bairrosCfg!=='object'||Array.isArray(CAT.bairrosCfg))CAT.bairrosCfg={};c=CAT.bairrosCfg[rk]={al:{},ign:{},at:''};}
+ if(c){if(!c.al||typeof c.al!=='object')c.al={};if(!c.ign||typeof c.ign!=='object')c.ign={};}return c||null;}
+/* sinônimo → bairro oficial da cidade ativa; usado já na entrada da planilha (sheetAddr) e na chave da memória de endereços */
+function bxApply(n){if(!n||typeof CAT_READY==='undefined'||!CAT_READY)return n;const c=CAT.bairrosCfg&&CAT.bairrosCfg[regiaoKey()];return c&&c.al?c.al[bxKey(n)]||n:n;}
+/* ---------- fontes ---------- */
+const BX_SRC=[];
+const bxSrcAdd=s=>{const i=BX_SRC.findIndex(x=>x.id===s.id);if(i>=0)BX_SRC[i]=s;else BX_SRC.push(s);};
+bxSrcAdd({id:'pt',label:'Pontos',scan(cb){for(const p of Object.values(CAT.points))if(p.bairro&&p.status!=='inativo')cb(p.bairro,p.id,p.city);},apply(ref,nv){const p=CAT.points[ref];if(!p||p.bairro===nv)return false;p.bairro=nv;p.updated={at:nowIso(),by:userName()||''};return true;}});
+bxSrcAdd({id:'pa',label:'Paradas/Linhas',scan(cb){const go=r=>{for(const arr of[r?.stops,r?.addrStops])for(const s of arr||[])if(s&&s.bairro)cb(s.bairro,s,s.city);};
+  for(const r of S.routes)go(r);for(const rt of Object.values(CAT.routes))for(const v of rt.versions||[])go(v.work);},apply(s,nv){if(s.bairro===nv)return false;s.bairro=nv;return true;}});
+bxSrcAdd({id:'px',label:'Passageiros',avail:()=>paxCan()&&!!PAX.doc,scan(cb){for(const p of Object.values(PAX.doc.pessoas))if(p.end&&p.end.bairro)cb(p.end.bairro,p,p.end.cidade);},apply(p,nv){if(p.end.bairro===nv)return false;p.end.bairro=nv;p.at=nowIso();p.by=userName()||'';return true;}});
+const bxOn=s=>!s.avail||s.avail();
+/* itens {src,nome,ref} da cidade ativa (item de outra cidade fica de fora) */
+function bxScan(){const ck=norm(regiaoOf().cidade),out=[];for(const s of BX_SRC){if(!bxOn(s))continue;s.scan((nome,ref,cid)=>{if(cid&&norm(cid)!==ck)return;out.push({src:s.id,nome:String(nome).trim(),ref});});}return out;}
+const bxNames=()=>[...new Set(bxScan().map(i=>i.nome))];
+/* ---------- auditoria ---------- */
+let BXA={k:'',A:null};
+function bxAudit(force){const k=[regiaoKey(),CAT.meta?.rev,Object.keys(CAT.points).length,S.routes.length,PAX.rev,PAX.doc?1:0,JSON.stringify(bxCfg(false)?.ign||{})].join('|');if(!force&&BXA.k===k&&BXA.A)return BXA.A;
+ const items=bxScan(),cnt=new Map();for(const i of items){const c=cnt.get(i.nome)||{pt:0,pa:0,px:0};c[i.src]=(c[i.src]||0)+1;cnt.set(i.nome,c);}
+ const cfg=bxCfg(false),ign=cfg?.ign||{},reg=regiaoOf(),G=[],id=(t,ks)=>hash36(t+'|'+[...ks].sort().join('#'));
+ const row=n=>({nome:n,c:cnt.get(n)||{pt:0,pa:0,px:0}}),tot=n=>{const c=cnt.get(n)||{};return(c.pt||0)+(c.pa||0)+(c.px||0);};
+ const sug=names=>[...names].sort((a,b)=>{const ra=bairroMap(a)?1e6:0,rb=bairroMap(b)?1e6:0;return(rb+tot(b))-(ra+tot(a))||a.localeCompare(b,'pt-BR');})[0];
+ const cl=new Map();   /* chave → id do grupo de grafia */
+ for(const names of bxClusters([...cnt.keys()])){const ks=names.map(bxKey),gid=id('grafia',ks);ks.forEach(k=>cl.set(k,gid));if(ign[gid])continue;G.push({id:gid,tipo:'grafia',nomes:names.map(row).sort((a,b)=>tot(b.nome)-tot(a.nome)),oficial:sug(names)});}
+ const same=(a,b)=>a===b||(cl.has(a)&&cl.get(a)===cl.get(b));
+ const P=Object.values(CAT.points).filter(p=>p.bairro&&p.status!=='inativo'&&validLL(p)&&(!p.city||norm(p.city)===norm(reg.cidade))),pk=new Map(P.map(p=>[p.id,bxKey(p.bairro)])),seen=new Set(),B=new Map();
+ const add=(tipo,key,names,pts)=>{pts=pts.filter(x=>!seen.has(x));if(!pts.length)return;pts.forEach(x=>seen.add(x));const gid=id(tipo,[key]);if(ign[gid])return;const g=B.get(gid)||B.set(gid,{id:gid,tipo,nomes:[],pts:[],oficial:''}).get(gid);for(const n of names)if(!g.nomes.some(x=>x.nome===n))g.nomes.push(row(n));g.pts.push(...pts);};
+ /* coordenada dentro de outro bairro mapeado (a decisão é a coerencia de sempre) */
+ for(const p of P){const x=coerencia({bairro:p.bairro},{q:'rua',lat:p.lat,lon:p.lon});if(x.bq!=='divergente'||!x.bx?.achadoId)continue;const ach=reg.bairros[x.bx.achadoId]?.nome;if(!ach||same(bxKey(p.bairro),bxKey(ach)))continue;add('coord',bxKey(p.bairro)+'>'+bxKey(ach),[p.bairro,ach],[p.id]);}
+ /* mesma rua, bairros diferentes a menos de 300 m */
+ const S1=new Map();for(const p of P){const sp=splitName(p.name||''),k=sp.street?streetToks(sp.street).join(' '):'';if(k)(S1.get(k)||S1.set(k,[]).get(k)).push(p);}
+ for(const[k,L]of S1){if(L.length<2)continue;const hit=new Set();for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],ka=pk.get(a.id),kb=pk.get(b.id);if(ka&&kb&&!same(ka,kb)&&distM(a,b)<=300){hit.add(a);hit.add(b);}}
+  if(hit.size)add('rua',k,[...hit].map(p=>p.bairro),[...hit].map(p=>p.id));}
+ /* diverge dos vizinhos (≥ 3 pontos a 200 m, ≥ 80% de outro bairro) */
+ for(const p of P){const kp=pk.get(p.id),nb=P.filter(q=>q!==p&&distM(p,q)<=200),c=new Map();if(nb.length<3)continue;for(const q of nb)c.set(pk.get(q.id),(c.get(pk.get(q.id))||0)+1);
+  const[kt,n]=[...c].sort((a,b)=>b[1]-a[1])[0];if(kt===kp||n/nb.length<0.8||same(kp,kt))continue;add('viz',kp+'>'+kt,[p.bairro,nb.find(q=>pk.get(q.id)===kt).bairro],[p.id]);}
+ for(const g of B.values()){g.oficial=sug(g.nomes.map(x=>x.nome));G.push(g);}
+ return(BXA={k,A:{grupos:G,n:G.length,porTipo:G.reduce((o,g)=>(o[g.tipo]=(o[g.tipo]||0)+1,o),{})}}).A;}
+/* ---------- alertas (no padrão dos alertas de Ponto) ---------- */
+const bxAlertN=()=>{try{return CAT_READY?bxAudit().n:0;}catch{return 0;}};
+function bxAlertsHtml(){const A=CAT_READY?bxAudit():null;if(!A||!A.n)return '';
+ return `<div class="sec bxalert"><h3>Bairros (${A.n})</h3><div class="catlist">${A.grupos.slice(0,8).map(g=>`<div class="catrow"><div class="ci"><span class="chip warn">${esc(BX_TIPO[g.tipo][0])}</span> <span class="small">${esc(g.nomes.map(x=>x.nome).join(' × '))}</span></div><button class="sm edit-only" data-act="bxOpen" data-g="${esc(g.id)}" title="Abre o painel para escolher o bairro oficial e corrigir tudo de uma vez">🏘 Unificar e corrigir bairros</button></div>`).join('')}${A.n>8?`<div class="catrow"><div class="ci small muted">+${A.n-8} grupo(s)</div><button class="sm edit-only" data-act="bxOpen">🏘 Abrir o painel</button></div>`:''}</div></div>`;}
+/* depois do mapeamento/importação: avisa quantos grupos suspeitos há */
+function bxAfter(){const n=bxAlertN();if(n)toast('🏘 '+n+' grupo(s) de bairros suspeitos (grafia parecida ou divergência). Veja Base → Alertas → “Unificar e corrigir bairros”.','warn',9000);}
+/* na revisão da planilha: bairro novo que parece um já cadastrado */
+function bxSheetNote(W){if(typeof CAT_READY==='undefined'||!CAT_READY)return '';const known=new Set(bxNames()),sh=new Set();for(const r of W.rows){const b=sheetAddr(sheetRec(r)).bairro;if(b)sh.add(b);}const nv=[...sh].filter(n=>!known.has(n));if(!nv.length)return '';
+ const cl=bxClusters([...new Set([...known,...nv])]).filter(c=>c.some(n=>nv.includes(n))&&c.some(n=>known.has(n)));if(!cl.length)return '';
+ return `<p class="small bxnote" style="margin:8px 0;padding:6px 8px;border-radius:6px;background:#fff7e0;border:1px solid #eda100">🏘 <b>${cl.length} bairro(s) desta planilha parecem outro já cadastrado</b>: ${cl.slice(0,4).map(c=>esc(c.join(' ≈ '))).join(' · ')}. Depois de criar a rota, unifique em Base → Alertas → “Unificar e corrigir bairros”; o sinônimo passa a valer nas próximas planilhas.</p>`;}
+/* ---------- unificar ---------- */
+/* grafia: troca o nome em TODA a cidade e grava o sinônimo; coord/rua/viz: só os pontos marcados */
+async function bxUnify(g,oficial){oficial=cleanText(oficial).slice(0,60);if(!oficial||READONLY||!can('base'))return{n:0};
+ const olds=g.nomes.map(x=>x.nome).filter(n=>n!==oficial),scoped=g.tipo!=='grafia',pts=new Set(g.pts||[]);
+ await snapTake('antes de unificar bairros',true);
+ const by={pt:0,pa:0,px:0};
+ for(const i of bxScan()){const s=BX_SRC.find(x=>x.id===i.src);if(scoped?(i.src!=='pt'||!pts.has(i.ref)):!olds.includes(i.nome))continue;if(s.apply(i.ref,oficial))by[i.src]++;}
+ if(!scoped){const cfg=bxCfg(true);for(const n of olds)cfg.al[bxKey(n)]=oficial;cfg.al[bxKey(oficial)]=oficial;cfg.at=nowIso();
+  if(Object.keys(cfg.al).length>500)toast('⚠ Muitos sinônimos de bairro nesta cidade (limite 500).','warn');
+  const reg=regiaoOf(),mid=bairroMap(oficial);   /* a região (trava de coerência) acompanha: o bairro mapeado ganha os sinônimos ou é renomeado */
+  if(mid){const b=reg.bairros[mid];for(const n of olds)if(norm(n)!==norm(b.nome)&&!b.aliases.some(x=>norm(x)===norm(n))&&b.aliases.length<REG_MAX.aliases)b.aliases.push(n);}
+  else{const oid=olds.map(bairroMap).find(Boolean);if(oid){const b=reg.bairros[oid];if(b.aliases.length<REG_MAX.aliases&&!b.aliases.some(x=>norm(x)===norm(b.nome)))b.aliases.push(b.nome);b.nome=oficial;b.aliases=b.aliases.filter(x=>norm(x)!==norm(oficial));}}
+  regTouch();}
+ const n=by.pt+by.pa+by.px;catLog('unificar','bairro','',(scoped?'corrigir ':'')+olds.join(' + ')+' → '+oficial+' ('+by.pt+' ponto(s), '+by.pa+' parada(s), '+by.px+' passageiro(s))');
+ catChanged({});if(by.px){paxFpBuild();paxSave('bairros unificados: '+by.px+' passageiro(s)');}BXA={k:'',A:null};return{n,by};}
+function bxIgnore(g){const cfg=bxCfg(true);cfg.ign[g.id]=1;cfg.at=nowIso();catLog('unificar','bairro','','mantidos separados: '+g.nomes.map(x=>x.nome).join(' × '));catChanged({});BXA={k:'',A:null};}
+/* ---------- painel ---------- */
+function bxDlg(focus){const A=bxAudit(true),ed=!READONLY&&can('base'),pxOk=bxOn(BX_SRC.find(s=>s.id==='px')),g=regiaoOf(),num=(c,k)=>k==='px'&&!pxOk?'—':c[k]||0;
+ const card=x=>`<div class="bxg sec" data-g="${esc(x.id)}"${focus===x.id?' style="outline:2px solid var(--accent)"':''}><div class="row" style="gap:6px;align-items:center"><span class="chip warn">${esc(BX_TIPO[x.tipo][0])}</span><span class="small muted">${esc(BX_TIPO[x.tipo][1])}</span></div>
+  <table class="t"><thead><tr><th>Nome</th><th class="r">Pontos</th><th class="r">Paradas/Linhas</th><th class="r">Passageiros</th></tr></thead><tbody>${x.nomes.map(n=>`<tr><td>${esc(n.nome)}</td><td class="r">${num(n.c,'pt')}</td><td class="r">${num(n.c,'pa')}</td><td class="r">${num(n.c,'px')}</td></tr>`).join('')}</tbody></table>
+  <div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end"><label class="field" style="flex:1;min-width:180px"><span>Bairro oficial</span><input id="bxo-${esc(x.id)}" list="bxl-${esc(x.id)}" value="${esc(x.oficial)}" maxlength="60"${ed?'':' disabled'}><datalist id="bxl-${esc(x.id)}">${x.nomes.map(n=>`<option value="${esc(n.nome)}">`).join('')}</datalist></label>
+   <button class="sm primary" data-act="bxDo" data-g="${esc(x.id)}"${ed?'':' disabled'}>${x.tipo==='grafia'?'Unificar':'Corrigir '+x.pts.length+' ponto(s)'}</button><button class="sm" data-act="bxIgn" data-g="${esc(x.id)}"${ed?'':' disabled'}>São bairros diferentes</button></div>
+  <p class="small muted" style="margin:2px 0 0">${x.tipo==='grafia'?'Troca o nome em pontos, paradas/linhas'+(pxOk?' e passageiros':'')+' de '+esc(g.cidade)+' e guarda os outros nomes como sinônimos: as próximas planilhas já entram com o nome oficial.':'Altera só os '+x.pts.length+' ponto(s) marcados.'}</p></div>`;
+ dialog('🏘 Unificar e corrigir bairros · '+esc(g.cidade)+'-'+esc(g.uf),A.n?`<p class="small muted" style="margin-top:0">${A.n} grupo(s) suspeito(s). ${pxOk?'':'Passageiros só aparecem com o login Google + permissão pax.'}</p>${A.grupos.map(card).join('')}`:'<div class="note ok">✓ Nenhum bairro suspeito em '+esc(g.cidade)+'.</div>',[['Fechar',null]]);$('dlg').classList.add('wide');}
+const BX_ACT={bxOpen:el=>bxDlg(el?.dataset?.g),
+ bxDo:async el=>{const gr=bxAudit().grupos.find(x=>x.id===el.dataset.g);if(!gr)return;const v=$('bxo-'+el.dataset.g)?.value||'';if(!cleanText(v)){toast('Escolha ou digite o bairro oficial.','warn');return;}
+  const r=await bxUnify(gr,v);toast(r.n?'✓ '+r.n+' ocorrência(s) corrigida(s) para “'+cleanText(v)+'”.':'Nada mudou.',r.n?'ok':'info');bxDlg();if(MOD==='base')renderTab();},
+ bxIgn:el=>{const gr=bxAudit().grupos.find(x=>x.id===el.dataset.g);if(!gr)return;bxIgnore(gr);bxDlg();if(MOD==='base')renderTab();}};
 /* ===================== Base ativa — painel de decisão e mapa da rede =====================
  O painel abre por cima do mapa (Base ativa → 📊 Painel). Usa os mesmos filtros de frente e grupo da aba.
  Tudo calculado da Base: viagens vigentes, itinerário vigente, dias de operação, lotação e demanda (sem nomes). */
@@ -8443,6 +8653,12 @@ const HELP=[
 <li><b>Expurgo (LGPD):</b> quem está inativo há mais de 90 dias perde nome, matrícula e endereço (a contagem histórica fica) e o histórico com mais de 12 meses sai. Roda ao abrir e em 🧹 Expurgo LGPD.</li></ul>
 <ul><li><b>Apoio a extensões:</b> ponto em que todos os passageiros vigentes são de uma só turma aparece como “exclusivo da turma N” (reserva, afastado e inativo não contam; fixo sem turma quebra a exclusividade). O desvio é a viagem com o ponto menos a viagem sem ele (trechos gravados; senão reta × 1,3 — marcado “≈”; 📏 Medir pelas vias consulta o roteador). Acima de 3 min ou 1 km entram o alerta “extensão sugerida” (só contagem) e o botão <b>Formalizar como extensão da turma N</b>, que abre “Nova extensão” já com o sentido, o ponto e a vigência por letras (configure “Letras por turma”, ex.: 1=A C; 2=B D, em Linhas vinculadas). Nada é criado sozinho.</li><li><b>Cenários:</b> no Planejamento, 👥 Trazer passageiros vigentes copia os passageiros ativos (e, se marcar, quem vem de carro como estresse) para as paradas de uma linha, grupo ou frente — dá para comparar Cenário A × Cenário B sobre a mesma base, sem alterar a lista de passageiros. Se os vigentes mudarem depois, a rota avisa “N diferença(s) com os passageiros vigentes” e oferece atualizar a cópia. Ao <b>Salvar na Base</b> uma viagem de linha vinculada vinda dessa cópia, abre a diferença de vínculos (quem muda de ponto ou linha, ocupação antes × depois, novos alertas); só ao confirmar grava Base, trabalho e passageiros numa gravação única. Cancelar não altera nada.</li></ul>
 `},
+{id:'p-pax351',m:'geral',t:'Passageiros: lote, correção manual, memória por cidade e bairros (3.5.1)',k:'excluir lote selecionar empresa grupo desvincular desfazer coordenada google maps link marcar mapa memoria endereco cidade bairro unificar sinonimo duplicado grafia prompt ia',at:['h:passageiros'],b:`
+<ul><li><b>Base → Passageiros, em lote:</b> marque as caixas (ou “Selecionar todos do filtro atual”: só quem está no filtro). <b>Excluir selecionados</b>, <b>Desvincular selecionados</b> (tira a linha e o ponto, mantém a pessoa) e <b>Limpar por empresa / grupo</b> (apaga uma carga inteira). Antes de apagar o sistema mostra a contagem exata e guarda uma cópia: <b>↶ Desfazer última exclusão</b> restaura a lista exatamente como estava.</li>
+<li><b>Corrigir endereço → Entrada manual:</b> cole a coordenada (<code>-17.21572, -46.88631</code>, <code>lat;lon</code>) ou um link do Google Maps; <b>Abrir no Google Maps</b> já busca o endereço na cidade de Ajustes → Região; <b>Marcar no mapa</b> abre um mapa (Ruas/Satélite) para clicar no ponto exato. Fora do raio da cidade configurada, a coordenada é recusada.</li>
+<li><b>Memória de endereços da cidade:</b> toda correção manual (ou da IA com confiança alta) fica guardada por cidade <b>só na parte protegida de passageiros</b> (login Google + permissão pax), sem nome, matrícula ou CPF. Na próxima importação o endereço igual é resolvido na hora. Trocar a cidade em Ajustes passa a usar a memória da nova cidade.</li>
+<li><b>Bairros:</b> Base → Alertas mostra grafias parecidas (Jd./Jardim, II/2, Santa Lucia/Santa Lúcia, Primavera × Primavera 2) e bairros que divergem da coordenada, da rua ou dos vizinhos. <b>Unificar e corrigir bairros</b>: escolha o bairro oficial e a correção vale em pontos, paradas/linhas e passageiros; os nomes antigos viram sinônimos da cidade e as próximas planilhas já entram corrigidas.</li></ul>
+`},
 {id:'p-planilha',m:'plan',t:'Planilha de endereços e formulário de solicitação',k:'planilha formulario solicitacao enderecos colunas geocodificacao localizar revisar corrigir cep rua numero bairro zona rural cidade',at:['dlg:planilha de enderecos','dlg:localizando enderecos','dlg:revisar enderecos','dlg:corrigir endereco','dlg:buscar endereco','h:recebeu uma planilha'],b:`
 <ol><li><b>Importar</b> → escolha a planilha. O assistente acha a linha de cabeçalho sozinho (mesmo com título acima, como no formulário).</li>
 <li>Confira as colunas: <b>Colaborador</b>, <b>Matrícula</b>, <b>Endereço completo</b> (ou rua, número, bairro e CEP separados), cidade, referência e, se houver, “Separar rotas por” (turno, rota).</li>
@@ -10730,7 +10946,7 @@ function routeMenu(ev){const r=cur();const go=i=>{S.cur=i;SEL.stop=null;SEL.leg=
 function addRoute(r){if(MOD!=='plan')setMod('plan');S.routes.push(r);S.cur=S.routes.length-1;SEL.stop=null;changed({fit:true});setTab('stops');}
 async function traceAll(){const list=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked!==false),keep=cur();for(const r of list){showProgress('Traçando '+(list.indexOf(r)+1)+'/'+list.length+': '+r.name);await runRecalc(r,!r.calc||isStale(r));}hideProgress();if(keep&&S.routes.includes(keep))S.cur=S.routes.indexOf(keep);renderAll();toast(list.length+' rota(s) traçada(s).','ok');}
 const selectedExport=()=>{const boxes=qsa('[data-exp]');if(!boxes.length)return[...S.routes];const sel=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked);if(!sel.length)toast('Marque ao menos uma rota na lista.','warn');return sel;};
-const ACT={...PAX_ACT,...AI_ACT,...MOTOR_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
+const ACT={...PAX_ACT,...GEO_ACT,...BX_ACT,...AI_ACT,...MOTOR_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
  mod:el=>setMod(el.dataset.m),
  board:()=>{if(MOD!=='base')setMod('base');BOARD_ON=!BOARD_ON;renderBoard();},boardCsv:()=>boardCsv(),boardPrint:()=>{document.body.classList.add('bdprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('bdprint'),500);},100);},
  catNetFit:()=>{LY.temp?.clearLayers();NET_ACT.netFit();},
