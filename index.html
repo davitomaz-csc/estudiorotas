@@ -1148,7 +1148,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.6.0';
+const APP_VERSION='3.6.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1446,7 +1446,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.6.0';
+const APP_VERSION='3.6.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1759,14 +1759,19 @@ function decodeFlexPoly(enc){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop
  while(i<s.length){la+=sv();lo+=sv();if(d3)sv();out.push([la/f,lo/f]);}return out;}
 const COM_PROVS=['here','tomtom'],COM_NM={here:'HERE',tomtom:'TomTom'};
 const comOn=()=>typeof geoSrvOn==='function'&&geoSrvOn()&&COM_PROVS.some(p=>PROV.com?.[p]!==false&&!geoFechado(p));
-/* locs = pontos no formato do Valhalla (break/break_through/through); devolve um trecho por par de paradas, ou null (sem login, cota fechada, sem rota — quem chama segue no roteador padrão) */
-async function comRoute(locs,pref){if(typeof geoSrvOn!=='function'||!geoSrvOn())return null;await geoCotasLoad();
- const L=locs.map((l,i)=>({lat:+(+l.lat).toFixed(6),lon:+(+l.lon).toFixed(6),type:i&&i<locs.length-1&&l.type==='through'?'through':'break'}));
+/* locs = pontos no formato do Valhalla (break/break_through/through, heading, disp = lado da porta); devolve um trecho por par de paradas, ou null (sem login, cota fechada, sem rota — quem chama segue no roteador padrão).
+ 3.6.1: leva as cercas da rota (opts.rid), meia-volta e estrada de terra; o HERE respeita tudo, o TomTom cercas, direção de saída e terra */
+const COM_NOTE={here:'Base comercial (HERE — ônibus): cercas, meia-volta e lado da porta ativos · fora da base OSM.',tomtom:'Base comercial (TomTom — ônibus): cercas e direção de saída ativos · fora da base OSM.'};
+async function comRoute(locs,pref,opts={}){if(typeof geoSrvOn!=='function'||!geoSrvOn())return null;await geoCotasLoad();
+ const L=locs.map((l,i)=>{const o={lat:+(+l.lat).toFixed(6),lon:+(+l.lon).toFixed(6),type:i&&i<locs.length-1&&l.type==='through'?'through':'break'};if(l.heading!=null&&isFinite(+l.heading))o.heading=((Math.round(+l.heading)%360)+360)%360;if(l.disp&&validLL(l.disp))o.disp={lat:+(+l.disp.lat).toFixed(6),lon:+(+l.disp.lon).toFixed(6)};return o;});
  if(L.length<2||L.length>25||!L.every(validLL))return null;const nb=L.filter(l=>l.type==='break').length-1;
+ /* anel com mais de 1.000 vértices vai como a caixa dele (o servidor recusa anel maior; a caixa só evita mais, nunca menos) */
+ const box=g=>{const x=g.map(c=>c[0]),y=g.map(c=>c[1]),w=Math.min(...x),e=Math.max(...x),s=Math.min(...y),n=Math.max(...y);return[[w,s],[e,s],[e,n],[w,n],[w,s]];};
+ const fences=activeFences(opts.rid).map(f=>f.ring.length>1000?box(f.ring):f.ring).slice(0,20),q={acao:'rota-buscar',locs:L,noUturn:S.cfg.noUturn!==false,unpaved:!!S.cfg.unpaved};if(fences.length)q.fences=fences;
  for(const p of pref?[pref]:COM_PROVS){if(!pref&&(PROV.com?.[p]===false||geoFechado(p)))continue;
-  let j;try{j=await livePost({acao:'rota-buscar',prov:p,locs:L});}catch{continue;}
+  let j;try{j=await livePost({...q,prov:p});}catch{continue;}
   if(j?.cota)geoCotaSet(j.cota);if(j&&!j.skip&&(j.ok||j.noRoute))useAdd('com_'+p,1);if(!j?.ok||j.skip)continue;   // skip cota/chave/sem-chave → próximo provedor
-  const note='Traçado pela base comercial ('+COM_NM[p]+' — ônibus): fora da base OSM. Confira em campo se necessário.';let out;
+  const rx=j.relax||[],note=COM_NOTE[p]+(rx.includes('bbox')?' Cercas aproximadas por retângulo.':'')+(rx.includes('hints')?' Sem controle de direção e lado da porta neste trecho (o HERE recusou as dicas).':'');let out;
   try{out=(j.legs||[]).map(g=>({km:+g.km||0,min:+g.min||0,geom:g.enc==='flex'?decodeFlexPoly(g.shape):(g.pts||[]).map(c=>[+c[0],+c[1]]),src:p,via:p,note}));}catch{continue;}
   if(out.length===nb&&out.every(g=>g.geom.length>=2))return out;}
  return null;}
@@ -1804,7 +1809,7 @@ function openProviders(){const st=provState();
   <label class="field"><span><b>1. Servidor próprio</b> (Valhalla do kit) — endereço</span><div class="row" style="flex-wrap:nowrap"><input id="pvOwn" placeholder="ex.: https://rotas.suaempresa.com.br/valhalla" value="${esc(PROV.own.url||'')}" style="flex:1"><button class="sm" data-act="pvTest" data-k="own">Testar</button></div></label>
   ${OWN_AUTO&&!cleanUrl(PROV.own.url)?`<p class="small ok-t">Detectado automaticamente: ${esc(OWN_AUTO)}</p>`:''}<label class="check"><input type="checkbox" id="pvOwnOn" ${PROV.own.on!==false?'checked':''}> Usar o servidor próprio</label>
   <label class="check"><input type="checkbox" id="pvFg" ${PROV.fossgis.on!==false?'checked':''}> <span><b>2. FOSSGIS público</b> — piloto e reserva. Limite de 1 consulta por segundo, sem garantia e com uso comercial restrito (<a href="https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/" target="_blank" rel="noopener">termos</a>).</span></label>
-  <p style="margin:8px 0 2px"><b>3. Base comercial — HERE e TomTom (ônibus, servidor @37)</b> <span class="small muted">— reserva automática quando o OpenStreetMap não acha caminho ou o roteador está fora do ar, e por trecho (clique direito no trecho). Conta na mesma cota da busca de endereços (corte de 90%).</span></p>
+  <p style="margin:8px 0 2px"><b>3. Base comercial — HERE e TomTom (ônibus, servidor @37)</b> <span class="small muted">— reserva automática quando o OpenStreetMap não acha caminho ou o roteador está fora do ar, e por trecho (clique direito no trecho). Respeita as cercas, a estrada de terra e a direção de saída; o HERE também evita meia-volta e atende o lado da porta. Conta na mesma cota da busca de endereços (corte de 90%).</span></p>
   <label class="check" style="margin-left:24px"><input type="checkbox" id="pvComHere" ${PROV.com?.here!==false?'checked':''}> <span>Usar HERE Routing (ônibus) ${comSelo('here')}</span></label>
   <label class="check" style="margin-left:24px"><input type="checkbox" id="pvComTt" ${PROV.com?.tomtom!==false?'checked':''}> <span>Usar TomTom Routing (ônibus) ${comSelo('tomtom')}</span></label>
   <p class="small" style="margin:0 0 4px 24px"><button class="sm" data-act="config" data-t="buscas">Gerenciar chaves em Buscas e Cotas</button> <button class="sm" data-act="pvTest" data-k="com_here">Testar HERE</button> <button class="sm" data-act="pvTest" data-k="com_tomtom">Testar TomTom</button></p>
@@ -1970,10 +1975,10 @@ const DOWN={valhalla:0,osrm:0};let DOWN_WARNED=0;
 function markDown(kind,e){if(!e?.status&&/rede|esgotado|bloqueado|inválida|servidor/.test(String(e?.message))){DOWN[kind]=Date.now()+60000;renderProvDot();if(Date.now()-DOWN_WARNED>30000){DOWN_WARNED=Date.now();toast('Sem conexão com o servidor de rotas'+(kind==='osrm'?' alternativo (OSRM)':'')+'.'+(kind!=='osrm'&&gaOn('route')?' Usando a reserva Geoapify (sem cercas e sem controle de meia-volta) até o servidor voltar.':' Trechos sem caminho ficam em vermelho (linha reta). Clique em Recalcular quando a internet voltar.'),'bad',9000);}}}
 function checkDown(kind){if(Date.now()<DOWN[kind])throw new Error('servidor '+kind+' sem conexão');}
 /* (3.6.0: base comercial como motor principal, se ligada) → servidor próprio → FOSSGIS → (fora do ar) base comercial HERE/TomTom → reserva Geoapify */
-async function valhallaRoute(locs,rid){const pri=!!PROV.com?.primary&&comOn();if(pri){const cl=await comRoute(locs);if(cl)return cl;}const body={locations:locs.map(vLoc),costing:'bus',costing_options:{bus:valhallaCosting()},units:'kilometers',directions_type:'maneuvers'};const rings=activeFences(rid).map(f=>f.ring);if(rings.length)body.exclude_polygons=rings;
+async function valhallaRoute(locs,rid){const pri=!!PROV.com?.primary&&comOn();if(pri){const cl=await comRoute(locs,null,{rid});if(cl)return cl;}const body={locations:locs.map(vLoc),costing:'bus',costing_options:{bus:valhallaCosting()},units:'kilometers',directions_type:'maneuvers'};const rings=activeFences(rid).map(f=>f.ring);if(rings.length)body.exclude_polygons=rings;
  if(Date.now()>=DOWN.valhalla&&vhList().length){let j=null;try{j=await vhFetch('/route',body);}catch(e){if(e.status&&body.locations.some(l=>l.search_filter)){body.locations.forEach(l=>delete l.search_filter);j=await vhFetch('/route',body);}else if(e.status)throw e;else markDown('valhalla',e);}
   if(j){if(!j.trip?.legs)throw new Error('resposta sem trajeto');return j.trip.legs.map(l=>{const g=decodePoly(l.shape,6),rb=[];/* 26 = entra na rotatória (o arco inteiro), 27 = sai */for(const m of l.maneuvers||[]){if(m.type===26)for(let i=m.begin_shape_index;i<=Math.min(m.end_shape_index??m.begin_shape_index,g.length-1);i++)rb.push(g[i]);else if(m.type===27&&g[m.begin_shape_index])rb.push(g[m.begin_shape_index]);}return{km:l.summary.length,min:l.summary.time/60,geom:g,...(rb.length?{rb}:{})};});}}
- if(!pri&&comOn()){const cl=await comRoute(locs);if(cl)return cl;}
+ if(!pri&&comOn()){const cl=await comRoute(locs,null,{rid});if(cl)return cl;}
  if(gaOn('route'))return gaRoute(locs,'bus');
  throw new Error('servidor de rotas sem conexão');}
 async function osrmRoute(pts){checkDown('osrm');let err,net=0;for(const h of OSRM_HOSTS){try{const url=h+'/route/v1/driving/'+pts.map(p=>(+p.lon).toFixed(6)+','+(+p.lat).toFixed(6)).join(';')+'?overview=full&geometries=geojson&continue_straight=true';const j=await queued('osrm',450,()=>fetchJSON(url));useAdd('osrm');const r=j.routes?.[0];if(!r)throw new Error(j.code||'sem rota');return{km:r.distance/1000,min:r.duration/60,geom:r.geometry.coordinates.map(c=>[c[1],c[0]])};}catch(e){err=e;if(!e.status)net++;}}if(net===OSRM_HOSTS.length)markDown('osrm',err);throw err||new Error('OSRM indisponível');}
@@ -1991,8 +1996,11 @@ async function fallbackLeg(s,err){const inF=pointFence(s.a,s.rid)||pointFence(s.
  if(S.cfg.fallbackOsrm&&!inF){try{const r=await osrmRoute([s.a,...s.vias.map(A2P),s.b]);return{...r,src:'osrm',warn:'Roteador alternativo (carro, sem cercas): '+why};}catch{}}return straightLeg(s,why);}
 const nVia=s=>s.vias.length+(s.auto?.length||0);
 /* um trecho pela base comercial (com os desvios como passagem), guardado em LEG_CACHE para não gastar cota de novo nesta sessão; null = sem login, cota fechada ou sem rota */
-async function comLeg(s){if(!comOn())return null;const ck='COM|'+plainCK(s);let r=LEG_CACHE.get(ck);if(r)return {...r};
- const cl=await comRoute([{lat:s.a.lat,lon:s.a.lon},...s.vias.map(v=>({lat:v[0],lon:v[1],type:'through'})),{lat:s.b.lat,lon:s.b.lon}]);if(cl?.length!==1)return null;LEG_CACHE.set(ck,cl[0]);return {...cl[0]};}
+async function comLeg(s){if(!comOn())return null;const h=NO_UTURN()&&!s.noHead&&s.h!=null?Math.round(s.h):null,ck='COM|'+plainCK(s)+(h!=null?'#h'+hb(h):'');let r=LEG_CACHE.get(ck);if(r)return {...r};
+ const cl=await comRoute([{lat:s.a.lat,lon:s.a.lon,heading:h},...s.vias.map(v=>({lat:v[0],lon:v[1],type:'through'})),{lat:s.b.lat,lon:s.b.lon}],null,{rid:s.rid});if(cl?.length!==1)return null;LEG_CACHE.set(ck,cl[0]);return {...cl[0]};}
+/* 3.6.1: trecho traçado por roteador que conhece as vias (Valhalla ou base comercial) — entra na detecção e no reparo de meia-volta e no lado da porta */
+const isRoutedSrc=src=>src==='router'||src==='here'||src==='tomtom';
+const isComSrc=src=>src==='here'||src==='tomtom';
 function plainCK(s){return legCK(s.a,s.vias,s.b)+rfSig(s.rid);}
 /* ---------- sem meia-volta: direção de chegada/saída e detecção de retorno ---------- */
 const NO_UTURN=()=>S.cfg.noUturn!==false&&S.cfg.engine==='valhalla';
@@ -2053,7 +2061,7 @@ function narrowU(x,y){const far=(g,tail)=>{const P=densify(geomEnd(g,110,tail).m
  const A=far(x.geom,true),D=far(y.geom,false);if(A.length<2||!D.length)return true;for(const q of D)for(let k=1;k<A.length;k++)if(segProj(q[0],q[1],A[k-1][0],A[k-1][1],A[k][0],A[k][1]).d<=22)return true;return false;}
 const turnBetween=(x,y)=>{if(!x?.geom||!y?.geom)return false;const rbs=[...(x.rb||[]),...(y.rb||[])];if(rbs.length&&rbs.some(p=>distM(A2P(p),A2P(y.geom[0]))<120))return false;const a=arrBear(x),d=depBear(y);if(a!=null&&d!=null&&angDiff(a,d)>150&&narrowU(x,y))return true;return hasReversal([...geomEnd(x.geom,80,true),...geomEnd(y.geom,80,false).slice(1)],rbs);};
 function stopTurn(res,p,r){if(p<0||!res[p]||!r||res[p].src==='manual'||res[p].src==='reta')return false;return turnBetween(res[p],r);}
-function legBad(res,prevOf,i){const r=res[i];if(!r||r.src!=='router'||r.uturnOk)return 0;if(r.noHead)return 3;if(hasReversal(r.geom,r.rb))return 2;return stopTurn(res,prevOf[i],r)?1:0;}
+function legBad(res,prevOf,i){const r=res[i];if(!r||!isRoutedSrc(r.src)||r.uturnOk)return 0;if(r.noHead)return 3;if(hasReversal(r.geom,r.rb))return 2;return stopTurn(res,prevOf[i],r)?1:0;}
 const startLoc=s=>({lat:s.a.lat,lon:s.a.lon,type:'break',stop:s.a.kind==='stop',heading:!s.noHead&&s.h!=null?Math.round(s.h):null});
 const viaLocs=s=>s.vias.map(v=>({lat:v[0],lon:v[1],type:'through',heading:v[2]??null}));
 async function routeLocs(locs,rid){try{return await valhallaRoute(locs,rid);}catch(e){if(!e.status)throw e;return null;}}
@@ -2069,18 +2077,19 @@ async function routeFlip(sp,si){const free=await routeAlone({...si,h:null,noHead
  if(!rp){const legs=await routeLocs([startLoc(sp),...viaLocs(sp),{lat:sp.b.lat,lon:sp.b.lon,type:'break',stop:sp.b.kind==='stop',heading:Math.round(hd)}],sp.rid);if(!legs||legs.length!==1)return null;rp={...legs[0],src:legs[0].src||'router',net:false};LEG_CACHE.set(ck,rp);}
  const h2=arrBear(rp);if(h2==null)return null;const x=await routeAlone({...si,h:h2,noHead:false,auto:null},true);if(!x)return null;return{rs:[{...rp},x.r],cks:[ck,x.ck]};}
 /* depois de mudar a chegada no ponto, o trecho seguinte sai na nova direção */
-async function realignNext(specs,res,prevOf,i,depth=0){const n=prevOf.indexOf(i);if(depth>8||n<0||!res[n]||res[n].src!=='router'||specs[n].manual)return;const s=specs[n],h=arrBear(res[i]);if(h==null||(s.h!=null&&angDiff(h,s.h)<=20&&!stopTurn(res,i,res[n])))return;s.h=h;s.noHead=false;
+async function realignNext(specs,res,prevOf,i,depth=0){const n=prevOf.indexOf(i);if(depth>8||n<0||!res[n]||!isRoutedSrc(res[n].src)||specs[n].manual)return;const s=specs[n],h=arrBear(res[i]);if(h==null||(s.h!=null&&angDiff(h,s.h)<=20&&!stopTurn(res,i,res[n])))return;s.h=h;s.noHead=false;
  const x=(s.auto?.length&&await routeAlone(s,false))||await routeAlone(s,true);if(!x)return;const was=arrBear(res[n]);res[n]=x.r;s.ck=x.ck;s.auto=x.auto;const now=arrBear(x.r);
  if(was==null||now==null||angDiff(was,now)>20)await realignNext(specs,res,prevOf,n,depth+1);}
-async function repairUturns(specs,res,prevOf){let budget=40;
+async function repairUturns(specs,res,prevOf){let budget=40,comB=8;   // comB: no máximo 8 reparos em trecho comercial (protege a cota HERE/TomTom)
  for(let pass=0;pass<3&&budget>0;pass++){let bad=0,fixed=0;
   for(let i=0;i<specs.length&&budget>0;i++){const why=legBad(res,prevOf,i);if(!why||specs[i].manual)continue;const s=specs[i],p=prevOf[i],ut=s.a.stop?.uturn||'';let ok=false;
    if(ut==='allow'||(ut!=='avoid'&&INTEL_RET.some(x=>distM(x,s.a)<=40))){markUturnOk(res,specs,i,null,'allow');continue;}
     /* 2.12.9: rua sem saída (não há como seguir em frente, ou o trecho vai ao fim da rua e volta pelo ponto): o retorno é na própria via */
-    if(ut!=='avoid'&&(why===3||(why===2&&deadEndTurn(res[i],s.a)))){markUturnOk(res,specs,i,null,'semsaida');continue;}bad++;let costly=null,tried=false;
+    if(ut!=='avoid'&&(why===3||(why===2&&deadEndTurn(res[i],s.a)))){markUturnOk(res,specs,i,null,'semsaida');continue;}
+   if(isComSrc(res[i].src)||(p>=0&&isComSrc(res[p]?.src))){if(comB<=0)continue;comB--;}bad++;let costly=null,tried=false;
    if(!ROUTE_QUIET&&typeof showProgress==='function')showProgress('Evitando retorno (meia-volta) em “'+(s.a.name||'ponto')+'”…');
    if(why===2&&s.auto?.length){budget--;const x=await routeAlone(s,true);if(x&&!hasReversal(x.r.geom,x.r.rb)&&!stopTurn(res,p,x.r)){res[i]=x.r;s.ck=x.ck;s.auto=null;ok=true;}}
-   if(!ok&&p>=0&&res[p]&&res[p].src==='router'&&!specs[p].manual){const sp=specs[p],before=res[p].km+res[i].km,cands=[];
+   if(!ok&&p>=0&&res[p]&&isRoutedSrc(res[p].src)&&!specs[p].manual){const sp=specs[p],before=res[p].km+res[i].km,cands=[];
     const valid=rs=>!hasReversal(rs[0].geom,rs[0].rb)&&!hasReversal(rs[1].geom,rs[1].rb)&&!stopTurn(res,prevOf[p],rs[0])&&!turnBetween(rs[0],rs[1])&&rs[0].km+rs[1].km<=before*2+2;
     /* (a) chegar no sentido da saída; (b) passar pelo ponto sem retorno, ampliando o encosto se preciso — fica o mais curto */
     budget-=3;const f=await routeFlip(sp,s);if(f&&valid(f.rs))cands.push(f);
@@ -2127,7 +2136,7 @@ async function computeLegs(specs,progress){const res=new Array(specs.length).fil
   if(r.src==='router'&&follows(r.geom,ex.coords)>=0.75){r.exec=true;r.net=false;r.label=ex.label;r.lineId=ex.lineId;}
   else if(r.src==='reta'||(r.src==='osrm'&&ex.km<=r.km*1.35+0.15)){const rk=r.src==='reta'?null:r.km,sp=rk&&r.min>0?clamp(rk/(r.min/60),12,45):22;res[i]={km:ex.km,min:ex.km/sp*60,geom:ex.coords,src:'base',label:ex.label,lineId:ex.lineId,arrH:ex.arrH,depH:ex.depH,alt:{km:r.km,src:r.src}};}}
  /* alerta de meia-volta que sobrou: no ponto (chegada × saída) ou no meio do trecho (volta pela mesma rua) */
- for(let i=0;i<specs.length;i++){const r=res[i];if(!r)continue;if(r.uturnOk){r.fence=fenceHits(r.geom,specs[i].rid);continue;}const s=specs[i],p=prevOf[i];if(!r.uturn&&(r.src==='router'||r.src==='osrm')&&hasReversal(r.geom,r.rb)){r.uturn=true;r.warn=r.warn||'Meia-volta no meio do trecho (volta pela mesma rua). Não houve caminho sem retorno: reposicione o ponto, mude a ordem ou desenhe o trecho.';}
+ for(let i=0;i<specs.length;i++){const r=res[i];if(!r)continue;if(r.uturnOk){r.fence=fenceHits(r.geom,specs[i].rid);continue;}const s=specs[i],p=prevOf[i];if(!r.uturn&&(isRoutedSrc(r.src)||r.src==='osrm')&&hasReversal(r.geom,r.rb)){r.uturn=true;r.warn=r.warn||'Meia-volta no meio do trecho (volta pela mesma rua). Não houve caminho sem retorno: reposicione o ponto, mude a ordem ou desenhe o trecho.';}
   if(!r.uturn&&p>=0&&res[p]&&r.src!=='manual'&&res[p].src!=='manual'&&r.src!=='fixo'&&res[p].src!=='fixo'&&r.src!=='reta'&&res[p].src!=='reta'){if(turnBetween(res[p],r)){r.uturn=true;r.warn=r.warn||'Meia-volta no ponto “'+(s.a.name||'')+'”: não houve caminho sem retorno, nem atendendo a parada pela via a até 150 m. Reposicione o ponto ou mude a ordem.';}}
   r.fence=fenceHits(r.geom,s.rid);}
  return res;}
@@ -2446,14 +2455,17 @@ function doorCount(stop,g){if(!stop||!g||g.length<2)return null;const end=g[g.le
 const paxSig=r=>hashStr(r.stops.map(s=>(s.pax||[]).filter(validLL).map(p=>(+p.lat).toFixed(4)+','+(+p.lon).toFixed(4)).join(';')).join('|'));
 async function routeDoor(sp,sn,disp){const ck='D'+pk(disp)+'|'+plainCK(sp)+(sp.h!=null&&!sp.noHead?'#h'+hb(sp.h):'')+(sn?'|'+plainCK(sn):'');let c0=LEG_CACHE.get(ck+'#0'),c1=sn?LEG_CACHE.get(ck+'#1'):null;
  if(!c0||(sn&&!c1)){const locs=[startLoc(sp),...viaLocs(sp),{lat:sp.b.lat,lon:sp.b.lon,type:'break',stop:true,disp}];if(sn)locs.push(...viaLocs(sn),{lat:sn.b.lat,lon:sn.b.lon,type:'break',stop:sn.b.kind==='stop'});
-  const legs=await routeLocs(locs,sp.rid);if(!legs||legs.length!==(sn?2:1)||legs.some(l=>l.via))return null;c0={...legs[0],src:'router',net:false};LEG_CACHE.set(ck+'#0',c0);if(sn){c1={...legs[1],src:'router',net:false};LEG_CACHE.set(ck+'#1',c1);}}
+  /* 3.6.1: Valhalla (preferred_side) e HERE (sideOfStreetHint) controlam o lado; Geoapify e TomTom não */
+  const legs=await routeLocs(locs,sp.rid);if(!legs||legs.length!==(sn?2:1)||legs.some(l=>l.via==='geoapify'))return null;if(legs.some(l=>l.via==='tomtom'))return{tt:true};
+  c0={...legs[0],src:legs[0].src||'router',net:false};LEG_CACHE.set(ck+'#0',c0);if(sn){c1={...legs[1],src:legs[1].src||'router',net:false};LEG_CACHE.set(ck+'#1',c1);}}
  return{rs:sn?[{...c0},{...c1}]:[{...c0}],cks:[ck+'#0',ck+'#1']};}
 async function doorSidePass(specs,res,prevOf){let budget=14;const lim=doorLim();
- for(let i=0;i<specs.length;i++){const s=specs[i],r=res[i];if(!r||r.src!=='router'||r.via||s.manual||s.b.kind!=='stop'||!s.b.stop)continue;
+ for(let i=0;i<specs.length;i++){const s=specs[i],r=res[i];if(!r||!isRoutedSrc(r.src)||r.via==='geoapify'||s.manual||s.b.kind!=='stop'||!s.b.stop)continue;
   const n=prevOf.indexOf(i),rn=n>=0?res[n]:null;const c=doorCount(s.b.stop,r.geom);if(!c)continue;r.door={l:c.l,r:c.r};if(c.l<=c.r||!lim||budget<=0)continue;
-  if(n>=0&&(!rn||rn.src!=='router'||specs[n].manual)){r.door.why='trecho seguinte manual';continue;}
+  if(n>=0&&(!rn||!isRoutedSrc(rn.src)||specs[n].manual)){r.door.why='trecho seguinte manual';continue;}
   budget--;if(!ROUTE_QUIET&&typeof showProgress==='function')showProgress('Lado da porta em “'+(s.b.name||'ponto')+'”…');
   let x=null;try{x=await routeDoor(s,n>=0?specs[n]:null,c.disp);}catch(e){if(!e.status)break;}
+  if(x?.tt){r.door.why='TomTom não controla o lado da porta; use HERE ou Valhalla';continue;}
   if(!x){r.door.why='sem caminho pelo outro lado';continue;}
   const before=r.km+(rn?rn.km:0),after=x.rs[0].km+(x.rs[1]?x.rs[1].km:0),extra=after-before;
   const okG=!hasReversal(x.rs[0].geom)&&(!x.rs[1]||(!hasReversal(x.rs[1].geom)&&!turnBetween(x.rs[0],x.rs[1])))&&!stopTurn(res,prevOf[i],x.rs[0]);const c2=doorCount(s.b.stop,x.rs[0].geom);
@@ -8239,7 +8251,7 @@ async function addVia(key,grab,drop){const r=cur();if(!r)return;const E0=r.legs[
   pushUndo('Desvio no trecho');noteDrag(r,key,drop);const nv=[+drop.lat.toFixed(6),+drop.lng.toFixed(6)];vias.splice(at,0,nv);vias=await viaHeading(r,key,vias,at,leg,grab,drop)||vias;r.legs[key]={...E0,vias,manual:undefined};delete r.legs[key].manual;delete r.legs[key].fix;delete r.legs[key].guide;delete r.legs[key].noLearn;SEL.leg=key;DRAG_CHK={rid:r.id,key,lat:+grab.lat,lon:+grab.lng,dlat:+drop.lat,dlon:+drop.lng};intelVia(r,key);changed({recalc:true,force:true});toast('Desvio criado. O trecho foi recalculado passando por esse ponto — a numeração das paradas não muda.','ok',4500);}
 async function moveVia(key,vi,ll){const r=cur(),E=r?.legs[key];if(!E?.vias?.[vi])return;pushUndo('Mover desvio');noteDrag(r,key,ll);const nv=[+ll.lat.toFixed(6),+ll.lng.toFixed(6)];let vias=[...E.vias],at=vi;vias[vi]=nv;if(E.guide){vias=[nv];at=0;}E.vias=await viaHeading(r,key,vias,at,(r.calc?.legs||[]).find(l=>l.key===key),ll,ll)||vias;delete E.guide;intelVia(r,key);changed({recalc:true,force:true});}
 function removeVia(key,vi){const r=cur(),E=r?.legs[key];if(!E?.vias)return;pushUndo('Remover desvio');E.vias.splice(vi,1);if(!E.vias.length)delete E.vias;intelVia(r,key);cleanLeg(r,key);changed({recalc:true,force:true});}
-function cleanLeg(r,key){const E=r.legs[key];if(E&&!E.vias?.length&&!E.manual?.length&&!E.noBase&&!E.speed&&!E.noLearn)delete r.legs[key];}
+function cleanLeg(r,key){const E=r.legs[key];if(E&&!E.vias?.length&&!E.manual?.length&&!E.noBase&&!E.speed&&!E.noLearn&&!E.com)delete r.legs[key];}
 const VIA_CLEAR=450,VIA_NEAR=120;
 let DRAG_CHK=null;
 /* sentido do desvio: testa a direção do trecho no ponto arrastado, a contrária, livre e todos os desvios livres — fica a que não faz meia-volta/bate-volta, não volta à via abandonada e é mais curta. Devolve as vias (ou null) */
@@ -8306,7 +8318,7 @@ function openGoogleMaps(lat,lon){window.open('https://www.google.com/maps/search
 function openStreetView(lat,lon){window.open('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+(+lat).toFixed(6)+','+(+lon).toFixed(6),'_blank','noopener,noreferrer');}
 const ruaItems=(lat,lon)=>[{label:'🧭 Abrir no Street View',fn:()=>openStreetView(lat,lon)},{label:'🗺 Abrir no Google Maps',fn:()=>openGoogleMaps(lat,lon)}];
 function mapMenu(e){if(READONLY)return;if(MODE.type!=='idle'){finishMode();return;}if(MOD!=='plan'){if(MOD==='base'){const ll=e.latlng;showCtx(e.originalEvent,[{title:ll.lat.toFixed(5)+', '+ll.lng.toFixed(5)},{label:'＋ Novo ponto da Base aqui',fn:()=>catNewPointDlg(ll)},...ruaItems(ll.lat,ll.lng)]);}return;}const r=cur(),ll=e.latlng,p=pt(ll.lat,ll.lng),sel=r?.stops.find(s=>s.id===SEL.stop),pend=r?.stops.filter(s=>s.pending||!validLL(s))||[];const items=[{title:ll.lat.toFixed(5)+', '+ll.lng.toFixed(5)}];
- if(r)items.push({label:'➕ Adicionar ponto aqui',fn:()=>addStopAt(ll)});if(r?.calc){let best=null;for(const l of r.calc.legs){const pr=projectOnLine(p,l.geom);if(pr&&(!best||pr.d<best.d))best={l,d:pr.d};}const k=best&&best.d>8&&best.d<2500?routeLegKeys(r).find(x=>x.key===best.l.key):null;if(k){const sh=n=>n.kind==='stop'?stopNumber(r,n.id):n.kind==='garage'?'G':n.kind==='start'?'O':'D';items.push({label:'↪ Fazer o trecho '+sh(k.a)+' → '+sh(k.b)+' passar por aqui (desvio, não cria ponto)',fn:()=>addVia(k.key,ll,ll)},r.legs[k.key]?.com?{label:'↩ Voltar este trecho para o OSM (Valhalla)',fn:()=>comLegSet(k.key,false)}:{label:'🚌 Traçar este trecho pela base comercial (HERE/TomTom)',fn:()=>comLegSet(k.key,true)});}}if(sel&&!sel.pending)items.push({label:'↔ Mover “'+esc(sel.name)+'” para cá',fn:()=>moveStop(sel.id,ll)});
+ if(r)items.push({label:'➕ Adicionar ponto aqui',fn:()=>addStopAt(ll)});if(r?.calc){let best=null;for(const l of r.calc.legs){const pr=projectOnLine(p,l.geom);if(pr&&(!best||pr.d<best.d))best={l,d:pr.d};}const k=best&&best.d<2500?routeLegKeys(r).find(x=>x.key===best.l.key):null;if(k){const sh=n=>n.kind==='stop'?stopNumber(r,n.id):n.kind==='garage'?'G':n.kind==='start'?'O':'D';if(best.d>8)items.push({label:'↪ Fazer o trecho '+sh(k.a)+' → '+sh(k.b)+' passar por aqui (desvio, não cria ponto)',fn:()=>addVia(k.key,ll,ll)});items.push(r.legs[k.key]?.com?{label:'↩ Voltar este trecho para o OSM (Valhalla)',fn:()=>comLegSet(k.key,false)}:{label:'🚌 Traçar este trecho pela base comercial (HERE/TomTom)',fn:()=>comLegSet(k.key,true)});}}if(sel&&!sel.pending)items.push({label:'↔ Mover “'+esc(sel.name)+'” para cá',fn:()=>moveStop(sel.id,ll)});
  pend.slice(0,6).forEach(s=>items.push({label:'📍 Posicionar pendente: '+esc(s.name),fn:()=>placeStop(s.id,ll)}));
  items.push('-',{title:'Bloquear para o ônibus'},{label:'⛔ Bloquear a via neste ponto (cerca rápida)',fn:()=>addFence({kind:'ponto',ring:circleRing(p,14),name:'Bloqueio'})},{label:'⛔ Bloquear trecho de rua (clicar ao longo)',fn:()=>setMode({type:'block',pts:[[+ll.lat.toFixed(6),+ll.lng.toFixed(6)]]})},{label:'⛔ Desenhar cerca de área',fn:()=>setMode({type:'fence',pts:[[+ll.lat.toFixed(6),+ll.lng.toFixed(6)]]})},'-');
  items.push({label:'🏠 Definir garagem aqui',fn:()=>{S.garage={...S.garage,lat:+ll.lat.toFixed(6),lon:+ll.lng.toFixed(6),confirmed:true};toast('Garagem atualizada para todas as rotas.','ok');changed({recalc:true});}});
@@ -8825,12 +8837,12 @@ const HELP=[
 <li><b>Assistente de dúvidas (IA)</b>: chave opcional para perguntar em texto livre (veja o artigo do assistente).</li>
 <li><b>👤 Usuário</b> (aba Conta): nome, e-mail e matrícula, pedidos ao abrir o Estúdio de Rotas (cada um só pode pertencer a uma pessoa). Aparecem no histórico e nas vistorias. “Trocar de usuário” fica aqui.</li><li><b>📜 Histórico de alterações</b> (aba Conta): quem gravou, quando e o que mudou (pontos, viagens, vistorias, acompanhamentos, rotas do Planejamento…), com filtros por mês, pessoa e tipo.</li></ul>
 <p class="small">Chaves ficam só neste navegador e não vão no backup.</p>`},
-{id:'p-rotacom',m:'plan',t:'Base comercial de ônibus (HERE e TomTom): trecho fora do OpenStreetMap',k:'here tomtom base comercial onibus bus rua nova mapa desatualizado osm openstreetmap fora do mapa roteador reserva motor principal cota 90 trecho roxo clique direito',at:['h:roteador'],go:{act:'providers'},b:`
+{id:'p-rotacom',m:'plan',t:'Base comercial de ônibus (HERE e TomTom): trecho fora do OpenStreetMap',k:'here tomtom cerca meia-volta lado da porta terra base comercial onibus bus rua nova mapa desatualizado osm openstreetmap fora do mapa roteador reserva motor principal cota 90 trecho roxo clique direito',at:['h:roteador'],go:{act:'providers'},b:`
 <p>Em cidade nova ou bairro recente o OpenStreetMap pode não ter a rua. Desde a 3.6.0 o Estúdio pede o trajeto de <b>ônibus</b> ao <b>HERE Routing</b> (1º) e ao <b>TomTom Routing</b> (2º), pelo script do link (@37). A chave fica só no servidor; precisa do <b>login Google</b> com o Planejamento.</p>
 <ul><li><b>Reserva automática</b> (padrão): quando o Valhalla não acha caminho de ônibus, ou o servidor próprio e o FOSSGIS estão fora do ar, o trecho vai à base comercial <b>antes</b> do OSRM (carro) e da linha reta vermelha.</li>
 <li><b>Só um trecho</b>: clique com o botão direito perto do trecho (ou clique nele) → <b>🚌 Traçar este trecho pela base comercial (HERE/TomTom)</b>. Para desfazer: <b>↩ Voltar este trecho para o OSM (Valhalla)</b>. Os dois entram no ↶ Desfazer.</li>
 <li><b>Motor principal</b> (opcional, desligado): Ajustes → Integrações → “Usar base comercial como motor principal”. Ideal para planejar cidade com OSM desatualizado; ao fechar a cota volta sozinho para o Valhalla.</li></ul>
-<p><b>No mapa</b> o trecho comercial fica <b>roxo tracejado</b> com contorno branco, com a dica “Base comercial (HERE/TomTom — ônibus) · fora do OSM” e o item na legenda. Cercas, meia-volta e lado da porta não são controlados pelo HERE/TomTom: <b>confira em campo</b>.</p>
+<p><b>No mapa</b> o trecho comercial fica <b>roxo tracejado</b> com contorno branco, com a dica “Base comercial (HERE/TomTom — ônibus) · fora do OSM” e o item na legenda. Desde a 3.6.1 a base comercial respeita as <b>cercas</b> da rota e evita <b>estrada de terra</b> (se ligado); o <b>HERE</b> também evita <b>meia-volta</b>, sai na direção certa e atende o <b>lado da porta</b>; o <b>TomTom</b> respeita cercas (como retângulos) e a direção de saída, mas não controla o lado da porta — nesse caso o aviso “🚪 atravessam a rua” continua no ponto. A detecção de meia-volta e o aviso do lado da porta valem também para os trechos comerciais. Se o HERE recusar um polígono ou uma dica, ele tenta de novo com a cerca como retângulo ou sem a dica (a nota do trecho avisa). <b>Confira em campo</b> o que estiver fora do OSM.</p>
 <p><b>Cota compartilhada:</b> cada traçado gasta 1 consulta da mesma cota da busca de endereços (Ajustes → Buscas e Cotas). O provedor fecha sozinho ao chegar no corte (padrão <b>90%</b>) ou se recusar a chave, e a ferramenta passa ao próximo. No TomTom a franquia diária (2.500) soma busca de endereços + rotas. Em Integrações, “Testar HERE”/“Testar TomTom” traçam uma rota curta e mostram km, tempo e % da cota.</p>`},
 {id:'g-ia',m:'geral',t:'Assistente de dúvidas (IA)',k:'assistente ia inteligencia artificial chave anthropic claude pergunta modelo custo configurar',at:['h:assistente de duvidas'],go:{act:'providers'},b:`
 <p>A busca da Central de dúvidas funciona sem internet. O assistente é opcional: responde perguntas escritas com suas palavras, a partir deste manual.</p>
@@ -10647,41 +10659,91 @@ function cotas_(u) {
   return json_({ ok: true, provs: Object.keys(GEO_PROVS_).map(function (p) { return cotaEstado_(p); }), admin: !!permDe_(u).admin });
 }
 /* ROTA-COM-INI · 3.6.0 / @37 — roteamento comercial de ônibus (HERE Routing v8 · TomTom Routing v1) pelo mesmo Guardião de Cota da busca de endereços.
-   POST rota-buscar {prov:'here'|'tomtom', locs:[{lat,lon,type:'break'|'through'}] (2 a 25, dentro do Brasil)} → {ok, prov, legs:[{km,min,shape,enc:'flex'} | {km,min,pts:[[lat,lon]],enc:'pts'}], cota}
-   1 rota = 1 consulta no mesmo COTA_<prov> (a franquia gratuita do TomTom soma Search + Routing nos mesmos 2.500/dia). As pontas sempre contam como 'break'. */
+   POST rota-buscar {prov:'here'|'tomtom', locs:[{lat,lon,type:'break'|'through',heading?:0..360,disp?:{lat,lon}}] (2 a 25, dentro do Brasil),
+     fences?:[[[lon,lat],…]] (até 20 anéis GeoJSON), noUturn?, unpaved?} → {ok, prov, legs:[{km,min,shape,enc:'flex'} | {km,min,pts:[[lat,lon]],enc:'pts'}], relax?:['bbox'|'hints'], cota}
+   1 rota = 1 consulta no mesmo COTA_<prov> (a franquia gratuita do TomTom soma Search + Routing nos mesmos 2.500/dia). As pontas sempre contam como 'break'.
+   3.6.1: HERE = cercas (avoid[areas] polygon/bbox), meia-volta (avoid[features]=uTurns), estrada de terra (dirtRoad), direção (course) e lado da porta (sideOfStreetHint);
+   TomTom = cercas (POST avoidAreas.rectangles, até 10), direção de saída (vehicleHeading) e estrada de terra (avoid=unpavedRoads). HTTP 400 do HERE com polígono ou dica: simplifica e tenta de novo na mesma cota. */
+function rotaLLok_(o) { return !!o && geoNum_(o.lat, -34, 6) && geoNum_(o.lon, -75, -33); }
 function rotaLocsOk_(L) {
-  return Array.isArray(L) && L.length >= 2 && L.length <= 25 && L.every(function (l) { return !!l && geoNum_(l.lat, -34, 6) && geoNum_(l.lon, -75, -33) && (l.type === 'break' || l.type === 'through'); });
+  return Array.isArray(L) && L.length >= 2 && L.length <= 25 && L.every(function (l) { return rotaLLok_(l) && (l.type === 'break' || l.type === 'through') && (l.heading == null || geoNum_(l.heading, 0, 360)) && (l.disp == null || rotaLLok_(l.disp)); });
 }
-function rotaUrl_(p, L, k) {
-  const f = function (l) { return (+l.lat).toFixed(6) + ',' + (+l.lon).toFixed(6); }, K = encodeURIComponent(k);
-  if (p === 'here') return 'https://router.hereapi.com/v8/routes?transportMode=bus&return=polyline,summary&origin=' + f(L[0]) + '&destination=' + f(L[L.length - 1]) + L.slice(1, -1).map(function (l) { return '&via=' + f(l) + (l.type === 'through' ? '!passThrough=true' : ''); }).join('') + '&apiKey=' + K;
-  return 'https://api.tomtom.com/routing/1/calculateRoute/' + L.map(f).join(':') + '/json?travelMode=bus&routeType=fastest&traffic=false&routeRepresentation=polyline&key=' + K;
+function rotaFencesOk_(F) {
+  return F == null || (Array.isArray(F) && F.length <= 20 && F.every(function (g) { return Array.isArray(g) && g.length >= 3 && g.length <= 1000 && g.every(function (q) { return Array.isArray(q) && geoNum_(q[0], -75, -33) && geoNum_(q[1], -34, 6); }); }));
+}
+function rotaN6_(v) { return (+v).toFixed(6); }
+/* anel [[lon,lat],…] sem o ponto de fechamento repetido */
+function rotaAnel_(g) { const a = g[0], z = g[g.length - 1]; return g.length > 3 && a[0] === z[0] && a[1] === z[1] ? g.slice(0, -1) : g; }
+function rotaBox_(g) { let w = 180, s = 90, e = -180, n = -90; g.forEach(function (q) { w = Math.min(w, q[0]); e = Math.max(e, q[0]); s = Math.min(s, q[1]); n = Math.max(n, q[1]); }); return [w, s, e, n]; }
+/* HERE avoid[areas]: polígono de 4 a 12 vértices com diâmetro ≥ 45 m (lat,lon), senão caixa (oeste,sul,leste,norte) */
+function rotaArea_(g, soBox) {
+  const v = rotaAnel_(g), b = rotaBox_(v), diam = Math.sqrt(Math.pow((b[2] - b[0]) * 111320 * Math.cos((b[1] + b[3]) / 2 * Math.PI / 180), 2) + Math.pow((b[3] - b[1]) * 110540, 2));
+  if (soBox || v.length < 4 || v.length > 12 || diam < 45) return 'bbox:' + b.map(rotaN6_).join(',');
+  return 'polygon:' + v.map(function (q) { return rotaN6_(q[1]) + ',' + rotaN6_(q[0]); }).join(';');
+}
+/* waypoint do HERE: passagem nunca leva dica; parada/destino = lado da porta (se houver) ou direção; origem = direção */
+function rotaWp_(l, papel, semDica) {
+  const s = rotaN6_(l.lat) + ',' + rotaN6_(l.lon), cur = l.heading == null ? '' : ';course=' + (Math.round(+l.heading) % 360);
+  if (papel === 'via' && l.type === 'through') return s + '!passThrough=true';
+  if (semDica) return s;
+  if (papel !== 'origem' && l.disp) return s + ';sideOfStreetHint=' + rotaN6_(l.disp.lat) + ',' + rotaN6_(l.disp.lon) + ';matchSideOfStreet=always';
+  return s + cur;
+}
+/* → {url, op (opções do UrlFetchApp)}; o = {soBox, semDica} (só o HERE simplifica) */
+function rotaReq_(p, d, k, o) {
+  const L = d.locs, F = d.fences || [], K = encodeURIComponent(k), op = { muteHttpExceptions: true };
+  if (p === 'here') {
+    const fe = []; if (d.noUturn === true) fe.push('uTurns'); if (d.unpaved === true) fe.push('dirtRoad');
+    const monta = function (soBox) {
+      return 'https://router.hereapi.com/v8/routes?transportMode=bus&return=polyline,summary&origin=' + rotaWp_(L[0], 'origem', o.semDica) + '&destination=' + rotaWp_(L[L.length - 1], 'destino', o.semDica)
+        + L.slice(1, -1).map(function (l) { return '&via=' + rotaWp_(l, 'via', o.semDica); }).join('')
+        + (fe.length ? '&avoid%5Bfeatures%5D=' + fe.join(',') : '') + (F.length ? '&avoid%5Bareas%5D=' + F.map(function (g) { return rotaArea_(g, soBox); }).join('%7C') : '') + '&apiKey=' + K;
+    };
+    let url = monta(o.soBox); if (!o.soBox && url.length > 3500) url = monta(true);   // URL longa demais: todas as cercas viram caixa
+    return { url: url, op: op };
+  }
+  const url = 'https://api.tomtom.com/routing/1/calculateRoute/' + L.map(function (l) { return rotaN6_(l.lat) + ',' + rotaN6_(l.lon); }).join(':') + '/json?travelMode=bus&routeType=fastest&traffic=false&routeRepresentation=polyline'
+    + (L[0].heading == null ? '' : '&vehicleHeading=' + (Math.round(+L[0].heading) % 360)) + (d.unpaved === true ? '&avoid=unpavedRoads' : '') + '&key=' + K;
+  if (F.length) {   // cercas: as 10 caixas mais perto dos pontos da rota, no corpo do POST
+    const R = F.map(function (g) { const b = rotaBox_(rotaAnel_(g)), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; return { b: b, d: Math.min.apply(null, L.map(function (l) { return Math.abs(l.lon - cx) + Math.abs(l.lat - cy); })) }; })
+      .sort(function (x, y) { return x.d - y.d; }).slice(0, 10).map(function (x) { return { southWestCorner: { latitude: x.b[1], longitude: x.b[0] }, northEastCorner: { latitude: x.b[3], longitude: x.b[2] } }; });
+    op.method = 'post'; op.contentType = 'application/json'; op.payload = JSON.stringify({ avoidAreas: { rectangles: R } });
+  }
+  return { url: url, op: op };
 }
 function rotaBuscar_(d) {
   const p = String(d.prov || ''); if (p !== 'here' && p !== 'tomtom') return json_({ ok: false, erro: 'provedor de rotas desconhecido' });
-  const L = d.locs; if (!rotaLocsOk_(L)) return json_({ ok: false, erro: 'pontos inválidos: 2 a 25, dentro do Brasil, type break ou through' });
+  const L = d.locs; if (!rotaLocsOk_(L)) return json_({ ok: false, erro: 'pontos inválidos: 2 a 25, dentro do Brasil, type break ou through, heading 0 a 360, disp dentro do Brasil' });
+  if (!rotaFencesOk_(d.fences)) return json_({ ok: false, erro: 'cercas inválidas: até 20 anéis [[lon,lat],…] dentro do Brasil' });
   const c = CacheService.getScriptCache(), k = geoChave_(p), sk = function (s) { return json_({ ok: true, skip: s, cota: cotaEstado_(p) }); };
   const semRota = function () { return json_({ ok: false, noRoute: true, erro: 'sem rota comercial encontrada', cota: cotaEstado_(p) }); };
   if (!k) return sk('sem-chave'); if (c.get('GEOX_' + p)) return sk('chave');
   const ok = cotaReservar_(p, 1); if (ok < 0) return sk('ocupado'); if (!ok) return sk('cota');
-  let r; try { r = UrlFetchApp.fetch(rotaUrl_(p, L, k), { muteHttpExceptions: true }); } catch (x) { return json_({ ok: false, erro: 'falha de rede', cota: cotaEstado_(p) }); }
+  const o = {}, relax = []; let q = rotaReq_(p, d, k, o), r;
+  try {
+    r = UrlFetchApp.fetch(q.url, q.op);
+    /* HTTP 400 por sintaxe estrita (polígono, course, sideOfStreetHint): simplifica e tenta de novo, sem nova reserva de cota */
+    if (p === 'here' && r.getResponseCode() === 400 && q.url.indexOf('polygon:') >= 0) { o.soBox = true; relax.push('bbox'); q = rotaReq_(p, d, k, o); r = UrlFetchApp.fetch(q.url, q.op); }
+    if (p === 'here' && r.getResponseCode() === 400 && /;course=|;sideOfStreetHint=/.test(q.url)) { o.semDica = true; relax.push('hints'); q = rotaReq_(p, d, k, o); r = UrlFetchApp.fetch(q.url, q.op); }
+  } catch (x) { return json_({ ok: false, erro: 'falha de rede', cota: cotaEstado_(p) }); }
   const cod = r.getResponseCode();
   if (cod === 429 || cod === 402) { cotaFechar_(p); return sk('cota'); }
   if (cod === 401 || cod === 403) { c.put('GEOX_' + p, '1', 600); return sk('chave'); }   // chave recusada: não insiste por 10 min
   if (cod === 400 || cod === 404) return semRota();
   if (cod !== 200) return json_({ ok: false, erro: 'HTTP ' + cod, cota: cotaEstado_(p) });
-  let o = null; try { o = JSON.parse(r.getContentText()); } catch (x) { return json_({ ok: false, erro: 'resposta ilegível', cota: cotaEstado_(p) }); }
-  const rt = o && (o.routes || [])[0]; if (!rt) return semRota();
+  let j = null; try { j = JSON.parse(r.getContentText()); } catch (x) { return json_({ ok: false, erro: 'resposta ilegível', cota: cotaEstado_(p) }); }
+  const rt = j && (j.routes || [])[0]; if (!rt) return semRota();
   const brk = []; L.forEach(function (l, i) { if (i === 0 || i === L.length - 1 || l.type !== 'through') brk.push(i); });
   const n6 = function (v) { return Math.round(+v * 1e6) / 1e6; }, legs = [];
   if (p === 'here') (rt.sections || []).forEach(function (s) { const m = s.summary || {}; legs.push({ km: +((m.length || 0) / 1000).toFixed(4), min: +((m.duration || 0) / 60).toFixed(3), shape: String(s.polyline || ''), enc: 'flex' }); });
   else for (let b = 1; b < brk.length; b++) {   // o TomTom devolve 1 trecho por ponto: junta os de passagem, como o gaRoute
     let m = 0, s = 0; const pts = [];
-    for (let j = brk[b - 1]; j < brk[b]; j++) { const g = (rt.legs || [])[j] || {}, sm = g.summary || {}; m += sm.lengthInMeters || 0; s += sm.travelTimeInSeconds || 0; (g.points || []).forEach(function (q, ix) { if (pts.length && ix === 0) return; pts.push([n6(q.latitude), n6(q.longitude)]); }); }
+    for (let i = brk[b - 1]; i < brk[b]; i++) { const g = (rt.legs || [])[i] || {}, sm = g.summary || {}; m += sm.lengthInMeters || 0; s += sm.travelTimeInSeconds || 0; (g.points || []).forEach(function (w, ix) { if (pts.length && ix === 0) return; pts.push([n6(w.latitude), n6(w.longitude)]); }); }
     legs.push({ km: +(m / 1000).toFixed(4), min: +(s / 60).toFixed(3), pts: pts, enc: 'pts' });
   }
   if (legs.length !== brk.length - 1) return json_({ ok: false, erro: 'quantidade de trechos divergente', cota: cotaEstado_(p) });
-  return json_({ ok: true, prov: p, legs: legs, cota: cotaEstado_(p) });
+  const out = { ok: true, prov: p, legs: legs, cota: cotaEstado_(p) }; if (relax.length) out.relax = relax;
+  return json_(out);
 }
 /* ROTA-COM-FIM */
 /* chamado por admin_ (só ADMIN). chaves:{prov:'chave'|''} (ausente = não mexe; '' apaga), cortes:{prov:10..100}, reabrir:[prov]. O histórico registra quem mexeu e em quê, nunca a chave. */
