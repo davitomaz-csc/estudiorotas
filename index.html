@@ -3,6 +3,7 @@
 <title>Estúdio de Rotas by Davi · Paracatu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=KoHo:wght@600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
 <style>
 :root{--brand:#0f3b5f;--brand2:#14507f;--accent:#0e7490;--accent-soft:#e0f2f5;--ok:#15803d;--ok-soft:#e8f6ec;--warn:#b45309;--warn-soft:#fff4e0;--bad:#b91c1c;--bad-soft:#fdecec;--idle:#262b33;--manual:#ea580c;--router:#2563eb;--base:#16a34a;--bg:#eef1f5;--panel:#ffffff;--soft:#f5f7fa;--line:#e2e7ee;--ink:#17212c;--muted:#5f6f80;--shadow:0 6px 24px #0f2a4414;color-scheme:light}
 *{box-sizing:border-box}
@@ -1078,8 +1079,8 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 /* ---- 3.4.0 · horário editável do início/fim no cartão ---- */
 .stop .etm{display:inline-flex;align-items:center;gap:4px}.stop .etm input{width:auto;padding:1px 4px;font:inherit;border:1px solid var(--line,#cfd6de);border-radius:6px;background:#fff}.stop .etm.lk input{border-color:var(--accent);font-weight:600}
 
-/* 3.5.6 — mapa “Limpo”: OSM Alemanha dessaturado só enquanto esta camada está ativa */
-.map-clean .leaflet-tile-pane{filter:saturate(.45) contrast(.96) brightness(1.03)}
+/* 3.6.2 — mapa vetorial (MapLibre) no painel de tiles: abaixo de rotas, cercas e marcadores; nunca recebe clique */
+.leaflet-gl-layer{z-index:0;pointer-events:none}
 /* ---- 3.5.0 · passageiros vigentes: ocupação por viagem e tela Base → Passageiros ---- */
 .pxocc{margin:4px 0 8px;min-width:0}.pxhd{font-size:12px;overflow-wrap:break-word}
 .pxbar{position:relative;height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin:3px 0}
@@ -1148,7 +1149,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.6.1';
+const APP_VERSION='3.6.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1160,7 +1161,7 @@ function mixWhite(hex,f){const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||''));if(!
 const VALHALLA='https://valhalla1.openstreetmap.de';
 const OSRM_HOSTS=['https://router.project-osrm.org','https://routing.openstreetmap.de/routed-car'];
 const NOMINATIM='https://nominatim.openstreetmap.org';
-const CDN={jszip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'};
+const CDN={jszip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',maplibre:'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js',mlLeaflet:'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js'};
 const PARACATU={lat:-17.2215,lon:-46.8745};
 const VIEWBOX='-47.05,-17.05,-46.70,-17.40';
 
@@ -1446,7 +1447,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.6.1';
+const APP_VERSION='3.6.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1458,7 +1459,7 @@ function mixWhite(hex,f){const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||''));if(!
 const VALHALLA='https://valhalla1.openstreetmap.de';
 const OSRM_HOSTS=['https://router.project-osrm.org','https://routing.openstreetmap.de/routed-car'];
 const NOMINATIM='https://nominatim.openstreetmap.org';
-const CDN={jszip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'};
+const CDN={jszip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',maplibre:'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js',mlLeaflet:'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js'};
 const PARACATU={lat:-17.2215,lon:-46.8745};
 const VIEWBOX='-47.05,-17.05,-46.70,-17.40';
 
@@ -2064,17 +2065,19 @@ function stopTurn(res,p,r){if(p<0||!res[p]||!r||res[p].src==='manual'||res[p].sr
 function legBad(res,prevOf,i){const r=res[i];if(!r||!isRoutedSrc(r.src)||r.uturnOk)return 0;if(r.noHead)return 3;if(hasReversal(r.geom,r.rb))return 2;return stopTurn(res,prevOf[i],r)?1:0;}
 const startLoc=s=>({lat:s.a.lat,lon:s.a.lon,type:'break',stop:s.a.kind==='stop',heading:!s.noHead&&s.h!=null?Math.round(s.h):null});
 const viaLocs=s=>s.vias.map(v=>({lat:v[0],lon:v[1],type:'through',heading:v[2]??null}));
-async function routeLocs(locs,rid){try{return await valhallaRoute(locs,rid);}catch(e){if(!e.status)throw e;return null;}}
-async function routeAlone(s,plain){const auto=plain?null:s.auto;const ck=(auto?.length?legCK(s.a,auto.map(v=>[v.lat,v.lon]),s.b)+'#rede'+rfSig(s.rid):plainCK(s))+(s.h!=null&&!s.noHead?'#h'+hb(s.h):'');let r=LEG_CACHE.get(ck);
- if(!r){const legs=await routeLocs([startLoc(s),...viaLocs(s),...(auto||[]).map(v=>({...v,type:'through'})),{lat:s.b.lat,lon:s.b.lon,type:'break',stop:s.b.kind==='stop'}],s.rid);if(!legs||legs.length!==1)return null;r={...legs[0],src:legs[0].src||'router',net:!!auto?.length&&!s.exec};LEG_CACHE.set(ck,r);}
+/* 3.6.2: trecho travado na base comercial (clique direito) — os reparos de meia-volta, a realinhação e o lado da porta refazem pelo HERE/TomTom, nunca pelo Valhalla; se o comercial já falhou neste cálculo (comFail), segue o roteador padrão */
+const comLock=s=>!!s?.com&&!s.comFail&&comOn();
+async function routeLocs(locs,rid,com){if(com)return comRoute(locs,null,{rid});try{return await valhallaRoute(locs,rid);}catch(e){if(!e.status)throw e;return null;}}
+async function routeAlone(s,plain){const auto=plain?null:s.auto,com=comLock(s);const ck=(com?'COM|':'')+(auto?.length?legCK(s.a,auto.map(v=>[v.lat,v.lon]),s.b)+'#rede'+rfSig(s.rid):plainCK(s))+(s.h!=null&&!s.noHead?'#h'+hb(s.h):'');let r=LEG_CACHE.get(ck);
+ if(!r){const legs=await routeLocs([startLoc(s),...viaLocs(s),...(auto||[]).map(v=>({...v,type:'through'})),{lat:s.b.lat,lon:s.b.lon,type:'break',stop:s.b.kind==='stop'}],s.rid,com);if(!legs||legs.length!==1)return null;r={...legs[0],src:legs[0].src||'router',net:!!auto?.length&&!s.exec};LEG_CACHE.set(ck,r);}
  return{r:{...r},ck,auto:auto?.length?auto:null};}
-async function routeJoint(sp,si,rad){const ck='J'+rad+'|'+plainCK(sp)+(sp.h!=null&&!sp.noHead?'#h'+hb(sp.h):'')+'|'+plainCK(si);let c0=LEG_CACHE.get(ck+'#0'),c1=LEG_CACHE.get(ck+'#1');
- if(!c0||!c1){const legs=await routeLocs([startLoc(sp),...viaLocs(sp),{lat:sp.b.lat,lon:sp.b.lon,type:'break_through',stop:sp.b.kind==='stop',rad},...viaLocs(si),{lat:si.b.lat,lon:si.b.lon,type:'break',stop:si.b.kind==='stop'}],sp.rid);if(!legs||legs.length!==2)return null;[c0,c1]=legs.map(l=>({...l,src:l.src||'router',net:false}));LEG_CACHE.set(ck+'#0',c0);LEG_CACHE.set(ck+'#1',c1);}
+async function routeJoint(sp,si,rad){const com=comLock(sp)||comLock(si),ck=(com?'C':'')+'J'+rad+'|'+plainCK(sp)+(sp.h!=null&&!sp.noHead?'#h'+hb(sp.h):'')+'|'+plainCK(si);let c0=LEG_CACHE.get(ck+'#0'),c1=LEG_CACHE.get(ck+'#1');
+ if(!c0||!c1){const legs=await routeLocs([startLoc(sp),...viaLocs(sp),{lat:sp.b.lat,lon:sp.b.lon,type:'break_through',stop:sp.b.kind==='stop',rad},...viaLocs(si),{lat:si.b.lat,lon:si.b.lon,type:'break',stop:si.b.kind==='stop'}],sp.rid,com);if(!legs||legs.length!==2)return null;[c0,c1]=legs.map(l=>({...l,src:l.src||'router',net:false}));LEG_CACHE.set(ck+'#0',c0);LEG_CACHE.set(ck+'#1',c1);}
  return{rs:[{...c0},{...c1}],ck};}
 /* chega ao ponto já no sentido em que vai sair (atende pelo lado certo da rua, sem precisar voltar) */
 async function routeFlip(sp,si){const free=await routeAlone({...si,h:null,noHead:true,auto:null},true);const hd=free?depBear(free.r):null;if(hd==null)return null;
- const ck='F'+hb(hd)+'|'+plainCK(sp)+(sp.h!=null&&!sp.noHead?'#h'+hb(sp.h):'');let rp=LEG_CACHE.get(ck);
- if(!rp){const legs=await routeLocs([startLoc(sp),...viaLocs(sp),{lat:sp.b.lat,lon:sp.b.lon,type:'break',stop:sp.b.kind==='stop',heading:Math.round(hd)}],sp.rid);if(!legs||legs.length!==1)return null;rp={...legs[0],src:legs[0].src||'router',net:false};LEG_CACHE.set(ck,rp);}
+ const com=comLock(sp),ck=(com?'C':'')+'F'+hb(hd)+'|'+plainCK(sp)+(sp.h!=null&&!sp.noHead?'#h'+hb(sp.h):'');let rp=LEG_CACHE.get(ck);
+ if(!rp){const legs=await routeLocs([startLoc(sp),...viaLocs(sp),{lat:sp.b.lat,lon:sp.b.lon,type:'break',stop:sp.b.kind==='stop',heading:Math.round(hd)}],sp.rid,com);if(!legs||legs.length!==1)return null;rp={...legs[0],src:legs[0].src||'router',net:false};LEG_CACHE.set(ck,rp);}
  const h2=arrBear(rp);if(h2==null)return null;const x=await routeAlone({...si,h:h2,noHead:false,auto:null},true);if(!x)return null;return{rs:[{...rp},x.r],cks:[ck,x.ck]};}
 /* depois de mudar a chegada no ponto, o trecho seguinte sai na nova direção */
 async function realignNext(specs,res,prevOf,i,depth=0){const n=prevOf.indexOf(i);if(depth>8||n<0||!res[n]||!isRoutedSrc(res[n].src)||specs[n].manual)return;const s=specs[n],h=arrBear(res[i]);if(h==null||(s.h!=null&&angDiff(h,s.h)<=20&&!stopTurn(res,i,res[n])))return;s.h=h;s.noHead=false;
@@ -2109,9 +2112,10 @@ async function computeLegs(specs,progress){const res=new Array(specs.length).fil
  specs.forEach((s,i)=>{if(!s.fix)return;const g=[s.fix.a,...s.manual,s.fix.b];const km=lineKm(g),sp=num(s.speed)||22;res[i]={km,min:km/sp*60,geom:g,src:'fixo'};});
  specs.forEach((s,i)=>{if(res[i])return;if(s.manual){const g=[[s.a.lat,s.a.lon],...s.manual,[s.b.lat,s.b.lon]];const km=lineKm(g),sp=num(s.speed)||S.cfg.manualSpeed||20;res[i]={km,min:km/sp*60,geom:g,src:'manual'};}});
  /* 3.6.0: trecho marcado para a base comercial (clique direito no trecho); sem login, cota fechada ou sem rota → segue no roteador padrão */
- for(let i=0;i<specs.length;i++){const s=specs[i];if(!res[i]&&s.com){const r=await comLeg(s);if(r)res[i]=r;}}
  /* trecho anterior = o que chega no ponto de partida deste (a volta à garagem nunca é “anterior” da saída) */
  const prevOf=specs.map((s,i)=>specs.findIndex((p,j)=>j!==i&&p.b.id===s.a.id&&p.kind!=='idleBack'));
+ /* 3.6.2: sai na direção em que o trecho anterior chegou, quando ele já é conhecido (fixo, manual ou outro comercial antes) */
+ for(let i=0;i<specs.length;i++){const s=specs[i];if(!res[i]&&s.com){const p=prevOf[i];if(nu&&p>=0&&res[p]){s.h=arrBear(res[p]);s.noHead=false;}const r=await comLeg(s);if(r)res[i]=r;else s.comFail=true;}}
  /* 2.12.9: desvio aprendido 🧠 — o mesmo trecho (até 40 m nas duas pontas) já foi arrastado antes */
   if(INTEL_VIA.length)specs.forEach((s,i)=>{if(res[i]||s.vias.length||s.noLearn||!validLL(s.a)||!validLL(s.b))return;const nr=f=>distM(f.a,s.a)<=40&&distM(f.b,s.b)<=40,f=INTEL_VIA.find(f=>f.rid===s.rid&&nr(f))||(s.wasLearned?INTEL_VIA.find(f=>!f.rid&&nr(f)):null);if(f){s.vias=f.vias.map(v=>[...v]);s.learned=true;}});
   /* guia de cada trecho: trajeto executado (mesmo sentido, sem desvio grande) > rede de ônibus > livre */
@@ -2453,10 +2457,10 @@ function doorCount(stop,g){if(!stop||!g||g.length<2)return null;const end=g[g.le
  let l=0,r=0;for(const o of list){const P=XY(o.p.lat,o.p.lon),wx=P[0]-E[0],wy=P[1]-E[1],cr=vx*wy-vy*wx;if(Math.abs(cr)<3)continue;if(cr>0)l+=o.w;else r+=o.w;}if(!l&&!r)return null;
  const[la,lo]=LLfromXY(E[0]-vy*20,E[1]+vx*20);return{l,r,disp:{lat:+la.toFixed(6),lon:+lo.toFixed(6)}};}
 const paxSig=r=>hashStr(r.stops.map(s=>(s.pax||[]).filter(validLL).map(p=>(+p.lat).toFixed(4)+','+(+p.lon).toFixed(4)).join(';')).join('|'));
-async function routeDoor(sp,sn,disp){const ck='D'+pk(disp)+'|'+plainCK(sp)+(sp.h!=null&&!sp.noHead?'#h'+hb(sp.h):'')+(sn?'|'+plainCK(sn):'');let c0=LEG_CACHE.get(ck+'#0'),c1=sn?LEG_CACHE.get(ck+'#1'):null;
+async function routeDoor(sp,sn,disp){const com=comLock(sp)||comLock(sn),ck=(com?'C':'')+'D'+pk(disp)+'|'+plainCK(sp)+(sp.h!=null&&!sp.noHead?'#h'+hb(sp.h):'')+(sn?'|'+plainCK(sn):'');let c0=LEG_CACHE.get(ck+'#0'),c1=sn?LEG_CACHE.get(ck+'#1'):null;
  if(!c0||(sn&&!c1)){const locs=[startLoc(sp),...viaLocs(sp),{lat:sp.b.lat,lon:sp.b.lon,type:'break',stop:true,disp}];if(sn)locs.push(...viaLocs(sn),{lat:sn.b.lat,lon:sn.b.lon,type:'break',stop:sn.b.kind==='stop'});
   /* 3.6.1: Valhalla (preferred_side) e HERE (sideOfStreetHint) controlam o lado; Geoapify e TomTom não */
-  const legs=await routeLocs(locs,sp.rid);if(!legs||legs.length!==(sn?2:1)||legs.some(l=>l.via==='geoapify'))return null;if(legs.some(l=>l.via==='tomtom'))return{tt:true};
+  const legs=await routeLocs(locs,sp.rid,com);if(!legs||legs.length!==(sn?2:1)||legs.some(l=>l.via==='geoapify'))return null;if(legs.some(l=>l.via==='tomtom'))return{tt:true};
   c0={...legs[0],src:legs[0].src||'router',net:false};LEG_CACHE.set(ck+'#0',c0);if(sn){c1={...legs[1],src:legs[1].src||'router',net:false};LEG_CACHE.set(ck+'#1',c1);}}
  return{rs:sn?[{...c0},{...c1}]:[{...c0}],cks:[ck+'#0',ck+'#1']};}
 async function doorSidePass(specs,res,prevOf){let budget=14;const lim=doorLim();
@@ -8164,6 +8168,25 @@ function dosOptsHtml(){const c=pubCfg(),n=(S.routes||[]).filter(r=>r.calc&&r.cat
 let MAP=null;const LY={};let MODE={type:'idle'};const SEL={stop:null,leg:null,editLeg:null};
 const SRC_STYLE={router:{color:'#2563eb'},osrm:{color:'#0891b2',dashArray:'2 7'},base:{color:'#16a34a'},manual:{color:'#ea580c',dashArray:'11 6'},fixo:{color:'#0f766e'},reta:{color:'#b91c1c',dashArray:'6 6'},pending:{color:'#94a3b8',dashArray:'4 7'},here:{color:'#7c3aed',dashArray:'10 5'},tomtom:{color:'#7c3aed',dashArray:'10 5'}};
 const SRC_NAME={router:'Vias – perfil ônibus (Valhalla)',osrm:'Roteador alternativo (carro, sem cercas)',base:'Trajeto executado (base)',manual:'Desenho manual',fixo:'Itinerário fixo (traçado gravado na Base / KML)',reta:'Linha reta – sem caminho pelas vias',pending:'Ainda não traçado',here:'Base comercial (HERE — ônibus) · fora do OSM',tomtom:'Base comercial (TomTom — ônibus) · fora do OSM'};
+/* 3.6.2: mapa vetorial HD — OpenFreeMap (sem chave, sem marca d'água) pelo MapLibre GL + plugin do Leaflet */
+const OFM_STYLE={liberty:'https://tiles.openfreemap.org/styles/liberty',positron:'https://tiles.openfreemap.org/styles/positron'};
+/* preferência salva de versões antigas → um dos 4 mapas de hoje */
+const bmKey=k=>({clean:'vec',voyager:'vec',osmfr:'osm',hot:'osm',esri:'osm',sat:'clarity'})[k]||k;
+let GL_OK=null;
+function canWebGL(){if(GL_OK!=null)return GL_OK;try{const c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl');GL_OK=!!(window.WebGLRenderingContext&&g);g?.getExtension('WEBGL_lose_context')?.loseContext();}catch{GL_OK=false;}return GL_OK;}
+const glReady=()=>typeof L.maplibreGL==='function'&&typeof maplibregl!=='undefined'&&canWebGL();
+/* o maplibre-gl.js cria o worker por blob ao carregar: sem WebGL, Worker ou blob (CSP/navegador) nem baixa — senão o erro dele sobe sem tratamento */
+let GL_LIB=null;
+function glLib(){return GL_LIB??=(async()=>{if(glReady())return true;if(!canWebGL()||typeof Worker!=='function')return false;
+ try{URL.revokeObjectURL(URL.createObjectURL(new Blob([''],{type:'text/javascript'})));if(typeof maplibregl==='undefined')await loadScript(CDN.maplibre);if(typeof L.maplibreGL!=='function')await loadScript(CDN.mlLeaflet);}catch{return false;}return glReady();})();}
+/* um item do seletor = um L.layerGroup: começa no raster de reserva e passa ao vetorial quando a biblioteca carrega; volta ao raster sem WebGL, sem a biblioteca (offline/CDN) ou com estilo que não carrega em 12 s */
+function vecLayer(style,fb,nm){const g=L.layerGroup();if(glReady()){vecOn(g,style,fb,nm);return g;}
+ g.addLayer(fb);glLib().then(ok=>{if(ok&&g.hasLayer(fb)){g.removeLayer(fb);vecOn(g,style,fb,nm);}});return g;}
+function vecOn(g,style,fb,nm){
+ const v=L.maplibreGL({style,interactive:false,attribution:'© <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © OpenMapTiles · © colaboradores do OpenStreetMap'});let t=0,ok=false;
+ const fail=why=>{clearTimeout(t);if(ok||!g.hasLayer(v))return;g.removeLayer(v);g.addLayer(fb);if(MAP?.hasLayer(g))mapNote('O mapa vetorial '+nm+' '+why+'; troquei para o mapa em imagem. Dá para escolher outro aqui.');};
+ v.on('add',()=>{const m=v.getMaplibreMap();if(!m)return;clearTimeout(t);t=setTimeout(()=>fail('não carregou'),12000);let st=false;m.once('style.load',()=>{st=true;});m.once('load',()=>{ok=true;clearTimeout(t);});m.on('error',()=>{if(!st)fail('não carregou');});});
+ v.on('remove',()=>clearTimeout(t));g.addLayer(v);return g;}
 function initMap(){MAP=L.map('map',{zoomControl:false,doubleClickZoom:false}).setView([PARACATU.lat,PARACATU.lon],13);MAP.attributionControl.setPosition('topleft');MAP.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> · Dados © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">corrigir o mapa</a>');L.control.zoom({position:'topright'}).addTo(MAP);L.control.scale({imperial:false,position:'bottomright'}).addTo(MAP);
  const esri=(p,o={})=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/'+p+'/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:20,...o});
  const streets=esri('World_Street_Map',{attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap'});
@@ -8172,28 +8195,26 @@ function initMap(){MAP=L.map('map',{zoomControl:false,doubleClickZoom:false}).se
  const osmT=(u,o={})=>L.tileLayer(u,{maxZoom:20,maxNativeZoom:18,attribution:'© colaboradores do OpenStreetMap',...o});
  const osmde=osmT('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{attribution:'© colaboradores do OpenStreetMap · tiles OSM Alemanha'});
  const osmfr=osmT('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',{subdomains:'abc',maxNativeZoom:19,attribution:'© colaboradores do OpenStreetMap · tiles OSM França'});
- const hot=osmT('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{subdomains:'abc',maxNativeZoom:19,attribution:'© colaboradores do OpenStreetMap · HOT / OSM França'});
+ /* 3.6.2: seletor enxuto — 4 mapas. Os vetoriais (OpenFreeMap, sem chave) são desenhados pelo MapLibre GL dentro do Leaflet; o satélite comum e o OSM França/Esri ficam só como reserva automática */
  const sat=L.layerGroup([esri('World_Imagery',{attribution:'Imagens © Esri, Maxar, Earthstar'}),esri('Reference/World_Transportation',{opacity:.85}),esri('Reference/World_Boundaries_and_Places')]);
  /* imagem de satélite mais nítida/recente da Esri (Clarity) + ruas e nomes por cima */
  const clarity=L.layerGroup([L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:20,attribution:'Imagens © Esri Clarity'}),esri('Reference/World_Transportation',{opacity:.85}),esri('Reference/World_Boundaries_and_Places')]);
- /* “Limpo” = o mesmo OSM Alemanha, dessaturado por CSS (.map-clean) só enquanto esta camada está ativa; “OpenStreetMap” fica com as cores originais */
- const osmdeClean=osmT('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{attribution:'© colaboradores do OpenStreetMap · tiles OSM Alemanha'});
- const light=L.layerGroup([esri('Canvas/World_Light_Gray_Base',{attribution:'Tiles © Esri — Light Gray'}),esri('Canvas/World_Light_Gray_Reference',{opacity:.95})]);
- const BASEMAPS={clean:['Ruas – Limpo (padrão)',osmdeClean],light:['Ruas – Claro executivo (Esri)',light],osm:['Ruas – OpenStreetMap (cores originais)',osmde],osmfr:['Ruas – OpenStreetMap (estilo França)',osmfr],hot:['Ruas – OpenStreetMap (claro, humanitário)',hot],esri:['Ruas – Esri (base antiga)',streets],clarity:['Satélite recente (Esri Clarity) + ruas',clarity],sat:['Satélite (Esri) + ruas',sat]};
- const cleanCls=()=>MAP.getContainer().classList.toggle('map-clean',MAP.hasLayer(osmdeClean));
- /* reserva automática: se o mapa OSM falhar ou vier bloqueado, passa para o próximo (OSM Alemanha → OSM França → Esri) */
- const CHAIN=[osmdeClean,osmfr,streets],CH_NM=new Map([[osmdeClean,'Limpo'],[light,'Claro executivo (Esri)'],[osmde,'OpenStreetMap (Alemanha)'],[osmfr,'OpenStreetMap (França)'],[streets,'da Esri']]);const swap=(from,why)=>{if(!MAP.hasLayer(from))return;const nx=from===light?osmdeClean:from===osmde?osmfr:CHAIN[CHAIN.indexOf(from)+1];if(!nx)return;MAP.removeLayer(from);nx.addTo(MAP);cleanCls();mapNote('O mapa '+CH_NM.get(from)+' '+why+'; troquei para '+(nx===streets?'o mapa da Esri':CH_NM.get(nx))+'. Dá para escolher outro aqui.');};
- /* 3.6.0: o Leaflet não propaga tileerror ao L.layerGroup — no “Claro executivo” o contador fica nas camadas filhas (base + rótulos) */
- for(const t of[osmdeClean,light,osmde,osmfr]){let n=0;const err=()=>{if(++n===6)swap(t,'não carregou');};if(t instanceof L.LayerGroup)t.eachLayer(c=>c.on('tileerror',err));else t.on('tileerror',err);}
- const first=(BASEMAPS[S.ui?.basemap]||BASEMAPS.clean)[1];first.addTo(MAP);cleanCls();
+ const lightR=L.layerGroup([esri('Canvas/World_Light_Gray_Base',{attribution:'Tiles © Esri — Light Gray'}),esri('Canvas/World_Light_Gray_Reference',{opacity:.95})]);
+ const vec=vecLayer(OFM_STYLE.liberty,osmT('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{attribution:'© colaboradores do OpenStreetMap · tiles OSM Alemanha'}),'Moderno'),light=vecLayer(OFM_STYLE.positron,lightR,'Claro executivo');
+ const BASEMAPS={vec:['Mapa Vetorial – Moderno (padrão)',vec],light:['Mapa Vetorial – Claro executivo',light],clarity:['Satélite recente (Esri Clarity) + ruas',clarity],osm:['Ruas – OpenStreetMap clássico',osmde]};
+ /* reserva automática: OSM Alemanha → OSM França → Esri; Clarity → satélite comum da Esri */
+ const CH_NM=new Map([[osmde,'OpenStreetMap (Alemanha)'],[osmfr,'OpenStreetMap (França)'],[streets,'da Esri'],[clarity,'Satélite Clarity'],[sat,'o satélite comum da Esri']]);const swap=(from,why)=>{if(!MAP.hasLayer(from))return;const nx=from===clarity?sat:from===osmde?osmfr:from===osmfr?streets:null;if(!nx)return;MAP.removeLayer(from);nx.addTo(MAP);mapNote('O mapa '+CH_NM.get(from)+' '+why+'; troquei para '+(nx===streets?'o mapa da Esri':CH_NM.get(nx))+'. Dá para escolher outro aqui.');};
+ /* o Leaflet não propaga tileerror ao L.layerGroup — no satélite o contador fica nas camadas filhas (imagem + rótulos) */
+ for(const t of[clarity,osmde,osmfr]){let n=0;const err=()=>{if(++n===6)swap(t,'não carregou');};if(t instanceof L.LayerGroup)t.eachLayer(c=>c.on('tileerror',err));else t.on('tileerror',err);}
+ const first=(BASEMAPS[bmKey(S.ui?.basemap)]||BASEMAPS.vec)[1];first.addTo(MAP);
  /* o servidor pode responder 200 com um quadro de erro único (“API KEY REQUIRED”): baixa 2 tiles diferentes e exige tamanho mínimo e conteúdo distinto */
- if(first===osmdeClean||first===osmde||first===osmfr){const ct=regiaoOf().centro||PARACATU,c=MAP.project([ct.lat,ct.lon],15).divideBy(256).floor();const get=(x,y)=>fetch(L.Util.template(first._url,{s:'a',z:15,x,y}),{referrerPolicy:'no-referrer',cache:'no-store'}).then(r=>r.ok?r.arrayBuffer():null);
+ if(first===osmde){const ct=regiaoOf().centro||PARACATU,c=MAP.project([ct.lat,ct.lon],15).divideBy(256).floor();const get=(x,y)=>fetch(L.Util.template(first._url,{s:'a',z:15,x,y}),{referrerPolicy:'no-referrer',cache:'no-store'}).then(r=>r.ok?r.arrayBuffer():null);
   Promise.all([get(c.x,c.y),get(c.x+2,c.y+2)]).then(([a,b])=>{const ends=u=>{const v=new Uint8Array(u);return v.length+':'+v.slice(0,16).join()+':'+v.slice(-16).join();};if(!a||!b||a.byteLength<2500||b.byteLength<2500||ends(a)===ends(b))swap(first,'veio bloqueado');}).catch(()=>{});}
  for(const[n,z]of[['pFence',350],['pBase',360],['pIdle',404],['pLeg',410],['pArrow',415],['pBStop',580],['pReco',585],['pPax',590],['pTerm',620],['pVia',650]]){MAP.createPane(n).style.zIndex=z;}
  for(const k of['fences','legs','idle','arrows','vias','stops','term','temp','handles','garage','sug','sib','xed'])LY[k]=L.layerGroup().addTo(MAP);LY.base=L.layerGroup();LY.bstops=L.layerGroup();LY.pax=L.layerGroup().addTo(MAP);LY.reco=L.layerGroup().addTo(MAP);LY.paxAll=L.layerGroup();
  LY.base.addTo(MAP);if(S.base.showStops)LY.bstops.addTo(MAP);
  L.control.layers(Object.fromEntries(Object.values(BASEMAPS)),{'Pontos padrão (zoom 14+)':LY.bstops},{position:'topright'}).addTo(MAP);
- MAP.on('baselayerchange',e=>{cleanCls();const k=Object.keys(BASEMAPS).find(k=>BASEMAPS[k][1]===e.layer);if(k){S.ui={...(S.ui||{}),basemap:k};scheduleSave();}});
+ MAP.on('baselayerchange',e=>{const k=Object.keys(BASEMAPS).find(k=>BASEMAPS[k][1]===e.layer);if(k){S.ui={...(S.ui||{}),basemap:k};scheduleSave();}});
  MAP.on('overlayadd overlayremove',e=>{if(e.layer===LY.base)S.base.showLines=e.type==='overlayadd';if(e.layer===LY.bstops){S.base.showStops=e.type==='overlayadd';renderBaseStops();}scheduleSave();if(TAB==='base')renderTab();});
  const ViewCtl=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar viewctl');d.innerHTML='<label title="Linhas das rotas/pontos padrão (trajetos executados)">Trajetos padrão<select data-view="lines"><option value="off">Ocultos</option><option value="used">Só os usados na rota</option><option value="all">Todos</option></select></label><label title="Endereços dos passageiros comparados ao ponto de parada">Passageiros × ponto<select data-view="pax"><option value="off">Ocultos</option><option value="pts">Endereços e pontos</option><option value="full">Completo (linha + metros)</option></select></label>';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);d.querySelectorAll('select').forEach(sel=>sel.onchange=()=>setView(sel.dataset.view,sel.value));return d;}});new ViewCtl().addTo(MAP);syncViewCtl();
  const FitCtl=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar fitctl');d.innerHTML='<a href="#" role="button" title="Enquadrar: mostra a rota inteira (Planejamento) ou as linhas visíveis (Base ativa)" aria-label="Enquadrar o mapa">⛶</a>';L.DomEvent.disableClickPropagation(d);L.DomEvent.on(d.firstChild,'click',e=>{L.DomEvent.preventDefault(e);mapFit();});return d;}});new FitCtl().addTo(MAP);
@@ -8873,14 +8894,14 @@ const HELP=[
 <ul><li>Depois de instalado, informe o endereço em ⚙ Serviços → Servidor próprio e clique em Testar.</li>
 <li>O portal baixado na Divulgação vai para <code>www/linhas/index.html</code>.</li>
 <li>A pasta docs traz o contrato da API e o esquema do banco da Base ativa para a Fase 1 (Base no servidor, com login).</li></ul>`},
-{id:'g-mapa',m:'geral',t:'Mapa, atalhos e menu do botão direito',k:'atalho teclado ctrl z desfazer botao direito menu street view google maps rua mapa limpo claro executivo esri camadas satelite mapa trajetos padrao zoom enquadrar',at:['h:atalhos'],b:`
+{id:'g-mapa',m:'geral',t:'Mapa, atalhos e menu do botão direito',k:'atalho teclado ctrl z desfazer botao direito menu street view google maps rua mapa vetorial openfreemap liberty positron moderno limpo claro executivo esri clarity camadas satelite mapa trajetos padrao zoom enquadrar',at:['h:atalhos'],b:`
 <ul><li><b>⛶</b> (canto superior direito do mapa): enquadra a rota aberta no Planejamento ou as linhas visíveis na Base ativa.</li>
 <li><b>Ctrl+Z</b> ou ↶ Desfazer: volta a última edição da rota.</li>
 <li><b>Botão direito no mapa</b>: adicionar ponto, definir garagem/origem/destino, fazer o trecho passar por aqui, bloquear a via; na Base ativa, “＋ Novo ponto da Base aqui”.</li>
 <li><b>Arrastar a linha</b> de um trecho cria um desvio; o Estúdio de Rotas sugere um ponto no caminho novo (veja “Arrastar o trajeto”).</li>
 <li>Na Base ativa o mapa abre limpo: o <b>olho</b> ao lado da linha, do grupo ou da frente escolhe o que aparece.</li>
 <li><b>Conferir na rua real</b> (3.5.5): botão direito no mapa ou em uma parada → <b>🧭 Abrir no Street View</b> ou <b>🗺 Abrir no Google Maps</b> (nova aba, sem chave e sem enviar nomes — só a coordenada).</li>
-<li><b>Camadas</b> (3.5.6): <b>Ruas – Limpo</b> (padrão: OpenStreetMap com cores suavizadas, só nesta camada) e <b>Ruas – Claro executivo (Esri)</b> (cinza claro, bom para projetar várias linhas) vêm antes de <b>OpenStreetMap (cores originais)</b>, França, Esri e satélite. Todas gratuitas e sem chave. Se o mapa limpo vier bloqueado ou com um quadro de erro no lugar do mapa, o Estúdio troca sozinho para OpenStreetMap França e depois Esri. O Dossiê PDF usa o mesmo estilo suave. Também: pontos padrão. <b>Trajetos padrão</b>: ocultos, só os usados ou todos. <b>Passageiros × ponto</b>: ocultar, endereços e pontos, completo.</li>
+<li><b>Camadas</b> (3.6.2) — quatro mapas: <b>Mapa Vetorial – Moderno</b> (padrão) e <b>Mapa Vetorial – Claro executivo</b> (cinza claro, bom para projetar várias linhas) são desenhados na hora pelo computador (OpenFreeMap, estilos Liberty e Positron: nítidos em qualquer zoom e em tela de alta resolução, gratuitos, sem chave e sem marca d’água); <b>Satélite recente (Esri Clarity) + ruas</b>; e <b>Ruas – OpenStreetMap clássico</b> (o mapa em imagem de antes). O mapa vetorial precisa de internet e de placa de vídeo com WebGL: sem isso, ou se o estilo não carregar em 12 s, o mesmo item mostra o mapa em imagem (OSM Alemanha no Moderno, Esri cinza no Claro) e o botão de camadas ganha um ponto âmbar. O OpenStreetMap clássico troca sozinho para OSM França e depois Esri se vier bloqueado; o Clarity cai para o satélite comum da Esri. Quem tinha escolhido Limpo, França, humanitário ou Esri passa para o equivalente. As rotas, cercas e pontos ficam sempre por cima do mapa. Também: pontos padrão. <b>Trajetos padrão</b>: ocultos, só os usados ou todos. <b>Passageiros × ponto</b>: ocultar, endereços e pontos, completo.</li>
 <li>Arraste o número de uma parada na lista para reordenar; duplo clique no nome renomeia.</li></ul>`},
 {id:'p-etapas',m:'plan',t:'Etapas da rota: Paradas → Traçar → Conferir → Salvar',k:'etapas fluxo passo paradas tracar conferir salvar concluida bloqueada cadeado pendencia aviso marcar como conferida',at:['h:etapas da rota','dlg:etapas da rota'],go:{mod:'plan',tab:'stops'},b:`
 <p>No alto do Planejamento, as 4 etapas mostram onde a rota está. Uma etapa só fica <b>✓ concluída</b> quando o que ela pede está atendido <b>e</b> as anteriores estão concluídas; as seguintes ficam com cadeado. Clicar numa etapa adiante não pula nada: abre a lista do que falta, com o botão que resolve.</p>
