@@ -1149,7 +1149,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.7.0';
+const APP_VERSION='3.7.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1447,7 +1447,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.7.0';
+const APP_VERSION='3.7.1';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7550,14 +7550,16 @@ function portalGuard(files){const bad=[],pub=new Set([pubCfg().contact].filter(B
  const id=typeof ident==='function'?ident():null;if(id?.email)people.push(['e-mail do usuário',id.email]);if(id?.mat&&String(id.mat).length>=4)people.push(['matrícula',String(id.mat)]);
  const secret=[KEYS?.geoapify,KEYS?.anthropic,KEYS?.premium,typeof SRV_KEYS!=='undefined'?SRV_KEYS.geoapify:'',CAT.acomp?.key].filter(x=>x&&String(x).length>=8);
  for(const[path,h]of Object.entries(files)){
+  /* 3.7.1: bytes de foto base64 (vistoria SST) não são texto — só o texto fora das imagens é conferido contra e-mail, chave, ID de pasta e matrícula */
+  const hNoImg=h.replace(/data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]+/g,'');
   if(!/gestor-/.test(path)&&/gestor-[0-9a-f]{12}/.test(h))add(path+' · link da página do gestor','gestor-…');
   if(/"tipo"\s*:\s*"(rua-bairro|alias-bairro)"/.test(h))add(path+' · aprendizado de bairro/rua','rua-bairro');
   if(/"(pax|px|addr|mat|email|by|nome)"\s*:/.test(h))add(path+' · campo de pessoa nos dados',(h.match(/"(pax|px|addr|mat|email|by|nome)"\s*:/)||[])[0]);
-  for(const m of h.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g)||[])if(!pub.has(m)&&!/@(2x|3x)\./.test(m))add(path+' · e-mail',m);
-  if(/sk-ant-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|apiKey=[0-9a-f]{16,}/i.test(h))add(path+' · chave de API','…');
+  for(const m of hNoImg.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g)||[])if(!pub.has(m)&&!/@(2x|3x)\./.test(m))add(path+' · e-mail',m);
+  if(/sk-ant-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|apiKey=[0-9a-f]{16,}/i.test(hNoImg))add(path+' · chave de API','…');
   for(const k of secret)if(h.includes(k))add(path+' · chave','…'+String(k).slice(-4));
-  if(/drive\.google\.com\/drive\/folders\//.test(h)||(h.match(/[\w-]{28,44}/g)||[]).some(t=>DRIVE_IDH.includes(gHash(t)+gHash([...t].reverse().join('')))))add(path+' · ID de pasta do Drive','…');
-  for(const[why,v]of people){if(gestores.has(v))continue;if(why==='matrícula'){if(new RegExp('(^|[^\\w])'+v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^\\w]|$)').test(h.replace(/data:image\/[\w+.-]+;base64,[A-Za-z0-9+/=]+/g,'').replace(/[\d.,:]+\s*(km|min|m|h)\b/g,'')))add(path+' · '+why,v);continue;}
+  if(/drive\.google\.com\/drive\/folders\//.test(hNoImg)||(hNoImg.match(/[\w-]{28,44}/g)||[]).some(t=>DRIVE_IDH.includes(gHash(t)+gHash([...t].reverse().join('')))))add(path+' · ID de pasta do Drive','…');
+  for(const[why,v]of people){if(gestores.has(v))continue;if(why==='matrícula'){if(new RegExp('(^|[^\\w])'+v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^\\w]|$)').test(hNoImg.replace(/[\d.,:]+\s*(km|min|m|h)\b/g,'')))add(path+' · '+why,v);continue;}
    if(h.includes(v)&&!(why!=='endereço de passageiro'&&place.includes(norm(v))))add(path+' · '+why,v);}}
  const rt=portalRuntime.toString();if(ES5_BAD.test(rt))bad.push('runtime do portal não é ES5: '+rt.match(ES5_BAD)[0]);
  /* 3.5.0: passageiros vigentes — estrutura e impressão digital (nome, matrícula, logradouro+número) em memória */
