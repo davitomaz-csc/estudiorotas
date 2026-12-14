@@ -1149,7 +1149,7 @@ button.rail-logo{padding:0;cursor:default;color:#fff;position:relative}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.7.1';
+const APP_VERSION='3.8.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1447,7 +1447,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.7.1';
+const APP_VERSION='3.8.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1660,7 +1660,7 @@ async function saveBaseSets(){try{await IDB.set('baseSets',BASESETS);if(typeof s
 /* ---- 3.2.0: cenários de planejamento (base dividida, LIVE.fmt 2). S é sempre o cenário aberto; trocar = gravar este,
    guardar uma versão automática e carregar o outro do servidor (só o aberto é baixado) ---- */
 let CEN=null;   /* {id,nome,frente,criado,por} do cenário aberto; null = base no formato antigo, sem link ou sem o Planejamento */
-function cenEntra(t,base=t){UNDO.length=0;UNDO_NEW=[];updUndo();LOCK.mine='';liveApply(t);liveSetBase(base);S.cur=0;try{localStorage.setItem('rota-studio-cenario',t.m.id);}catch{}
+function cenEntra(t,base=t){UNDO.length=0;UNDO_NEW=[];updUndo();LOCK.mine='';liveApply(t);liveSetBase(base);S.cur=0;cenSet(t.m.id);
  CMD.all=null;renderAll();if(typeof fitRoute==='function')fitRoute();toast('🗂 Cenário aberto: '+(CEN?.nome||''),'ok');
  return liveGet('base=versao&'+presQ()).then(livePres).catch(()=>{});}   /* avisa na hora: solta o cadeado da rota do cenário anterior */
 const cenNaoGravou=()=>{toast('Não consegui gravar o cenário aberto no servidor — nada foi trocado. Tente de novo em instantes.','bad',9000);return false;};
@@ -8918,6 +8918,16 @@ const HELP=[
 <li>Na divisão, o Planejamento de hoje vira o cenário <b>“Planejamento atual”</b>. Nomes e endereços de passageiros ficam só no arquivo do cenário, que só quem tem o Planejamento recebe.</li>
 <li><b>Administrador</b>: Configurações → Manutenção → <b>🗂 Dividir a base</b> mostra a prévia (tamanho de cada parte e a conferência de ida e volta neste navegador) antes de aplicar; o servidor guarda uma cópia selada antes. <b>↩ Voltar ao formato antigo</b> junta tudo com um cenário escolhido e grava o arquivo único de novo (os outros cenários ficam guardados).</li>
 <li>Backup .json e versões automáticas continuam no formato de sempre (projeto + Base ativa) e abrem em qualquer versão.</li></ul>`},
+{id:'g-unidades',m:'geral',t:'Unidades (filiais), servidor próprio e site da empresa',k:'unidade filial servidor exec apps script trocar vincular site proprio dominio corporativo client id google rsc2 institucional multi unidade setupunidade deploy',at:['h:unidade e servidor institucional'],b:`
+<p>Desde a 3.8.0 o mesmo Estúdio atende <b>várias unidades</b>. Cada unidade tem o seu servidor (o script do link, endereço que termina em <b>/exec</b>), a sua pasta no Google Drive e a sua base. Os dados de uma unidade nunca entram na outra.</p>
+<ul><li><b>Trocar de unidade:</b> na tela de entrada ou em ⚙ Ajustes → Dados, abra <b>🏢 Unidade / Servidor</b>, cole o link /exec da unidade (ou o código <b>RSC2-…</b> do celular) e clique em <b>Aplicar unidade</b>. A página recarrega e abre a base da unidade nova. O que estava neste navegador fica guardado em 🕘 Versões automáticas.</li>
+<li><b>Restaurar padrão do site</b> volta ao servidor que veio com o site (o de Paracatu, no endereço oficial).</li>
+<li><b>Link pronto para a equipe:</b> <code>…/index.html?gas=&lt;link /exec&gt;&amp;salvar=1</code> grava a unidade no navegador. Sem <code>&amp;salvar=1</code>, vale só naquela aba. Link de um servidor desconhecido pede confirmação antes de conectar.</li>
+<li><b>Client ID do Google</b> (opcional): quando a TI usa um projeto próprio do Google Cloud, cole o Client ID no mesmo bloco. O servidor precisa ter o mesmo ID na propriedade <b>GOOGLE_CLIENT_ID</b> do script.</li>
+<li><b>Unidade nova (TI):</b> crie o projeto do Apps Script na conta da unidade, cole o script e rode <b>setupUnidade</b> uma vez no editor. Ele cria a pasta e as subpastas, grava as propriedades (pasta, chave do campo), cadastra quem rodou como ADMIN e deixa o login só com o Google. Rodar de novo não duplica nada. Depois implante como App da Web e use o link /exec aqui.</li>
+<li><b>Atualizar todas as unidades:</b> <code>node scripts/deploy-unidades.js --check</code> confere a lista (<b>02 Servidor e portal/unidades.local.json</b>, modelo em unidades.exemplo.json). <code>--push</code>/<code>--deploy</code> publicam o script em cada unidade e <code>--rollback &lt;versão&gt;</code> volta. Só com ordem do responsável.</li>
+<li><b>Site próprio:</b> <code>node scripts/build.js --site --gas &lt;link /exec&gt; --gclient &lt;Client ID&gt;</code> gera o <b>dist/</b> (e o app de campo em dist/campo) já apontando para o servidor da empresa.</li>
+<li>Celular: o app de campo aceita o link <code>…?c=RSC2-…</code> para já abrir conectado à unidade.</li></ul>`},
 {id:'g-login',m:'geral',t:'Entrar com o Google, perfis e usuários',k:'login google entrar conta perfil permissao admin analista seguranca campo usuarios cadastro liberar pedido reconciliar historico legado github pages',at:['dlg:usuarios e permissoes','dlg:reconciliar historico'],b:`
 <p>Desde a 2.18 dá para <b>entrar com o Google</b> (no Estúdio e no app de campo). Quem confere o login é o servidor, e é o cadastro dele que diz o perfil. O mesmo e-mail pode entrar em vários aparelhos.</p>
 <ul><li><b>ADMIN</b>: tudo, mais usuários e reconciliação. <b>ANALISTA</b>: Planejamento, Base, Divulgação e consulta/tratativa do campo. <b>SEGURANCA</b>: só vistorias de segurança (no Estúdio e no campo). <b>CAMPO</b> (líder e instrutor): acompanhamentos de rota e vistorias no app.</li>
@@ -9858,7 +9868,63 @@ const PT_ACT={migOpen:()=>migOpen(),desmigOpen:()=>desmigOpen()};
  junta item a item (versão recebida × a deste computador × a nova do servidor) e grava de novo — ninguém sobrescreve o trabalho do outro.
  A cada 15 s confere se há versão nova. O arquivo antigo “Rota Studio - dados.json” deixa de ser lido e gravado (abas antigas só mexem nele). */
 const LIVE={on:false,ver:0,base:null,busy:false,again:false,err:'',at:'',by:'',on2:[],last:0,t:0,warnName:false,fmt:1,rev:{},cens:[],cenRevs:{}};   /* 3.2.0: fmt 2 = base dividida em partes (88e_partes); rev = revisão de cada parte recebida */
-const liveUrl=()=>{const u=(typeof pubUrl==='function'?pubUrl():'')||(DIST?document.documentElement.dataset.gas||'':'');return isGasUrl(u)&&CAT_READY&&!READONLY?u:'';};
+/* 3.8.0 — unidade / servidor (filiais e site próprio). O link /exec vem, nesta ordem: ?gas=<link> (com &salvar=1 fica gravado) ou ?u=<unidade>
+   (lista 'rota-studio-units' = {slug:{nome,gas,gclient?}}) → o gravado neste navegador ('rota-studio-gas') → o endereço do portal (Marca e contato) → data-gas do build.
+   Cada unidade tem o seu cache: trocar de unidade nunca mistura dados de uma filial com outra no mesmo navegador (unitTroca). */
+const GAS_LS='rota-studio-gas',UNITS_LS='rota-studio-units',GCLIENT_LS='rota-studio-gclient',UNIT_LS='rota-studio-unit';
+/* só vale link de Apps Script de verdade (https://script.google.com/…/s/<id>/exec): link adulterado não leva o login nem os dados para outro lugar */
+function gasNorm(u){try{const x=new URL(String(u||'').trim());return x.protocol==='https:'&&x.hostname==='script.google.com'&&/^\/(a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/.test(x.pathname)?x.origin+x.pathname:'';}catch{return '';}}
+/* link /exec colado direto ou dentro do código de conexão do celular (RSC2-… ou RSC1|url|chave): só a URL é usada, a chave nunca */
+function gasFromText(t){t=String(t||'').trim();const m=/^RSC([12])[-|]([\s\S]+)$/.exec(t);if(m){let s=m[2].replace(/\s+/g,'');if(m[1]==='2'){try{s=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));}catch{return '';}}t=s.split('|')[0];}return gasNorm(t);}
+const gclientOk=s=>/^[\w-]+\.apps\.googleusercontent\.com$/.test(String(s||''));
+const unitOf=u=>Object.values(lsGet(UNITS_LS,{})||{}).find(x=>x&&gasNorm(x.gas)===u)||null;
+const gasShort=u=>{const m=/\/s\/([\w-]+)\/exec$/.exec(u||'');return m?'…/s/'+m[1].slice(0,6)+'…'+m[1].slice(-6)+'/exec':u||'';};
+let GAS_OV;
+function gasOverride(){if(GAS_OV!==undefined)return GAS_OV;GAS_OV=null;let q;try{q=new URLSearchParams(location.search);}catch{q=new URLSearchParams();}
+ const U=lsGet(UNITS_LS,{})||{},slug=String(q.get('u')||''),un=slug&&Object.prototype.hasOwnProperty.call(U,slug)?U[slug]:null,saved=gasNorm(lsGet(GAS_LS,''));
+ let u=gasFromText(q.get('gas')||''),src='gas';if(!u&&un){u=gasNorm(un.gas);src='u';}
+ if(u){let ok=src==='u'||u===saved||u===gasNorm(document.documentElement.dataset.gas);try{ok=ok||sessionStorage.getItem('rs-gas-ok')===u;}catch{}
+  /* link que aponta para um servidor desconhecido: só com o aceite da pessoa (protege contra link adulterado) */
+  if(!ok)ok=confirm('Este link quer conectar o Estúdio de Rotas ao servidor:\n'+u+'\n\nSó continue se o link veio da TI ou do administrador da sua unidade. Conectar?');
+  if(ok){try{sessionStorage.setItem('rs-gas-ok',u);}catch{}
+   if(q.get('salvar')==='1'){lsSet(GAS_LS,u);src='ls';try{['gas','u','salvar'].forEach(k=>q.delete(k));history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);}catch{}}
+   return GAS_OV={url:u,src,nome:un?.nome||unitOf(u)?.nome||''};}}
+ if(saved)GAS_OV={url:saved,src:'ls',nome:unitOf(saved)?.nome||''};return GAS_OV;}
+function gasUrlDefault(){const o=gasOverride();if(o)return o.url;const p=typeof pubUrl==='function'?pubUrl():'';if(isGasUrl(p))return p;const d=document.documentElement.dataset.gas||'';return isGasUrl(d)?d:'';}
+const unitSig=()=>{const u=gasUrlDefault();return u?fnv(u).replace('.',''):'';};
+const unitMulti=()=>!!gasOverride();
+const unitTag=()=>unitMulti()?unitSig():'';                       /* '' = padrão do site (e navegadores de antes da 3.8.0) */
+const unitKey=k=>unitMulti()?k+':'+unitSig():k;
+const cenKey=()=>'rota-studio-cenario:'+unitSig();
+const cenGet=()=>{try{return localStorage.getItem(cenKey())||(unitMulti()?'':localStorage.getItem('rota-studio-cenario'))||'';}catch{return '';}};
+const cenSet=id=>{try{localStorage.setItem(cenKey(),id);}catch{}};
+/* troca de unidade: grava o que estava pendente na unidade atual, apaga a base recebida e recarrega sem os parâmetros do link */
+async function gasUrlSet(t,gc){const u=String(t||'').trim()?gasFromText(t):'';
+ if(String(t||'').trim()&&!u){toast('Link inválido: cole o endereço /exec do Apps Script da unidade (https://script.google.com/…/exec) ou o código RSC2-… do celular.','bad',9000);return false;}
+ const g=String(gc??'').trim();if(g&&!gclientOk(g)){toast('Client ID inválido: ele termina em .apps.googleusercontent.com.','bad',8000);return false;}
+ if(LIVE.on&&LIVE.base&&liveDirty())await liveFlush().catch(()=>{});
+ if(u)lsSet(GAS_LS,u);else try{localStorage.removeItem(GAS_LS);}catch{}
+ if(gc!==undefined){if(g)lsSet(GCLIENT_LS,g);else try{localStorage.removeItem(GCLIENT_LS);}catch{}}
+ LIVE.on=false;LIVE.base=null;LIVE.rev={};LIVE.cens=[];await IDB.del('liveBase');authOut();try{sessionStorage.removeItem('rs-gas-ok');}catch{}
+ const q=new URLSearchParams(location.search);['gas','u','salvar'].forEach(k=>q.delete(k));location.replace(location.pathname+(q.toString()?'?'+q:'')+location.hash);return true;}
+/* este navegador tinha dados de outra unidade: versão automática e começa limpo — a base desta unidade vem do servidor (nada da outra é enviado) */
+async function unitTroca(){if(hasWork())await snapTake('antes de trocar de unidade',true).catch(()=>{});
+ await IDB.del('liveBase');Object.assign(LIVE,{base:null,ver:0,rev:{},cens:[],fmt:1});CEN=null;
+ INTEL={kind:'estudio-rotas-inteligencia',formato:1,fatos:[]};intelIdx();IDB.set('intel',INTEL).catch(()=>{});if(typeof paxClear==='function')paxClear();
+ liveApply({s:{},b:[],c:emptyCat()});lsSet(UNIT_LS,unitTag());}
+/* bloco “🏢 Unidade / Servidor” (tela de entrada e Ajustes → Dados); p = prefixo dos ids */
+function unitBoxHtml(p,open){const o=gasOverride(),u=gasUrlDefault(),nm=o?.nome||unitOf(u)?.nome||'',S_='display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:14px system-ui,sans-serif';
+ const cur=u?(nm?nm+' · ':'')+gasShort(u):'nenhum servidor configurado',src=!u?'':o?(o.src==='ls'?'gravada neste navegador':'só nesta aba, pelo link'):'padrão do site';
+ return `<details id="${p}Unit" class="unitBox" style="margin:12px 0 0;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#f8fafc;color:#0f172a" ${open?'open':''}><summary style="cursor:pointer;font-weight:600">🏢 Unidade / Servidor (trocar filial ou vincular)</summary>
+ <p style="margin:8px 0;font-size:13px;overflow-wrap:anywhere">Atual: <b>${esc(cur)}</b>${src?` <span style="color:#475569">(${src})</span>`:''}</p>
+ <label style="display:block;margin:0 0 8px;font-size:13px;font-weight:600">Link /exec da unidade ou código RSC2-…<input id="${p}Gas" type="text" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" style="${S_}"></label>
+ <label style="display:block;margin:0 0 8px;font-size:13px;font-weight:600">Client ID Google (opcional, ambiente corporativo)<input id="${p}Gc" type="text" autocomplete="off" spellcheck="false" value="${esc(lsGet(GCLIENT_LS,'')||'')}" placeholder="…apps.googleusercontent.com" style="${S_}"></label>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="${p}Ap" style="padding:9px 14px;border:0;border-radius:8px;background:#0e7490;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer">Aplicar unidade</button><button type="button" id="${p}Rs" style="padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font:600 14px system-ui,sans-serif;cursor:pointer">Restaurar padrão do site</button></div>
+ <p style="margin:8px 0 0;font-size:12px;color:#475569">Trocar de unidade recarrega a página e abre a base da unidade nova. Os dados de uma filial nunca entram na outra: o que estava neste navegador fica em 🕘 Versões automáticas.</p></details>`;}
+function unitBind(p){const a=$(p+'Ap'),r=$(p+'Rs'),i=$(p+'Gas');if(!a)return;
+ const go=()=>gasUrlSet(i.value.trim()||lsGet(GAS_LS,'')||'',$(p+'Gc').value);a.onclick=go;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};
+ r.onclick=()=>{if(confirm('Voltar ao servidor padrão deste site? A página recarrega e abre a base dele.'))gasUrlSet('','');};}
+const liveUrl=()=>{const u=gasUrlDefault();return isGasUrl(u)&&CAT_READY&&!READONLY?u:'';};
 const liveGet=q=>{const u=liveUrl();return fetch(u+(u.includes('?')?'&':'?')+q+'&t='+encodeURIComponent(campoKey())+(AUTH.g?'&g='+encodeURIComponent(AUTH.g):'')).then(r=>r.json()).then(authSeen);};
 /* 2.17 — presença (quem está em qual tela/rota) e cadeado otimista por rota. O script guarda o cadeado 60 s e cada consulta renova;
    quem edita uma rota livre fica com ela; edição numa rota com cadeado de outra pessoa é desfeita na hora (as outras rotas seguem livres).
@@ -9988,7 +10054,8 @@ const liveLater=debounce(()=>{if(!liveWaitUI())liveSave();else setTimeout(liveLa
 async function liveTick(){if(LIVE.old||!LIVE.on||LIVE.busy||liveWaitUI())return;if(document.hidden){campoCaixa();return;}
  try{if(liveDirty()){await liveSave();livePing();}else await livePull(false);campoCaixa();}catch(e){LIVE.err=e.message;renderSyncPill();}}
 async function liveStart(){if(!liveUrl()||LIVE.on||LIVE.old)return;LIVE.on=true;srvKeys();
- try{const k=await IDB.get('liveBase');if(k?.doc){LIVE.base=k.doc;LIVE.ver=k.ver||0;LIVE.fmt=k.fmt===2?2:1;LIVE.rev=k.rev||{};if(k.doc.m)CEN=k.doc.m;}}catch{}
+ if(lsGet(UNIT_LS,'')!==unitTag())await unitTroca();   /* 3.8.0: os dados deste navegador são de outra unidade */
+ else try{const k=await IDB.get('liveBase');if(k?.doc){LIVE.base=k.doc;LIVE.ver=k.ver||0;LIVE.fmt=k.fmt===2?2:1;LIVE.rev=k.rev||{};if(k.doc.m)CEN=k.doc.m;}}catch{}
  try{const v=await liveGet('base=versao&'+presQ());if(v?.min&&verLt(APP_VERSION,v.min)){liveOld(v.min);return;}livePres(v);}catch{}
  renderSyncPill();identCheck();
  try{await livePull(true);if(liveDirty())await liveSave(true);}catch(e){LIVE.err=e.message;renderSyncPill();}
@@ -9997,7 +10064,7 @@ async function liveStart(){if(!liveUrl()||LIVE.on||LIVE.old)return;LIVE.on=true;
 function liveFmt(v){const f=v?.fmt===2?2:1;if(f===LIVE.fmt)return;LIVE.fmt=f;if(f===2)LIVE.rev={};else CEN=null;if(typeof renderRouteBar==='function'&&$('routeSel'))renderRouteBar();}
 async function cenLista(){const j=await liveGet('base=cenarios');if(!j?.ok)throw new Error(j?.erro||'o script não entregou os cenários');LIVE.cens=j.itens||[];CMD.all=null;return LIVE.cens;}
 /* cenário que este computador abre: o último aberto aqui; senão o mais recente */
-async function cenEscolher(cens){const ids=Object.keys(cens||{});if(!ids.length)return'';let s='';try{s=localStorage.getItem('rota-studio-cenario')||'';}catch{}if(ids.includes(s))return s;
+async function cenEscolher(cens){const ids=Object.keys(cens||{});if(!ids.length)return'';const s=cenGet();if(ids.includes(s))return s;
  const L=await cenLista().catch(()=>[]);return L.filter(x=>!x.arquivado&&ids.includes(x.id)).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]?.id||ids[0];}
 let PT_AVISO=false;
 async function livePull2(v){const R=LIVE.rev,P=v.partes||{},cens=v.cen||{};LIVE.cenRevs=cens;
@@ -10016,7 +10083,7 @@ async function livePull2(v){const R=LIVE.rev,P=v.partes||{},cens=v.cen||{};LIVE.
  else{liveTomb();if(liveDirty()){let m=liveDoc(),b=LIVE.base;
    if(CEN?.id&&cid&&CEN.id!==cid){await snapTake('cenário '+(CEN.nome||'')+' saiu do servidor',true);m={...m,s:t.s,m:t.m};b={...b,s:t.s,m:t.m};}   /* o cenário aberto aqui foi arquivado: não mistura com outro */
    res=liveMerge(b,m,t,cf);}}
- liveApply(res);Object.assign(R,got);liveSetBase(t);LIVE.err='';if(cid)try{localStorage.setItem('rota-studio-cenario',cid);}catch{}
+ liveApply(res);Object.assign(R,got);liveSetBase(t);LIVE.err='';if(cid)cenSet(cid);
  if(cf.length)toast('Você e outra pessoa alteraram o mesmo item ('+cf.length+' ponto(s) de conflito): ficou a alteração deste computador. A versão do outro fica nas versões diárias.','warn',9000);
  renderSyncPill();if(!deq(liveDoc(),t))liveLater();return true;}
 /* espera a gravação em curso, grava e diz se ficou tudo no servidor */
@@ -10072,25 +10139,28 @@ async function recebCheck(){if(!LIVE.on||!liveUrl())return;const j=await liveGet
  nome não pertencem a outra pessoa (a mesma pessoa pode usar vários computadores). Cada gravação na base viva leva um resumo do que
  mudou (sem nomes de passageiros) e o script guarda em base/historico — consultado em ⚙ Serviços → 📜 Histórico de alterações. */
 const IDENT_LS='rota-studio-ident';
-const ident=()=>{const x=lsGet(IDENT_LS,null);return x&&x.nome&&x.email&&(x.mat||x.google)?x:null;};
+const identLs=()=>unitKey(IDENT_LS);   /* 3.8.0: com unidade escolhida (multi-unidade), a identificação é por unidade */
+const ident=()=>{const x=lsGet(identLs(),null);return x&&x.nome&&x.email&&(x.mat||x.google)?x:null;};
 /* 2.18 — login com o Google (Google Identity Services) e perfis. O ID token vai em cada pedido ao script (g); quem confere é o
    script (no Google), e é ele que diz o perfil — a tela só esconde o que o perfil não usa. Sem login segue a chave, como antes.
    DIST (versão do GitHub Pages, sem dados embutidos): só entra pelo Google. */
 const GOOGLE_CLIENT_ID='357255617658-qp1ek0fed9pb88m5r23sotfl8o62dbp9.apps.googleusercontent.com',DIST=document.documentElement.dataset.dist==='1';
 const AUTH={g:'',email:'',nome:'',perfil:'',perm:null,exp:0};
-try{const x=JSON.parse(sessionStorage.getItem('rs-auth')||'null');if(x?.g&&x.exp>Date.now()+60e3)Object.assign(AUTH,x);}catch{}
+try{const x=JSON.parse(sessionStorage.getItem('rs-auth')||'null');if(x?.g&&x.exp>Date.now()+60e3&&(x.u||'')===unitTag())Object.assign(AUTH,x);}catch{}   /* login de outra unidade não vale aqui */
+/* 3.8.0: Client ID do Google configurável (unidade da lista → este navegador → data-gclient do build → o padrão) */
+function googleClientId(){return[unitOf(gasUrlDefault())?.gclient,lsGet(GCLIENT_LS,''),document.documentElement.dataset.gclient].find(gclientOk)||GOOGLE_CLIENT_ID;}
 const jwtName=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).name||'';}catch{return '';}};
 const jwtExp=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;}catch{return Date.now()+50*60e3;}};
 const can=k=>!AUTH.perm||!!AUTH.perm[k];
 const modOk=m=>!AUTH.perm||(m==='plan'?can('plan'):m==='base'?can('base'):m==='pub'?can('pub'):m==='acomp'?can('acomp')||can('sst'):true);
-async function gisReady(){await loadScript('https://accounts.google.com/gsi/client');if(!gisReady.ok){google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:r=>gisReady.cb?.(r.credential),auto_select:true,cancel_on_tap_outside:false});gisReady.ok=true;}}
+async function gisReady(){await loadScript('https://accounts.google.com/gsi/client');if(!gisReady.ok){google.accounts.id.initialize({client_id:googleClientId(),callback:r=>gisReady.cb?.(r.credential),auto_select:true,cancel_on_tap_outside:false});gisReady.ok=true;}}
 async function authLogin(tok){const j=await fetch(liveUrl(),{method:'POST',body:JSON.stringify({g:tok,acao:'auth',app:APP_VERSION})}).then(r=>r.json());if(!j?.ok)throw new Error(j?.erro||'login recusado');
  if(!j.nome||String(j.nome).trim().toLowerCase()===String(j.email).toLowerCase())j.nome=jwtName(tok)||j.nome;
- Object.assign(AUTH,{g:tok,email:j.email,nome:j.nome,perfil:j.perfil,perm:j.perm,exp:jwtExp(tok)});if(!paxCan())paxClear();try{sessionStorage.setItem('rs-auth',JSON.stringify(AUTH));}catch{}
- lsSet(IDENT_LS,{nome:j.nome,email:j.email,mat:j.mat||'',ok:true,google:true});lsSet(USER_LS,j.nome);permApply();srvKeys();return j;}
+ Object.assign(AUTH,{g:tok,email:j.email,nome:j.nome,perfil:j.perfil,perm:j.perm,exp:jwtExp(tok),u:unitTag()});if(!paxCan())paxClear();try{sessionStorage.setItem('rs-auth',JSON.stringify(AUTH));}catch{}
+ lsSet(identLs(),{nome:j.nome,email:j.email,mat:j.mat||'',ok:true,google:true});lsSet(USER_LS,j.nome);permApply();srvKeys();return j;}
 /* 2.18.4 — chave Geoapify da equipe: o script só entrega a quem entrou com o Google e tem o Planejamento; fica só na memória desta aba */
 async function srvKeys(){if(!AUTH.g||!can('plan')||!liveUrl()){SRV_KEYS={};return;}try{const j=await liveGet('base=chaves');SRV_KEYS=j?.ok&&j.geoapify?{geoapify:String(j.geoapify)}:{};}catch{}}
-function authOut(){SRV_KEYS={};GEO_COTAS.provs={};GEO_COTAS.at=0;GEO_COTAS.admin=false;GEO_ATIVO.id='';paxClear();Object.assign(AUTH,{g:'',email:'',nome:'',perfil:'',perm:null,exp:0});try{sessionStorage.removeItem('rs-auth');window.google?.accounts?.id?.disableAutoSelect?.();}catch{}}
+function authOut(){SRV_KEYS={};GEO_COTAS.provs={};GEO_COTAS.at=0;GEO_COTAS.admin=false;GEO_ATIVO.id='';paxClear();Object.assign(AUTH,{g:'',email:'',nome:'',perfil:'',perm:null,exp:0,u:''});try{sessionStorage.removeItem('rs-auth');window.google?.accounts?.id?.disableAutoSelect?.();}catch{}}
 /* login vencido ou negado pelo script: pede de novo (uma vez) */
 function authSeen(j){if(j?.auth&&!j.pedido&&(AUTH.g||DIST)&&!IDENT_WAIT){authOut();identGate(j.erro||'Entre com o Google de novo.');}return j;}
 /* o Google entrega outro token antes de vencer, sem perguntar, para quem já aceitou */
@@ -10155,8 +10225,8 @@ function identGate(msg){if(READONLY)return Promise.resolve();const cur=ident(),n
   d.innerHTML=`<form id="identF" style="background:#fff;color:#0f172a;width:100%;max-width:440px;border-radius:16px;padding:22px 20px;box-shadow:0 20px 60px #0008;font:15px/1.45 system-ui,sans-serif"><h2 id="idT" style="margin:0 0 6px;font-size:20px">👤 Identifique-se</h2><p style="margin:0 0 14px;color:#475569;font-size:14px">Para usar o Estúdio de Rotas informe seus dados. Eles aparecem no histórico de alterações e para os colegas que estão usando ao mesmo tempo. Cada e-mail, matrícula e nome só pode pertencer a uma pessoa.</p>
    <div id="gisBox" style="margin:0 0 12px"><div id="gisBtn" style="min-height:44px"></div><p id="gisErr" role="alert" style="color:#b91c1c;font-weight:600;margin:6px 0 0;min-height:1em"></p><p style="margin:4px 0 0;color:#475569;font-size:13px">${DIST?'Entre com a sua conta Google cadastrada pelo administrador.':'Com o Google o perfil vem do cadastro. Sem Google, informe os dados abaixo.'}</p></div><div id="idManual" ${DIST?'hidden':''}>
    ${f('idNome','Nome completo','text',c.nome,'ex.: Maria Souza','name')}${f('idEmail','E-mail','email',c.email,'ex.: maria@grupocsc.com.br','email')}${f('idMat','Matrícula','text',c.mat,'ex.: 12345','off')}
-   <p id="idErr" role="alert" style="color:#b91c1c;font-weight:600;margin:4px 0 10px;min-height:1em">${esc(msg||'')}</p><button type="submit" id="idOk" style="width:100%;padding:12px;border:0;border-radius:10px;background:#0e7490;color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer">Continuar</button></div></form>`;
-  document.body.append(d);setTimeout(()=>$('idNome').focus(),50);
+   <p id="idErr" role="alert" style="color:#b91c1c;font-weight:600;margin:4px 0 10px;min-height:1em">${esc(msg||'')}</p><button type="submit" id="idOk" style="width:100%;padding:12px;border:0;border-radius:10px;background:#0e7490;color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer">Continuar</button></div>${unitBoxHtml('ig',!gasUrlDefault())}</form>`;
+  document.body.append(d);unitBind('ig');setTimeout(()=>(DIST&&liveUrl()?null:!gasUrlDefault()?$('igGas'):$('idNome'))?.focus(),50);
   if(liveUrl())gisReady().then(()=>{gisReady.cb=async t=>{$('gisErr').textContent='Conferindo…';try{const j=await authLogin(t);d.remove();IDENT_WAIT=null;renderSyncPill();toast('👤 Bem-vindo(a), '+j.nome+' · perfil '+j.perfil+'.','ok',4000);res();}catch(e){$('gisErr').textContent=e.message;}};google.accounts.id.renderButton($('gisBtn'),{theme:'filled_blue',size:'large',text:'signin_with',locale:'pt-BR',width:300});}).catch(()=>{$('gisErr').textContent='Não consegui abrir o login do Google agora (internet?).';});else $('gisBox').hidden=true;
   $('identF').onsubmit=async e=>{e.preventDefault();const nome=$('idNome').value.trim().replace(/\s+/g,' '),email=$('idEmail').value.trim().toLowerCase(),mat=$('idMat').value.trim().replace(/\s+/g,'');const err=$('idErr');
    if(nome.split(' ').length<2){err.textContent='Informe o nome completo (nome e sobrenome).';return;}
@@ -10167,10 +10237,10 @@ function identGate(msg){if(READONLY)return Promise.resolve();const cur=ident(),n
     catch{err.textContent='Sem conexão com o script do link — confira a internet e tente de novo.';}}
    else ok=true;   /* sem o link do script ainda (computador novo): fica pendente e é conferido quando conectar */
    b.disabled=false;b.textContent='Continuar';if(!ok)return;
-   lsSet(IDENT_LS,{...x,ok:!!liveUrl()});lsSet(USER_LS,x.nome);d.remove();IDENT_WAIT=null;renderSyncPill();toast('👤 Bem-vindo(a), '+x.nome+'.','ok',4000);res();};});
+   lsSet(identLs(),{...x,ok:!!liveUrl()});lsSet(USER_LS,x.nome);d.remove();IDENT_WAIT=null;renderSyncPill();toast('👤 Bem-vindo(a), '+x.nome+'.','ok',4000);res();};});
  return IDENT_WAIT;}
 /* cadastro feito sem o script (computador novo): confere agora; se houver duplicidade, volta a pedir */
-async function identCheck(){const c=ident();if(!c||c.ok||!liveUrl())return;try{const j=await livePost({acao:'usuario',nome:c.nome,email:c.email,mat:c.mat});if(j?.ok)lsSet(IDENT_LS,{...c,ok:true});else if(j&&!j.ok){lsSet(IDENT_LS,null);await identGate(j.erro);}}catch{}}
+async function identCheck(){const c=ident();if(!c||c.ok||!liveUrl())return;try{const j=await livePost({acao:'usuario',nome:c.nome,email:c.email,mat:c.mat});if(j?.ok)lsSet(identLs(),{...c,ok:true});else if(j&&!j.ok){lsSet(identLs(),null);await identGate(j.erro);}}catch{}}
 /* resumo do que mudou entre a versão recebida e a deste computador (vai para o histórico; sem nomes de passageiros) */
 const DIFF_CAMPOS={name:'nome',ref:'referência',status:'situação',lat:'posição',lon:'posição',bairro:'bairro',dir:'sentido',stops:'paradas',legs:'trechos',calc:'traçado',sched:'horários',time:'horário',days:'dias',vers:'itinerário',versions:'itinerário',code:'código',client:'frente',group:'grupo',cap:'lotação',veh:'veículo',insp:'vistorias',alias:'apelidos',aliases:'apelidos',start:'origem',end:'destino'};
 function liveDiff(b,d){const out=[];let mais=0;const add=(t,a,n,c)=>{if(out.length>=60){mais++;return;}const o={t,a,n:String(n||'').slice(0,90)};if(c?.length)o.c=[...new Set(c.map(k=>DIFF_CAMPOS[k]||k))].slice(0,8);out.push(o);};
@@ -10283,7 +10353,7 @@ function openDados(){const ok=SYNC_OK(),u=pubUrl(),gas=isGasUrl(u);
  const btns=!ok?'':SYNC.need?'<button class="primary" data-act="syReconnect">☁ Reconectar pasta</button><button data-act="syPick">Escolher outra pasta…</button>'
   :SYNC.dir?`${SYNC.hold?'<button class="primary" data-act="syLoad">Resolver agora</button>':'<button data-act="syNow">⬆ Gravar agora</button>'}<button data-act="syLoad">⬇ Carregar da pasta</button><button data-act="syPick">Trocar pasta…</button><button data-act="syOff">Desconectar</button>`
   :'<button class="primary" data-act="syPick">☁ Conectar a pasta do projeto…</button>';
- const web=LIVE.on||DIST;dialog(web?'Dados — base viva, link do cliente e cópias':'Dados — pasta compartilhada, link do cliente e backup',`${web?`<div class="sec"><h3>🟢 Base viva (servidor)</h3>${liveP||'<p class="small">Conectando ao servidor…</p>'}<p class="muted small">Tudo vai e volta pelo servidor: não é preciso conectar pasta. O servidor guarda uma cópia por dia (30 dias).</p></div><details class="sec"><summary><b>Avançado</b> — pasta local do Drive (opcional: exportações, portal e relatórios)</summary>`:''}<div class="sec"><h3>☁ Pasta compartilhada (Google Drive)</h3>${st}${err}<div class="actions">${btns}</div>
+ const web=LIVE.on||DIST;dialog(web?'Dados — base viva, link do cliente e cópias':'Dados — pasta compartilhada, link do cliente e backup',`<div class="sec"><h3>🏢 Unidade e servidor institucional</h3><p class="muted small">Este Estúdio pode atender várias unidades (filiais), cada uma com o seu servidor (Apps Script /exec) e a sua base. Cole o link ou o código RSC2-… da unidade.</p>${unitBoxHtml('dd',!gasUrlDefault())}</div>${web?`<div class="sec"><h3>🟢 Base viva (servidor)</h3>${liveP||'<p class="small">Conectando ao servidor…</p>'}<p class="muted small">Tudo vai e volta pelo servidor: não é preciso conectar pasta. O servidor guarda uma cópia por dia (30 dias).</p></div><details class="sec"><summary><b>Avançado</b> — pasta local do Drive (opcional: exportações, portal e relatórios)</summary>`:''}<div class="sec"><h3>☁ Pasta compartilhada (Google Drive)</h3>${st}${err}<div class="actions">${btns}</div>
  <p class="muted small">Escolha a pasta do projeto no <b>Google Drive para computador</b> (ex.: <b>I:\\Meu Drive\\Projeto Rotas</b>). A cada alteração o Estúdio de Rotas grava nela o arquivo “${SYNC_FILE}” e o Drive leva para os outros computadores. Em outro computador, abra o Estúdio de Rotas da mesma pasta e conecte a mesma pasta: os dados mais novos entram sozinhos.</p>
  <p class="muted small">Um editor por vez: se outro computador gravou depois da sua última leitura, o Estúdio de Rotas pergunta antes de gravar por cima, e a versão não escolhida é guardada. Uma cópia por dia fica na subpasta <b>versoes</b> (30 dias). As fotos das vistorias não vão para a pasta (Base ativa → Dados → Pacote com fotos).</p></div>${web?'</details>':''}
  <div class="sec"><h3>🌐 Link do cliente (portal e mapas)</h3><label class="check"><input type="checkbox" id="syAuto" ${pubCfg().noAuto?'':'checked'} ${SYNC.dir?'':'disabled'}> Publicar o portal de linhas e os mapas na subpasta <b>publicado</b> a cada alteração</label>
@@ -10299,8 +10369,8 @@ function openDados(){const ok=SYNC_OK(),u=pubUrl(),gas=isGasUrl(u);
  <div class="sec"><h3>🧠 Inteligência de rotas</h3><p class="small">${intelList().length} aprendizado(s) — arquivo <b>inteligencia/${INTEL_FILE}</b> (e o resumo legível <b>${INTEL_MD}</b>), independente da versão da ferramenta.${INTEL_AT?' Sincronizado '+fmtDT(INTEL_AT)+'.':''}</p><div class="actions"><button data-act="intelOpen">🧠 Ver e editar o que o sistema aprendeu</button></div></div>`);
  $('syGas')?.addEventListener('change',e=>{try{localStorage.setItem('rota-studio-gravar',e.target.checked?'script':'pasta');}catch{}toast(e.target.checked?'Este computador passa a gravar pelo script do link (sem cópias na conta de quem usa atalho).':'Este computador volta a gravar direto na pasta.','ok',7000);});
  $('syDl')?.addEventListener('change',e=>{try{localStorage.setItem('rota-studio-dlpasta',e.target.checked?'1':'0');}catch{}});
- $('syAuto')?.addEventListener('change',e=>{CAT.pub={...pubCfg(),noAuto:!e.target.checked};catSave();if(e.target.checked)syncPubLater();});cfgNav('dados');}
-const SYNC_ACT={histOpen:()=>histOpen(),recebOpen:()=>recebOpen(),usrOpen:()=>usrOpen(),reconOpen:()=>reconOpen(),usrAdd:()=>usrAdd(),usrLib:a=>usrLib(a),identSwap:()=>{authOut();lsSet(IDENT_LS,null);document.querySelectorAll('dialog[open]').forEach(x=>x.close());identGate();},
+ $('syAuto')?.addEventListener('change',e=>{CAT.pub={...pubCfg(),noAuto:!e.target.checked};catSave();if(e.target.checked)syncPubLater();});unitBind('dd');cfgNav('dados');}
+const SYNC_ACT={histOpen:()=>histOpen(),recebOpen:()=>recebOpen(),usrOpen:()=>usrOpen(),reconOpen:()=>reconOpen(),usrAdd:()=>usrAdd(),usrLib:a=>usrLib(a),identSwap:()=>{authOut();lsSet(identLs(),null);document.querySelectorAll('dialog[open]').forEach(x=>x.close());identGate();},
  dados:()=>LIVE.on?presOpen():SYNC.need?syncReconnect():openDados(),presClose:()=>{$('presPop')?.remove();$('syncPill')?.focus();},presDados:()=>{$('presPop')?.remove();openDados();},compOpen:()=>compOpen(),
  syPick:()=>{$('dlg').close();syncPick();},
  syReconnect:()=>{$('dlg').close();syncReconnect();},
@@ -10331,6 +10401,12 @@ const GAS_CODE=`/**
  */
 const PASTA_PUBLICADO = 'COLE_AQUI_O_ID_DA_PASTA_publicado';
 const CHAVE_CAMPO = 'CHAVE_DO_CAMPO';
+const PASTA_RAIZ = '';   // 3.8.0: vazio = a pasta de cima de “publicado”
+
+/* 3.8.0 — as pastas da unidade vêm primeiro das Propriedades do script (PASTA_RAIZ, PASTA_PUBLICADO; setupUnidade grava): atualizar o código
+   (clasp push) numa conta institucional nunca troca as pastas daquela unidade. Sem a propriedade, valem as constantes acima. */
+function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
+function pastaPub_() { return DriveApp.getFolderById(prop_('PASTA_PUBLICADO') || PASTA_PUBLICADO); }
 
 /* 2.17 — a chave do campo mora nas Propriedades do script (CHAVE_CAMPO). Na 1ª consulta a chave escrita acima é copiada
    para lá; depois a linha acima pode ficar vazia (''). Chave vazia nunca vale (recusa tudo). */
@@ -10354,7 +10430,7 @@ function doGet(e) {
 }
 
 function ler_(nome) {
-  const f = ultimo_(DriveApp.getFolderById(PASTA_PUBLICADO), nome);
+  const f = ultimo_(pastaPub_(), nome);
   return f ? f.getBlob().getDataAsString('UTF-8') : null;
 }
 
@@ -10366,11 +10442,50 @@ function ultimo_(pasta, nome) {
 }
 
 /* ---------- campo: base comum com o celular ---------- */
+/* ===== 3.8.0 — unidade nova (conta institucional): rode “setupUnidade” uma vez no editor (▶ Executar). Idempotente: rodar de novo
+   não duplica pasta, não troca a chave do campo nem o cadastro. opts (opcional): {pastaId, nomePasta, adminEmail, adminNome, adminMat}. ===== */
+const UNID_PASTAS_ = ['base', 'base/historico', 'base/backups', 'base/cenarios', 'base/cenarios/arquivados', 'publicado', 'campo', 'campo/entrada', 'campo/importados', 'campo/importados/acompanhamentos', 'campo/importados/vistorias', 'campo/pacotes', 'inteligencia', 'exportacoes', 'vistorias-seguranca'];
+function setupUnidade(opts) {
+  opts = opts || {};
+  const pr = PropertiesService.getScriptProperties();
+  const tmp = DriveApp.getRootFolder().createFile('estudio-de-rotas-teste-permissao.txt', 'ok'); tmp.setTrashed(true);   // 1) grava de verdade: sem permissão o Google pede agora
+  /* 2) pasta raiz: a indicada → a das Propriedades → a da constante → a de cima de “publicado” (unidade já em uso) → a de mesmo nome no Drive → nova */
+  const pubId = pr.getProperty('PASTA_PUBLICADO') || (/^COLE_AQUI/.test(PASTA_PUBLICADO) ? '' : PASTA_PUBLICADO), id = String(opts.pastaId || pr.getProperty('PASTA_RAIZ') || PASTA_RAIZ || '');
+  let raiz = null;
+  if (id) raiz = DriveApp.getFolderById(id);
+  else if (pubId) raiz = DriveApp.getFolderById(pubId).getParents().next();
+  else { const nome = String(opts.nomePasta || 'Estúdio de Rotas - Base'), it = DriveApp.getFoldersByName(nome); raiz = it.hasNext() ? it.next() : DriveApp.createFolder(nome); }
+  pr.setProperty('PASTA_RAIZ', raiz.getId());
+  /* 3) subpastas (sub_ procura antes de criar); 4) a “publicado” que já estava em uso continua a mesma */
+  const P = {};
+  UNID_PASTAS_.forEach(function (c) { if (c === 'publicado' && pubId) { P[c] = DriveApp.getFolderById(pubId); return; } let d = raiz; c.split('/').forEach(function (n) { d = sub_(d, n); }); P[c] = d; });
+  pr.setProperty('PASTA_PUBLICADO', P.publicado.getId());
+  /* 5) chave do campo: só cria quando não há (nunca troca a de uma unidade em uso) */
+  let k = chave_(), gerada = false;
+  if (!k || /^CHAVE_DO_/.test(k)) { k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 24); pr.setProperty('CHAVE_CAMPO', k); gerada = true; }
+  /* 6) cadastro só numa unidade sem usuarios.json: quem rodou e o admin indicado entram como ADMIN; login só com o Google */
+  const admins = []; let nova = false;
+  if (!usrArq_()) {
+    nova = true;
+    const o = { v: 1, v350: 1, us: {}, perfis: JSON.parse(JSON.stringify(PERM_DEF)), pedidos: {} }, agora = new Date().toISOString();
+    const add = function (e, nome, mat) { e = String(e || '').trim().toLowerCase(); if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(e)) return; o.us[e] = { nome: String(nome || (o.us[e] && o.us[e].nome) || e), mat: String(mat || (o.us[e] && o.us[e].mat) || ''), perfil: 'ADMIN', ativo: true, em: agora }; if (admins.indexOf(e) < 0) admins.push(e); };
+    let eu = ''; try { eu = Session.getEffectiveUser().getEmail(); } catch (x) {}
+    add(eu, '', ''); add(opts.adminEmail, opts.adminNome, opts.adminMat);
+    usrGravar_(o);
+    if (!pr.getProperty('AUTH_MODO')) pr.setProperty('AUTH_MODO', 'google');
+  }
+  /* 7) portal neutro até o Estúdio publicar o de verdade */
+  if (!ultimo_(P.publicado, 'portal.html')) P.publicado.createFile('portal.html', '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linhas e horários</title></head><body style="font:16px Arial,sans-serif;padding:24px;color:#0f172a"><h1 style="font-size:20px">Linhas e horários</h1><p>O portal desta unidade ainda não foi publicado. Volte em breve.</p></body></html>', 'text/html');
+  const r = { ok: true, pastaRaizId: raiz.getId(), pastaRaizUrl: raiz.getUrl(), pastaPublicadoId: P.publicado.getId(), adminCadastrado: admins, unidadeNova: nova, chaveCampoGerada: gerada };
+  Logger.log('setupUnidade: ' + JSON.stringify(r));   // 8) a chave do campo nunca aparece no log nem no retorno
+  return r;
+}
+
 function autorizar() {
   const c = pastaCampo_();
   const t = sub_(c, 'entrada').createFile('teste_permissao.txt', 'ok');  // grava de verdade: se faltar a permissão, o Google pede agora
   t.setTrashed(true);
-  Logger.log('Gravação na pasta “campo/entrada”: OK. ' + 'Pasta "campo" pronta em "' + DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next().getName() + '" — ' + (ultimo_(c, 'pacote.json') ? 'base do celular encontrada.' : 'a base ainda não foi publicada (abra o Estúdio de Rotas com a pasta conectada).'));
+  Logger.log('Gravação na pasta “campo/entrada”: OK. ' + 'Pasta "campo" pronta em "' + raiz_().getName() + '" — ' + (ultimo_(c, 'pacote.json') ? 'base do celular encontrada.' : 'a base ainda não foi publicada (abra o Estúdio de Rotas com a pasta conectada).'));
 }
 
 function campo_(p) {
@@ -10403,7 +10518,7 @@ function gravar_(d) {
   const caminho = Array.isArray(d.caminho) ? d.caminho.map(String) : [], nome = String(d.nome || '');
   if (!nome || /[\\\\/]/.test(nome) || caminho.some(function (x) { return !x || x === '.' || x === '..' || /[\\\\/]/.test(x); })) return json_({ ok: false, erro: 'caminho inválido' });
   try {
-    let pasta = DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next();
+    let pasta = raiz_();
     caminho.forEach(function (x) { pasta = sub_(pasta, x); });
     const fs = [], it = pasta.getFilesByName(nome); while (it.hasNext()) fs.push(it.next());
     fs.sort(function (a, b) { return b.getLastUpdated() - a.getLastUpdated(); });
@@ -10420,7 +10535,7 @@ function gravar_(d) {
 /* arquivos da pasta criados por outra conta (ex.: quem abre por atalho) passam para a conta dona: a cópia fica no lugar e a original sai da pasta.
    Sem isso, regravar esses arquivos pelo Drive para computador do dono deixava cópias soltas na raiz do Drive. Só nas pastas que a ferramenta grava. */
 function adotar_() {
-  const raiz = DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next(), eu = raiz.getOwner().getEmail(), feitos = [], erros = [];
+  const raiz = raiz_(), eu = raiz.getOwner().getEmail(), feitos = [], erros = [];
   const ok = { versoes: 1, publicado: 1, campo: 1, inteligencia: 1, exportacoes: 1, 'vistorias-seguranca': 1, 'acompanhamentos-fotos': 1 };
   (function andar(p, cam, topo) {
     const fs = p.getFiles();
@@ -10437,7 +10552,7 @@ function adotar_() {
    e trava: quem tenta gravar a partir de uma versão velha recebe "conflito", junta as alterações (no computador) e grava de novo.
    Versões antigas do Estúdio de Rotas não gravam aqui (BASE_MIN). Cópia diária em versoes/ (guarda 30). */
 const BASE_MIN = '3.5.2', APP_MIN = '2.13.2', BASE_NOME = 'Rota Studio - base.json';  // versão mínima da ferramenta e do app: abaixo disso pedem para recarregar
-function raiz_() { return DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next(); }
+function raiz_() { const id = prop_('PASTA_RAIZ') || PASTA_RAIZ; return id ? DriveApp.getFolderById(id) : pastaPub_().getParents().next(); }
 function baseArq_() { return ultimo_(sub_(raiz_(), 'base'), BASE_NOME); }
 function baseVer_() { const pr = PropertiesService.getScriptProperties(); return { ver: +(pr.getProperty('BASE_VER') || 0), at: pr.getProperty('BASE_AT') || '', by: pr.getProperty('BASE_BY') || '' }; }
 function verOk_(app) { const a = /(\\d+)\\.(\\d+)\\.(\\d+)/.exec(String(app || '')), b = BASE_MIN.split('.').map(Number); if (!a) return false; for (let i = 0; i < 3; i++) if (+a[i + 1] !== b[i]) return +a[i + 1] > b[i]; return true; }
@@ -10507,7 +10622,9 @@ function tokenOk_(g) {
   const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(g), { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) return null;
   const t = JSON.parse(r.getContentText()), exp = +t.exp * 1000;
-  if (t.aud !== GOOGLE_CLIENT_ID || ['accounts.google.com', 'https://accounts.google.com'].indexOf(t.iss) < 0 || String(t.email_verified) !== 'true' || !(exp > Date.now())) return null;
+  /* 3.8.0: a TI pode usar o próprio projeto do Google Cloud — Propriedade GOOGLE_CLIENT_ID (um ou vários, separados por vírgula); sem ela, o padrão */
+  const ids = prop_('GOOGLE_CLIENT_ID').split(',').map(function (s) { return s.trim(); }).filter(String);
+  if ((ids.length ? ids : [GOOGLE_CLIENT_ID]).indexOf(t.aud) < 0 || ['accounts.google.com', 'https://accounts.google.com'].indexOf(t.iss) < 0 || String(t.email_verified) !== 'true' || !(exp > Date.now())) return null;
   const o = { email: String(t.email || '').toLowerCase(), nome: String(t.name || t.email || '') };
   c.put(k, JSON.stringify(o), Math.max(30, Math.min(3000, Math.floor((exp - Date.now()) / 1000) - 30)));
   return o;
@@ -11349,7 +11466,7 @@ function fotoJpg_(pasta, nome, url) {
   return pasta.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nome)).getId();
 }
 function fotos_(dd) {
-  const raiz = DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next(), ids = [];
+  const raiz = raiz_(), ids = [];
   if (dd.kind === 'rota-studio-acomp') {
     const a = dd.acomp || {}, h = a.head || {}, base = slug_([h.data, String(h.hIni || '').replace(':', 'h'), h.sentido, String(a.id || '').slice(-6)].filter(String).join('_'));
     let pasta = null;
@@ -11391,7 +11508,7 @@ function doPost(e) {
   return receber_(d);
 }
 
-function pastaCampo_() { return sub_(DriveApp.getFolderById(PASTA_PUBLICADO).getParents().next(), 'campo'); }
+function pastaCampo_() { return sub_(raiz_(), 'campo'); }
 function sub_(pasta, nome) { const it = pasta.getFoldersByName(nome); return it.hasNext() ? it.next() : pasta.createFolder(nome); }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 `;
