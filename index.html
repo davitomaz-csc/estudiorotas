@@ -1115,6 +1115,19 @@ body.sbon{--hdr:calc(52px + var(--sbh,0px))}body.sbon .top{padding-top:var(--sbh
 .intelp h4{margin:10px 0 6px}.intelp h4 .hint{font-weight:400;margin-left:6px}.intelr{max-height:340px;overflow:auto}.intelr td{vertical-align:top}.intelr button{white-space:nowrap}
 .intelc ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.intelc li{border-left:4px solid var(--line2);padding:2px 0 2px 10px}.intelc li.warn{border-color:var(--warn-mark)}.intelc li.bad{border-color:#b91c1c}.intelc li b{display:block;font-size:13px}.intelc li span{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
 @media(max-width:700px){.intelh{grid-template-columns:1fr}}
+
+/* 3.11.0 — módulo Motorista */
+body[data-mod="mot"]{--pw:clamp(420px,58vw,900px)}
+.tabs button.motoff{color:var(--muted)}.motw{margin-left:6px;font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:9px;background:var(--soft);border:1px solid var(--line);color:var(--muted)}
+.motflt{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}.motflt .field{margin:0}.motbar{margin-top:8px;align-items:center;gap:10px}
+.motk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));border:1px solid var(--line);border-radius:var(--r2);background:#fff;margin:0 0 12px}.motk div{padding:9px 12px;border-right:1px solid var(--line)}.motk div:last-child{border-right:0}.motk b{display:block;font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}.motk b small{font-size:12px;font-weight:600;color:var(--muted)}.motk span{font-size:11.5px;color:var(--muted)}.motk .bad b{color:#b91c1c}
+.motd h3{display:flex;align-items:center;gap:8px}.motd h3 button{margin-left:auto}
+table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numeric:tabular-nums}.motscr{max-height:360px;overflow:auto}
+.motapp{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:20px}.motcode{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center}.motcode h4{margin:0}.motcode code{font-size:10px;line-height:1.35;overflow-wrap:anywhere;user-select:all;max-height:58px;overflow:auto;text-align:left}.motcode p{margin:0}.motqr{width:124px;height:124px}.motqr:empty{display:none}
+.motal{border:1px solid #f0b4b4;background:#fff5f5;border-radius:var(--r2);padding:10px 12px;margin-bottom:10px;display:grid;gap:8px;max-height:300px;overflow:auto}.motai{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid #f3cccc;padding-top:8px}.motai .row{flex:none}
+.motfr{border:1px solid var(--line);border-radius:var(--r2);padding:8px 12px;margin-bottom:8px;background:#fff}.motfr summary{cursor:pointer}.motfr summary .check{display:inline-flex}.motfr table{margin-top:8px}
+.motpin{font:700 17px/1 Consolas,monospace;letter-spacing:3px}.motprev{width:100%;height:56vh;border:1px solid var(--line);border-radius:var(--r2);background:#d9dde3}
+@media(max-width:1100px){.motapp{grid-template-columns:1fr}}
 /* ---- 3.5.0 · passageiros vigentes: ocupação por viagem e tela Base → Passageiros ---- */
 .pxocc{margin:4px 0 8px;min-width:0}.pxhd{font-size:12px;overflow-wrap:break-word}
 .pxbar{position:relative;height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin:3px 0}
@@ -1185,7 +1198,7 @@ body.sbon{--hdr:calc(52px + var(--sbh,0px))}body.sbon .top{padding-top:var(--sbh
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.10.0';
+const APP_VERSION='3.11.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1487,7 +1500,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.10.0';
+const APP_VERSION='3.11.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7292,6 +7305,430 @@ const ACOMP_ACT={
  campoNow:async()=>{const ok=await campoPut(true),n=await campoPull();toast((ok?'Base publicada para o celular. ':'Não consegui publicar a base (pasta). ')+(n?n+' acompanhamento(s) importado(s).':'Nenhum acompanhamento novo do celular.')+(CAMPO_VIST.length?' '+CAMPO_VIST.length+' envio(s) de vistorias para revisar.':''),ok?'ok':'warn',8000);renderTab();},
  acompDel:el=>{const a=CAT.acomps?.[el.dataset.id];if(!a||!confirm('Excluir o acompanhamento '+a.head.linha+' '+a.head.sentido+' de '+fdate(a.head.data+'T12:00')+'? As tratativas já feitas na Base continuam.'))return;delete CAT.acomps[a.id];catLog('excluir','acompanhamento',a.id,a.head.linha+' '+a.head.sentido);LY.temp?.clearLayers();catChanged({});}};
 
+/* ===================== Motorista (3.11.0): contratos, pacote do app e importação dos PDMs =====================
+ Sistema do Motorista, Onda 1 (SISTEMA_MOTORISTA_GATE0.md §2 e §6). Só quem entrou com o Google e tem a permissão "mot" usa este módulo; com CAT.mot
+ ausente nada muda no resto da ferramenta. PDM, treino e frota ficam nas partes restritas frota e mot:AAAA-MM e, aqui, só na memória:
+ nunca no catálogo, no IndexedDB ou em material publicado (portalGuard e motPublico recusam). */
+if(typeof ICONS==='object'&&!ICONS.mot)ICONS.mot=ICONS.bus;
+const MOT_CK=[['oleo','frio','Nível de óleo motor'],['agua','frio','Nível de água do reservatório'],['limpeza','frio','Limpeza geral: piso, bancos, etc.'],['doc','frio','Documentação do veículo'],['extintor','frio','Extintor de incêndio'],
+ ['lataria','op','Estado geral da lataria'],['pneus','op','Condições gerais pneus/pressão'],['triangulo','op','Triângulo'],['cinto','op','Cinto de segurança'],['eletrica','op','Sistema elétrico / iluminação']];
+const MOT_GR={frio:'Veículo Frio',op:'Veículo em Operação',extra:'Itens do contrato'},MOT_RES={S:['Satisfatório','ok'],N:['Não Satisfatório','bad'],X:['Não Inspecionado','warn']},MOT_TL=['Urbana','Fretamento','Especial'],MOT_SV=['ADM','Turno','Outro'];
+const MOT_CFG={raio:50,desvio:100,nMin:5,dias:30,trava:5,ckExtVal:false},MOT_PAC_MAX=3e6,MOT_FLIN_MAX=1.5e6,MOT_FTOT_MAX=12e6;
+const MOT_PARES={operacao:['abertura','viagem','fechamento'],treino:['treino']},MOT_ST={parou:'Parou',passou:'Passou sem parar',pulado:'Não atendido',sem_gps:'Sem GPS'};
+const MOT={ver:null,cx:0,tick:0,busy:false,err:'',aba:'pdm',f:{de:'',ate:'',mat:'',lk:'',pre:'',st:''},frota:{doc:null,rev:0},mes:{},cad:null,rel:null};
+/* diferente do can(): sem login, ou com script antigo que não conhece a permissão, é não */
+const motPl=(n,um,varios)=>n+' '+(n===1?um:varios);
+const motCan=()=>!!(AUTH.g&&AUTH.perm&&AUTH.perm.mot);
+const motAdm=()=>motCan()&&can('admin');
+const motTem=(o,k)=>!!o&&Object.prototype.hasOwnProperty.call(o,k);
+const motN=v=>v!==null&&v!==''&&typeof v!=='object'&&Number.isFinite(+v)?+v:null;
+const motS=(v,n=80)=>String(typeof v==='object'?'':v??'').trim().slice(0,n);
+const motIso=v=>{const t=typeof v==='string'?Date.parse(v):NaN;return Number.isFinite(t)?new Date(t).toISOString():'';};
+const motDia=iso=>{const d=new Date(iso);return iso&&!isNaN(d)?todayIso(d):'';};
+/* saiu do login, trocou de pessoa ou de unidade: nada de motorista fica na memória */
+function motClear(){MOT.ver=null;MOT.cx=MOT.tick=0;MOT.err='';MOT.frota={doc:null,rev:0};MOT.mes={};MOT.cad=null;MOT.rel=null;MOT.f={de:'',ate:'',mat:'',lk:'',pre:'',st:''};}
+
+/* ---------- CAT.mot: o que está liberado (vai no catálogo; sem pessoas) ---------- */
+const motNovo=()=>({on:false,frentes:{},linhas:{},cercas:[],dicas:{},tipos:{},cfg:{...MOT_CFG,ck:MOT_CK.map(([k,g,l])=>({k,g,l})),ckExtra:[],ckOff:[]}});
+const motEd=()=>CAT.mot||(CAT.mot=motNovo());
+const motCfg=()=>({...MOT_CFG,...(CAT.mot?.cfg||{})});
+/* os 10 itens oficiais nunca mudam de nome nem de grupo: o texto vem do código; ckOff desliga, ckExtra soma */
+function motCk(){const c=motCfg(),off=new Set(c.ckOff||[]);return[...MOT_CK.map(([k,g,l])=>({k,g,l})),...(c.ckExtra||[]).map(x=>({k:motS(x.k,30),g:'extra',l:motS(x.l)})).filter(x=>x.k&&x.l)].filter(x=>!off.has(x.k)).map(x=>x.k==='extintor'&&c.ckExtVal?{...x,val:1}:x);}
+/* linha → frente → geral */
+function motOn(L){const M=CAT.mot;if(!M?.on)return false;const x=M.linhas?.[L.key];return x==null?!!M.frentes?.[frenteKey(L.client)]:!!x;}
+const motLinhas=()=>catLines(rt=>rt.status==='vigente'&&!!catVerActive(rt)).filter(motOn);
+const motTipo=L=>CAT.mot?.tipos?.[L.key]||'Fretamento';
+const motServ=L=>{const t=norm((L.group||'')+' '+(L.code||'')+' '+(L.name||''));return/\bturno\b/.test(t)?'Turno':/\b(adm|administrativo)\b/.test(t)?'ADM':'Outro';};
+/* código do app: só o link da unidade, sem segredo (D1) */
+const motCode=()=>{const u=gasUrlDefault();return isGasUrl(u)?'RSM1-'+btoa(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''):'';};
+
+/* ---------- forma canônica (igual à do servidor e à do app) e integridade ---------- */
+const motCanon=v=>Array.isArray(v)?'['+v.map(motCanon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+motCanon(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
+async function motShaDe(d){const{sha,...c}=d||{};return ptSha(motCanon(c));}
+
+/* ---------- manobras ---------- */
+/* tipos do Valhalla que viram instrução para o motorista; o resto (partida, troca de nome da via, chegada na parada) não é manobra */
+const MOT_VH={8:'frente',9:'leve_dir',10:'dir',11:'forte_dir',12:'retorno',13:'retorno',14:'forte_esq',15:'esq',16:'leve_esq',18:'manter_dir',19:'manter_esq',20:'manter_dir',21:'manter_esq',23:'manter_dir',24:'manter_esq',26:'rot',37:'manter_dir',38:'manter_esq'};
+const motKm=m=>+(m/1000).toFixed(2);
+/* reserva sem internet: ângulo entre 25 m antes e 25 m depois de cada vértice; curvas a menos de 30 m viram uma; não cita rua */
+function motManGeom(g){const G=lineGeo(g),n=G.c.length,out=[];if(n<2)return[];
+ for(let i=1;i<n-1;i++){const s=G.cum[i];if(s<10||G.L-s<10)continue;const a=XY(...geoAt(G,Math.max(0,s-25))),b=XY(...G.c[i]),c=XY(...geoAt(G,Math.min(G.L,s+25)));
+  let v=(Math.atan2(c[0]-b[0],c[1]-b[1])-Math.atan2(b[0]-a[0],b[1]-a[1]))*180/Math.PI;v=((v+540)%360)-180;if(Math.abs(v)<25)continue;
+  const u=out.at(-1);if(u&&s-u.s<30){if(Math.abs(v)>Math.abs(u.v)){u.v=v;u.s=s;}}else out.push({s,v});}
+ return[...out.map(({s,v})=>{const a=Math.abs(v),l=v>0?'dir':'esq';return{k:a>160?'retorno':a>120?'forte_'+l:a>60?l:'leve_'+l,m:motKm(s)};}),{k:'chegada',m:motKm(G.L)}];}
+/* nome da rua pelo traçado JÁ APROVADO (trace_route, ônibus): o traçado manda — resultado com mais de 3% de KM ou a mais de 40 m é descartado (null) */
+async function motManVh(g,pos){const G=lineGeo(g),n=G.c.length,cuts=pos.filter(s=>s>30&&s<G.L-30).sort((a,b)=>a-b),shape=[];if(n<2)return null;let k=0;
+ G.c.forEach(([lat,lon],i)=>{while(i&&k<cuts.length&&cuts[k]<G.cum[i]){const q=geoAt(G,cuts[k++]);shape.push({lat:q[0],lon:q[1],type:'break'});}shape.push({lat,lon,type:!i||i===n-1?'break':'via'});});
+ const j=await vhFetch('/trace_route',{shape,costing:'bus',shape_match:'walk_or_snap',language:'pt-BR',units:'kilometers'}),R=[],M=[];
+ for(const l of j?.trip?.legs||[]){const b=R.length;for(const x of l.maneuvers||[])if(MOT_VH[x.type])M.push({k:MOT_VH[x.type],i:b+(x.begin_shape_index||0),rua:motS((x.street_names||[])[0],60),sai:x.roundabout_exit_count||0});R.push(...decodePoly(l.shape||''));}
+ if(R.length<2)return null;const Q=lineGeo(R);if(Math.abs(Q.L-G.L)>0.03*G.L)return null;
+ const longe=(A,B)=>{for(let s=0;s<=A.L;s+=20)if(projectOnLine(A2P(geoAt(A,s)),B.c).d>40)return true;return false;};if(longe(Q,G)||longe(G,Q))return null;
+ /* posição de cada manobra no traçado aprovado: proporcional ao KM e ajustada na vizinhança (linha que passa duas vezes no mesmo lugar não pula de volta) */
+ const w=Math.max(80,0.03*G.L);let last=0;const out=[];
+ for(const x of M){if(x.k==='frente'&&!x.rua)continue;const s0=Q.cum[Math.min(x.i,Q.cum.length-1)]*G.L/Q.L,a=Math.max(0,s0-w),seg=lineSlice(G,a,Math.min(G.L,s0+w)),p=seg.length>1?projectOnLine(A2P(Q.c[Math.min(x.i,Q.c.length-1)]),seg):null,s=Math.max(last,p?a+p.s:s0);last=s;
+  out.push({k:x.k,m:motKm(s),...(x.rua?{rua:x.rua}:{}),...(x.k==='rot'&&x.sai?{sai:x.sai}:{})});}
+ return[...out,{k:'chegada',m:motKm(G.L)}];}
+
+/* ---------- pacote.json (lista fechada de campos; §2.5) ---------- */
+/* metro de cada parada ao longo do traçado; ponto a mais de 150 m da linha (linePos = null) fica no lugar mais perto, sem voltar */
+function motPos(R,g){if(!g||g.length<2)return R.map(()=>0);let last=0;return linePos(R,g).map((s,i)=>last=Math.max(last,s??projectOnLine(R[i],g).s));}
+/* pacote que está no servidor: manobras com nome de rua (por assinatura do traçado) e versão das fotos de cada linha */
+async function motPacAtual(){const o={sig:new Map(),fv:new Map()},j=await livePost({acao:'mot-pacote-ler'}).catch(()=>null);for(const l of j?.dados?.L||[]){if(l.fv)o.fv.set(l.k,l.fv);for(const t of l.T||[])if(t.src==='valhalla')o.sig.set(t.sig,t.man);}return o;}
+/* o.semRede = sem roteador nem leitura do servidor (só a reserva geométrica). Devolve {pacote, fotos:{linha:json}, novas:[linhas com foto diferente], rel} */
+async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de motorista');const rede=!o.semRede,prog=o.prog||(()=>{}),Ls=motLinhas(),PL=Ls.map(pubLine);
+ await motParte('frota').catch(()=>null);if(rede&&paxCan()&&!PAX.doc)await paxLoad();
+ const ant=rede?await motPacAtual():{sig:new Map(),fv:new Map()},rel={bytes:0,nL:0,nT:0,nP:0,valhalla:0,geom:0,reuso:0,fotos:0,fotosBytes:0,semTracado:[],avisos:[]};
+ prog('Vistorias e fotos dos pontos…');const VI=await portalVist(PL),P={},F={};
+ const pt=r=>{const id=r.pid||'t_'+gHash(norm(r.n)+'|'+(+r.lat).toFixed(5)+'|'+(+r.lon).toFixed(5));if(!P[id]){const v=VI[r.pid],d=motS(CAT.mot?.dicas?.[r.pid],120),n=r.b&&!norm(r.n).includes(norm(r.b))?r.n+' – '+r.b:r.n;
+  P[id]={n,...(r.r?{r:r.r}:{}),ll:[+(+r.lat).toFixed(6),+(+r.lon).toFixed(6)],...(r.k==='t'?{t:1}:{}),...(v?{s:v.cls,asp:v.asp.map(String),rest:v.rest.map(String)}:{}),...(d?{dica:d}:{}),...(v?.phs?.[0]?{f:1}:{})};}return id;};
+ let vivo=rede;const nT=Ls.reduce((a,l)=>a+l.trips.length,0),cercas=(CAT.mot?.cercas||[]).filter(c=>Array.isArray(c.ring)&&c.ring.length>2),L=[];let i=0;
+ for(const[q,ln]of Ls.entries()){const T=[],f={};
+  for(const rt of ln.trips){prog('Traçado e manobras '+(++i)+' de '+nT+'…');const b=pubTrip(rt);if(!b)continue;const v=catVerActive(rt),g=tripGeom(v),R=b.rows.filter(r=>!r.xo),pos=motPos(R,g),S=R.map((r,j)=>({p:pt(r),t:r.t||'',m:motKm(pos[j])}));
+   if(!b.line)rel.semTracado.push((ln.code||ln.name)+' '+rt.dir+' '+(rt.time||''));
+   const sig=gHash(b.line)+gHash(S.map(x=>x.p+'@'+x.m).join('|'));let man=ant.sig.get(sig),src='valhalla';if(man)rel.reuso++;
+   else if(b.line){man=null;if(vivo)try{man=await motManVh(g,pos);}catch(e){if(e.noServer)vivo=false;}if(man)rel.valhalla++;else{man=motManGeom(g);src='geom';rel.geom++;}}else{man=[];src='geom';}
+   T.push({id:rt.id,dir:rt.dir,dias:[...new Set(rt.days||[])].sort(),t0:S[0]?.t||'',t1:S.at(-1)?.t||'',km:b.line?motKm(lineGeo(g).L):+(v.km||0),...(b.est?{est:1}:{}),sv:motServ(ln),li:R[0].n,lf:R.at(-1).n,S,line:b.line,
+    oc:(v.idle||[]).filter(x=>x?.line).map(x=>({k:x.k==='idleBack'?'idleBack':'idleOut',line:encodePoly(rdp(decodePoly(x.line),3))})),sig,src,man,cer:cercas.filter(c=>!c.linhas?.length||c.linhas.includes(ln.key)).map(c=>c.id),
+    x:(b.xs||[]).map(x=>({k:x.key,n:x.name,v:x.vig,d:x.m||{},line:x.l||'',S:b.rows.filter(r=>r.xt?.[x.key]&&r.xt[x.key]!=='—').map(r=>({p:pt(r),t:r.xt[x.key]}))}))});}
+  if(!T.length)continue;
+  for(const x of T)for(const s of[...x.S,...x.x.flatMap(e=>e.S)]){const d=VI[s.p]?.phs?.[0];if(d)f[s.p]=d;}
+  const fv=Object.keys(f).length?gHash(JSON.stringify(f)):'';if(fv){F[ln.key]=JSON.stringify({v:1,linha:ln.key,rev:fv,f});rel.fotos+=Object.keys(f).length;}
+  L.push({k:ln.key,fr:frenteKey(ln.client),cod:ln.code||PL[q].name||'',bairros:(PL[q].bairros||[]).join(' · '),ver:PL[q].ver,tl:motTipo(ln),...(fv?{fv}:{}),T});rel.nT+=T.length;}
+ const c=pubCfg(),C=motCfg(),fr=Object.values(MOT.frota.doc?.f||{}).filter(x=>x.st!=='inativo').sort((a,b)=>String(a.pre).localeCompare(String(b.pre),'pt',{numeric:true}));
+ /* shortcut: fuso fixo de Brasília, trocar quando houver unidade fora dele */
+ const pacote={kind:'rota-studio-mot-pacote',v:1,rev:'',at:nowIso(),app:APP_VERSION,minApp:MOT.ver?.min||'1.0.0',uni:{nome:regiaoOf().cidade||'',tz:'America/Sao_Paulo'},pub:{company:c.company||'',color:c.color||'',logo:c.logo||''},cfg:{raio:C.raio,desvio:C.desvio,trava:C.trava},
+  frota:fr.map(x=>({pre:x.pre,cap:motN(x.cap)||capDef(),hod:motN(x.hod?.km),hodEm:motDia(x.hod?.at),al:(x.alertas||[]).filter(a=>a.st!=='resolvido').map(a=>a.item)})),
+  ck:motCk(),P,L,cercas:cercas.map(x=>({id:x.id,nome:x.nome||'Cerca',tipo:x.tipo==='ponto'?'ponto':'area',ring:x.ring.map(p=>[+(+p[0]).toFixed(6),+(+p[1]).toFixed(6)])}))};
+ /* rev = conteúdo: gerar de novo sem mudança não faz ninguém baixar outra vez */
+ const{at,rev,...cont}=pacote;pacote.rev=(await ptSha(motCanon(cont))).slice(0,20);
+ const bytes=t=>new TextEncoder().encode(t).length;rel.bytes=bytes(JSON.stringify(pacote));rel.nL=L.length;rel.nP=Object.keys(P).length;const fb=Object.values(F).map(bytes);rel.fotosBytes=fb.reduce((a,b)=>a+b,0);rel.fotosMax=Math.max(0,...fb);
+ if(rel.bytes>.8*MOT_PAC_MAX)rel.avisos.push('o pacote usa '+Math.round(rel.bytes/MOT_PAC_MAX*100)+'% do teto de 3 MB');if(rel.fotosMax>.8*MOT_FLIN_MAX)rel.avisos.push('há linha com fotos perto do teto de 1,5 MB');if(rel.fotosBytes>.8*MOT_FTOT_MAX)rel.avisos.push('as fotos usam '+Math.round(rel.fotosBytes/MOT_FTOT_MAX*100)+'% do teto de 12 MB');
+ if(rel.semTracado.length)rel.avisos.push(motPl(rel.semTracado.length,'viagem','viagens')+' sem traçado: o app mostra só os pontos');
+ return{pacote,fotos:F,novas:Object.keys(F).filter(k=>ant.fv.get(k)!==JSON.parse(F[k]).rev),rel};}
+
+/* ---------- trava Zero-Data do pacote ---------- */
+/* contrato: chave que não está aqui recusa o pacote inteiro. 1 = valor simples ou lista de valores simples; '*' = qualquer chave (ids e meses) */
+const MOT_SC={kind:1,v:1,rev:1,at:1,app:1,minApp:1,uni:{nome:1,tz:1},pub:{company:1,color:1,logo:1},cfg:{raio:1,desvio:1,trava:1},frota:[{pre:1,cap:1,hod:1,hodEm:1,al:1}],ck:[{k:1,g:1,l:1,val:1}],
+ P:{'*':{n:1,r:1,ll:1,t:1,s:1,asp:1,rest:1,dica:1,f:1}},L:[{k:1,fr:1,cod:1,bairros:1,ver:1,tl:1,fv:1,T:[{id:1,dir:1,dias:1,t0:1,t1:1,km:1,est:1,sv:1,li:1,lf:1,S:[{p:1,t:1,m:1}],line:1,oc:[{k:1,line:1}],sig:1,src:1,man:[{k:1,m:1,rua:1,sai:1}],cer:1,x:[{k:1,n:1,v:1,d:{'*':1},line:1,S:[{p:1,t:1}]}]}]}],cercas:[{id:1,nome:1,tipo:1,ring:1}]};
+function motFora(o,sc,p,out){if(sc===1){if(o&&typeof o==='object'&&(!Array.isArray(o)||JSON.stringify(o).includes('{')))out.push(p);return out;}
+ if(Array.isArray(sc)){if(Array.isArray(o))o.forEach(x=>motFora(x,sc[0],p+'[]',out));else if(o!==undefined)out.push(p);return out;}
+ if(!isMap(o)){if(o!==undefined)out.push(p);return out;}for(const k of Object.keys(o)){const s=motTem(sc,'*')?sc['*']:motTem(sc,k)?sc[k]:null;if(!s)out.push(p+'.'+k);else motFora(o[k],s,p+'.'+(motTem(sc,'*')?'*':k),out);}return out;}
+/* textos que uma pessoa lê ou digitou (traçado, logo, chaves de linha e assinatura ficam fora) — a mesma lista do servidor */
+function motTextos(o,out=[]){if(typeof o==='string')out.push(o);else if(o&&typeof o==='object')for(const k of Object.keys(o))if(!['line','logo','k','sig','kind'].includes(k))motTextos(o[k],out);return out;}
+/* quem não pode aparecer: avaliadores, auditores e motoristas dos acompanhamentos, quem está usando e, para o ADMIN, o cadastro (o servidor confere de novo) */
+function motPessoas(){const N=new Set(),M=new Set(),nm=x=>{x=motS(x,120);if(/\S+\s+\S+/.test(x)&&x.length>=8)N.add(x);},mt=x=>{x=motS(x,30);if(x.length>=4)M.add(x.toLowerCase());};
+ for(const v of Object.values(CAT.insp||{})){nm(v.by);mt(v.mat);}for(const a of Object.values(CAT.acomps||{})){const h=a?.head||{};nm(h.acomp);nm(h.motorista);mt(h.matAcomp);mt(h.matMot);}
+ const id=ident()||{};nm(id.nome);mt(id.mat);nm(AUTH.nome);for(const[k,x]of Object.entries(MOT.cad||{})){nm(x.nome);mt(k);}return{N,M};}
+/* nome inteiro no texto; “R. Fulano de Tal” (via, escola, bairro com nome de gente) não é pessoa */
+const MOT_VIA=/ (r|rua|av|avenida|tv|travessa|pc|praca|rod|rodovia|al|alameda|estr|estrada|marg|marginal|escola|e m|e e|hospital|ponte|bairro|jardim|vila)( (dr|dra|doutor|doutora|ver|vereador|vereadora|prof|profa|professor|professora|cel|coronel|pe|padre|pres|presidente|gov|governador|dep|deputado|eng|engenheiro|cap|capitao|gen|general|mons|monsenhor|sen|senador))?$/;
+const motPlano=t=>norm(t).replace(/[^a-z0-9]+/g,' ').trim();
+function motNomeEm(txt,nome){const n=motPlano(nome),t=' '+txt+' ';if(n.length<8||!n.includes(' '))return false;for(let i=t.indexOf(' '+n+' ');i>=0;i=t.indexOf(' '+n+' ',i+1))if(!MOT_VIA.test(t.slice(0,i)))return true;return false;}
+/* lista de motivos ([] = pode ir). r = o que motPacote devolve */
+function motTrava(r){const p=r.pacote,bad=motFora(p,MOT_SC,'pacote',[]).slice(0,10).map(x=>'campo fora do contrato: '+x),T=motTextos(p),bruto=T.join('\n'),txt=motPlano(T.join(' | ')),{N,M}=motPessoas(),json=JSON.stringify(p);
+ bad.push(...portalGuard({'pacote do motorista':bruto}),...paxGuard(json,'pacote do motorista'));
+ for(const n of N)if(motNomeEm(txt,n))bad.push('nome de pessoa: “'+n+'”');
+ const inteiro=new Set(T.map(x=>x.trim().toLowerCase())),mats=new Set([...txt.matchAll(/\bmat(?:r|ricula)? ?(?:n |no )?([a-z0-9]+)/g)].map(m=>m[1]));for(const m of M)if(inteiro.has(m)||mats.has(m))bad.push('matrícula: '+m);
+ if(r.rel.bytes>MOT_PAC_MAX)bad.push('o pacote tem '+nf(r.rel.bytes/1e6)+' MB e o teto é 3 MB');if(r.rel.fotosMax>MOT_FLIN_MAX)bad.push('há linha com mais de 1,5 MB de fotos');if(r.rel.fotosBytes>MOT_FTOT_MAX)bad.push('as fotos passam de 12 MB');
+ for(const[k,j]of Object.entries(r.fotos)){const o=JSON.parse(j);if(Object.keys(o).some(x=>!['v','linha','rev','f'].includes(x))||Object.values(o.f).some(d=>!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d)))bad.push('foto inválida em '+k);}
+ return[...new Set(bad)];}
+/* gera, confere e grava. Fotos que não cabem no mesmo pedido vão antes do pacote, e só depois de o servidor aceitar o conteúdo: recusa nunca deixa metade gravada */
+async function motPacoteGerar(o={}){if(!syncWriteGuard('Pacote do motorista'))throw new Error('Pacote recusado: a Base está travada até ressincronizar');
+ const r=await motPacote(o),bad=motTrava(r);if(bad.length)throw new Error('Pacote recusado (Zero-Data): '+bad.slice(0,6).join(' · '));
+ const envia=async b=>{const j=await livePost({acao:'mot-pacote-gravar',...b});if(!j?.ok)throw new Error(j?.recusado?'Pacote recusado pelo servidor: '+j.erro:'o servidor não gravou o pacote'+(j?.erro?' ('+j.erro+')':''));return j;};
+ const pac=JSON.stringify(r.pacote),lotes=[{}];let t=pac.length;for(const k of r.novas){const n=r.fotos[k].length;if(t+n>6e6){lotes.push({});t=0;}lotes.at(-1)[k]=r.fotos[k];t+=n;}
+ if(lotes.length>1){await envia({pacote:pac,conferir:true});for(const[i,l]of lotes.slice(1).entries()){o.prog?.('Enviando fotos '+(i+1)+' de '+(lotes.length-1)+'…');await envia({fotos:l});}}
+ const j=await envia({pacote:pac,fotos:lotes[0]});MOT.rel=r.rel;MOT.ver={...(MOT.ver||{}),pac:{rev:j.rev,at:nowIso(),by:userName()||'',kb:Math.round(r.rel.bytes/1024),nL:r.rel.nL}};return{rev:j.rev,rel:r.rel};}
+
+/* ---------- partes restritas: frota e mot:AAAA-MM ---------- */
+const motVazio=id=>id==='frota'?{kind:'rota-studio-frota',v:1,f:{}}:{kind:'rota-studio-mot-mes',v:1,mes:id.slice(4),d:{},t:{}};
+const motK=id=>id==='frota'?MOT.frota:(MOT.mes[id.slice(4)]||(MOT.mes[id.slice(4)]={doc:null,rev:0}));
+async function motParte(id,force){const K=motK(id);if(K.doc&&!force)return K;const j=await liveGet('base=parte&id='+encodeURIComponent(id));if(!j?.ok)throw new Error(j?.erro||'o servidor não devolveu '+id);
+ const d=j.vazio?null:j.dados,V=motVazio(id);K.doc={...V,...(isMap(d)?d:{})};K.rev=+j.rev||0;return K;}
+const motMesLer=(ym,force)=>motParte('mot:'+ym,force);
+/* muda e grava num pedido só; se outra gravação passou na frente (outra pessoa ou esta mesma aba), junta (alertas e correções por id) e tenta de novo.
+   A revisão enviada é a da cópia que serviu de base (V), nunca a mais nova da memória: senão o servidor aceitaria um conteúdo que não tem a mudança do outro */
+async function motMuda(ids,fn,resumo){if(!syncWriteGuard('Dados do motorista'))throw new Error('a Base está travada até ressincronizar');const B={},M={},V={};for(const id of ids){const K=await motParte(id);B[id]=clone(K.doc);M[id]=clone(K.doc);V[id]=K.rev;}fn(M);
+ for(let k=0;k<4;k++){const L=ids.filter(id=>!deq(M[id],B[id]));if(!L.length)return true;
+  const j=await livePost({acao:'partes-gravar',partes:L.map(id=>({id,rev:V[id],conteudo:JSON.stringify(M[id])})),resumo:[{t:'Motorista',a:'alterou',n:String(resumo||'').slice(0,80)}]});
+  if(j?.ok){for(const id of L){const K=motK(id);K.doc=M[id];K.rev=+j.revs?.[id]||V[id]+1;}return true;}
+  if(!j?.conflito&&!j?.ocupado)throw new Error(j?.erro||'o script não gravou');
+  for(const id of L){const K=await motParte(id,true);M[id]=m3(B[id],M[id],K.doc,id==='frota'?'frota':'mes',[]);B[id]=clone(K.doc);V[id]=K.rev;}}
+ throw new Error('outra pessoa está gravando ao mesmo tempo; tente de novo');}
+
+/* ---------- KM reconciliado (§6.4) ---------- */
+const MOT_KM={ok:['Ok','ok'],aten:['Atenção','warn'],conf:['Conferir','bad'],nc:['Não comparável','']};
+function motRecon(hi,hf,gps,cob){hi=motN(hi);hf=motN(hf);gps=motN(gps);cob=motN(cob);const hod=hi!=null&&hf!=null?hf-hi:null,dif=hod!=null&&gps!=null?Math.abs(hod-gps):null,pct=dif!=null&&hod>0?dif/hod*100:null;
+ const st=dif==null||cob==null||cob<0.95?'nc':hod<0?'conf':dif<=1.5||(pct!=null&&pct<=3)?'ok':dif<=3||(pct!=null&&pct<=8)?'aten':'conf';return{hod,gps,cob,dif,pct,st};}
+/* correções de uma pessoa valem por cima do original, que nunca muda */
+const MOT_CORR={hi:'Hodômetro inicial',hf:'Hodômetro final',pre:'Nº da frota',li:'Local de início',lf:'Local final',tl:'Tipo de linha',sv:'Serviço prestado',ok:'Conferido, sem mudar valores'};
+const motEf=d=>{const o={...d};for(const c of d.corr||[])if(motTem(MOT_CORR,c.campo)&&c.campo!=='ok')o[c.campo]=c.campo==='hi'||c.campo==='hf'?motN(c.para):c.para;return o;};
+const motReconDe=d=>{const e=motEf(d);return motRecon(e.hi,e.hf,d.km?.[0],d.km?.[3]);};
+
+/* ---------- importação ---------- */
+/* '' = pode entrar; senão o motivo (o arquivo fica na entrada, com ele escrito) */
+function motErro(it){const x=it?.dados,e=it?.env;if(it?.ruim||!x||!e)return it?.erro||'arquivo ilegível';if(typeof x.kind!=='string'||typeof x.tipo!=='string'||!motTem(MOT_PARES,x.kind)||!MOT_PARES[x.kind].includes(x.tipo))return'tipo de registro inválido';
+ if(!/^20\d\d(0[1-9]|1[0-2])\d\d-\d{4}-[A-Za-z0-9]{6,24}(~[2-9])?$/.test(String(e.arq||'')))return'identificação inválida';if(!it.int?.sha)return'o conteúdo não confere com o SHA-256 gravado';if(!it.int.selo)return'o selo do servidor não confere';return'';}
+/* horários previstos de cada ponto da viagem (os mesmos da Divulgação), na ordem; linha que passa duas vezes no ponto casa a 1ª com a 1ª */
+function motPrev(rid,P){const rt=CAT.routes[rid],b=rt?pubTrip(rt):null,R=(b?.rows||[]).filter(r=>!r.xo),us=new Set();return P.map(x=>{const i=R.findIndex((r,j)=>!us.has(j)&&r.pid&&r.pid===x.p);if(i<0)return null;us.add(i);return R[i].m==null?null:((Math.round(R[i].m)%1440)+1440)%1440;});}
+const motHm=ep=>{const d=new Date(ep*1000);return d.getHours()*60+d.getMinutes()+d.getSeconds()/60;};
+/* minutos entre o real e o previsto (positivo = atrasado), inclusive na virada da noite */
+const motDif=(ep,prev)=>ep==null||prev==null?null:((motHm(ep)-prev+2160)%1440)-720;
+const motPont=d=>{let n=0,ok=0;for(const p of d.P||[]){const x=motDif(p[2],p[4]);if(x==null)continue;n++;if(Math.abs(x)<=5)ok++;}return{n,ok,pct:n?ok/n*100:null};};
+/* resumo do envio para a parte mensal. O rastro, as fotos e o texto completo ficam só no original */
+function motResumo(it){const x=it.dados,e=it.env,b={kd:x.kind,id:e.arq,mat:motS(x.mat,20),nm:motS(e.nome),ap:motS(e.apNome||x.ap,40),ini:motIso(x.ini),fim:motIso(x.fim),at:motIso(e.at),dia:/^\d{4}-\d\d-\d\d$/.test(x.dia||'')?x.dia:motDia(motIso(x.ini)),tn:motS(x.turno,60),sha:motS(e.sha,60),...(e.conferir?{cf:1}:{})};
+ if(x.kind==='treino'){const D=x.dominio||{};return{...b,tp:'treino',rid:motS(x.rid,40),lk:motS(x.linha,120),dir:motS(x.dir,10),fase:motS(x.fase,20),dom:[motN(D.total),motN(D.pontos),motN(D.trajeto),motN(D.manobras)],rever:(Array.isArray(x.rever)?x.rever:[]).slice(0,60).map(r=>[motS(r?.p,40),motS(r?.por,60)])};}
+ if(x.tipo==='abertura'){const h=x.hodAviso;return{...b,tp:'a',pre:motPre(x.pre),hi:motN(x.hodIni),li:motS(x.lIni),...(h?{ha:[motS(h.tipo,20),motN(h.ant),motS(h.motivo,200)]}:{}),seg:motN(x.ckSeg),ck:Object.fromEntries((Array.isArray(x.ck)?x.ck:[]).slice(0,40).filter(c=>c&&motS(c.k,30)).map(c=>[motS(c.k,30),[['S','N','X'].includes(c.r)?c.r:'X',motS(c.obs,300),Number.isInteger(c.foto)?c.foto:null,motS(c.val,20)]]))};}
+ if(x.tipo==='fechamento')return{...b,tp:'f',pre:motPre(x.pre),hf:motN(x.hodFim),lf:motS(x.lFim),vs:(Array.isArray(x.viagens)?x.viagens:[]).slice(0,40).map(v=>motS(v,60)),obs:motS(x.obs,300)};
+ const P=(Array.isArray(x.P)?x.P:[]).slice(0,200),pv=motPrev(motS(x.rid,40),P.map(p=>({p:motS(p?.p,40)}))),ep=t=>{const i=motIso(t);return i?Math.round(Date.parse(i)/1000):null;},ds=(Array.isArray(x.desv)?x.desv:[]).filter(isMap),lc=(Array.isArray(x.lac)?x.lac:[]).filter(isMap),ln=catLines().find(l=>l.key===x.linha);
+ return{...b,tp:'v',pre:motPre(x.pre),rid:motS(x.rid,40),lk:motS(x.linha,120),cod:motS(x.cod,40),fr:motS(x.fr),dir:motS(x.dir,10),tl:motS(x.tl,30),sv:motS(x.sv,30),li:motS(x.lIni),lf:motS(x.lFim),t0:motS(x.t0p,5),t1:motS(x.t1p,5),hi:motN(x.hodIni),hf:motN(x.hodFim),
+  km:[motN(x.km?.gps),motN(x.km?.rota),motN(x.km?.ocioso),motN(x.km?.cob)],P:P.map((p,i)=>[motS(p?.p,40),motTem(MOT_ST,p?.st)?p.st:'sem_gps',ep(p?.che),motN(p?.par),pv[i]]),dv:[ds.length,Math.max(0,...ds.map(d=>motN(d.max)||0)),+ds.reduce((a,d)=>a+(motN(d.km)||0),0).toFixed(2)],
+  oc:(Array.isArray(x.oc)?x.oc:[]).length,lac:[lc.length,Math.round(lc.reduce((a,l)=>a+Math.max(0,((ep(l.fim)||0)-(ep(l.ini)||0))/60),0))],pk:motS(x.pk,60),ver:ln?lineVersionTxt(ln):''};}
+const motPre=v=>motS(v,20).replace(/[^\w-]/g,'');
+/* frota: hodômetro só avança com leitura que bate com o GPS e não anda para trás; o resto espera uma pessoa (hp). N do checklist vira alerta;
+   o mesmo item ainda aberto soma a repetição em vez de virar outro alerta */
+function motFrotaAplica(F,L){for(const d of L.filter(x=>x.kd==='operacao'&&x.pre).sort((a,b)=>a.ini.localeCompare(b.ini))){const v=F[d.pre]||(F[d.pre]={pre:d.pre,st:'ativo',hod:{},alertas:[]}/* sem modelo nem lugares: vazio apagaria o que alguém digita na mesma hora */);v.alertas=Array.isArray(v.alertas)?v.alertas:[];
+  if(d.tp==='a')for(const[k,[r,obs,foto]]of Object.entries(d.ck)){if(r!=='N')continue;const a=v.alertas.find(x=>x.item===k&&x.st!=='resolvido');
+   if(a){if(a.pdm!==d.id&&!(a.rep||[]).includes(d.id))a.rep=[...(a.rep||[]),d.id].slice(-30);}else v.alertas.push({id:'al_'+d.id+'_'+k,item:k,obs,foto,at:d.ini,pdm:d.id,st:'aberto',trat:{at:'',by:'',nota:''}});}
+  const km=d.tp==='v'?d.hf:null;if(km==null)continue;const u=motN(v.hod?.km),R=motReconDe(d),por=R.st!=='ok'?'KM do hodômetro × GPS: '+MOT_KM[R.st][0].toLowerCase():u!=null&&d.hi<u?'leitura inicial menor que a última validada':u!=null&&d.hi-u>500?'salto de mais de 500 km desde a última validada':'';
+  if(!por){if(u==null||km>u){v.hod={km,at:d.fim||d.ini,pdm:d.id,by:'validado'};if(v.hp&&v.hp.km<=km)delete v.hp;}}else if(u==null||km>u)v.hp={km,at:d.fim||d.ini,pdm:d.id,por};}}
+/* mesmo molde do campoCaixa: busca, confere, grava o resumo e a frota e SÓ ENTÃO pede para mover o original; o que falhar volta na próxima */
+async function motCaixa(manual){if(!motCan()||!LIVE.on||!LIVE.base||!liveUrl()||MOT.busy)return null;/* sem a Base do servidor não há horário previsto para gravar no resumo */if(syncLocked()){if(manual)syncWriteGuard('Importar PDMs');return null;}
+ MOT.busy=true;MOT.tick=Date.now();MOT.err='';const R={v:0,a:0,f:0,t:0,bad:[],al:0};
+ try{for(let mais=true,k=0;mais&&k<25;k++){const cx=+MOT.ver?.cx||0,j=await livePost({acao:'mot-caixa'});if(!j?.ok)throw new Error(j?.erro||'o script não respondeu');mais=!!j.mais;if(!mais)MOT.cx=Math.max(MOT.cx,cx);
+   const ok=[],prob=[],por={};for(const it of j.itens||[]){let e=motErro(it),r=null;if(!e)try{r=motResumo(it);}catch(x){e='não consegui ler: '+x.message;}if(e){prob.push({id:it.f,msg:e});R.bad.push(it.nome+': '+e);}else{const ym=r.id.slice(0,4)+'-'+r.id.slice(4,6);(por[ym]||(por[ym]=[])).push(r);ok.push(it.f);}}
+   const ms=Object.keys(por);if(!ok.length&&!prob.length)break;
+   if(ms.length){let N=null;await motMuda(['frota',...ms.map(m=>'mot:'+m)],M=>{N={v:0,a:0,f:0,t:0,al:0};const novos=[];for(const m of ms)for(const r of por[m]){const D=M['mot:'+m],onde=r.kd==='treino'?D.t:D.d;if(motTem(onde,r.id))continue;/* já importado: não perde as correções */onde[r.id]=r;N[r.tp==='treino'?'t':r.tp]++;novos.push(r);}
+      const n0=()=>Object.values(M.frota.f).reduce((a,v)=>a+(v.alertas||[]).length,0),a0=n0();motFrotaAplica(M.frota.f,novos);N.al=n0()-a0;},'importou '+motPl(ok.length,'envio','envios')+' do motorista');
+    for(const q of['v','a','f','t','al'])R[q]+=N[q];}
+   const f=await livePost({acao:'mot-feito',ids:ok,prob});if(!f?.ok)throw new Error(f?.erro||'o script não marcou como importado');}
+  if(R.v||R.t||R.a)toast('🚌 Do app do motorista: '+[R.v&&motPl(R.v,'viagem','viagens'),R.a&&motPl(R.a,'checklist','checklists'),R.t&&motPl(R.t,'treino','treinos')].filter(Boolean).join(', ')+'.','ok',8000);
+  if(R.al)toast('⚠ '+motPl(R.al,'item Não Satisfatório','itens Não Satisfatórios')+' no checklist: veja Motorista → Motoristas & Frota.','bad',12000);
+  if(R.bad.length)toast('⚠ '+motPl(R.bad.length,'envio do motorista com problema ficou','envios do motorista com problema ficaram')+' na entrada: '+R.bad.join(' · ').slice(0,160),'bad',14000);}
+ catch(e){MOT.err=e.message;if(manual)toast('Não importei os PDMs: '+e.message+'. Nada se perde: eles continuam na entrada.','bad',9000);}
+ finally{MOT.busy=false;}
+ if(MOD==='mot'){renderTabs();renderTab();}return R;}
+/* resposta do base=versao: chegou envio novo ou outra pessoa gravou uma parte */
+function motSeen(m){if(!m||!motCan())return;const novo=!MOT.ver;MOT.ver=m;if(novo&&MOD==='mot')renderTab();if(!LIVE.base)return;if(+m.cx>MOT.cx&&!MOT.busy)motCaixa();const L=[];if(MOT.frota.doc&&+m.frota>MOT.frota.rev)L.push('frota');for(const[ym,r]of Object.entries(m.meses||{}))if(MOT.mes[ym]?.doc&&+r>MOT.mes[ym].rev)L.push('mot:'+ym);
+ if(L.length&&!MOT.busy)Promise.all(L.map(id=>motParte(id,true))).then(()=>{if(MOD==='mot')renderTab();}).catch(()=>{});}
+/* aba do navegador escondida: a consulta de versão para, então confere a caixa a cada 5 min */
+const motTick=()=>{if(MOT.ver&&motCan()&&Date.now()-MOT.tick>3e5)motCaixa();};
+
+/* ---------- consultas ---------- */
+const motMeses=()=>Object.values(MOT.mes).filter(k=>k.doc);
+const motTodos=()=>motMeses().flatMap(k=>Object.values(k.doc.d||{}));
+const motFech=d=>motTodos().find(x=>x.tp==='f'&&x.mat===d.mat&&x.tn&&x.tn===d.tn&&(!x.pre||x.pre===motEf(d).pre))||null;
+const motAbre=d=>motTodos().filter(x=>x.tp==='a'&&x.mat===d.mat&&x.tn===d.tn&&x.ini<=(d.fim||'9')).sort((a,b)=>b.ini.localeCompare(a.ini)).sort((a,b)=>(b.pre===motEf(d).pre)-(a.pre===motEf(d).pre))[0]||null;
+const MOT_SIT={conferir:['Conferir','bad'],aberto:['Sem fechamento','warn'],ok:['Completo','ok']};
+function motSit(d){const visto=(d.corr||[]).some(c=>c.campo==='ok'),r=motReconDe(d);if(!visto&&(d.cf||r.st==='conf'))return'conferir';return motEf(d).hf==null&&!motFech(d)?'aberto':'ok';}
+/* PDMs = viagens de operação; treino nunca entra */
+function motPdms(f=MOT.f){return motTodos().filter(d=>d.kd==='operacao'&&d.tp==='v'&&(!f.de||d.dia>=f.de)&&(!f.ate||d.dia<=f.ate)&&(!f.mat||d.mat===f.mat)&&(!f.lk||d.lk===f.lk)&&(!f.pre||motEf(d).pre===f.pre)&&(!f.st||motSit(d)===f.st)).sort((a,b)=>b.dia.localeCompare(a.dia)||b.ini.localeCompare(a.ini));}
+/* o calibrador (Onda 3) só pode partir daqui: filtra o tipo de novo, mesmo que a parte mensal venha misturada */
+const motParaCalibrar=ym=>Object.values(MOT.mes[ym]?.doc?.d||{}).filter(d=>d.kd==='operacao'&&d.tp==='v');
+const motAcha=id=>motTodos().find(d=>d.id===id)||null;
+const motFrenteNm=k=>CAT.frentes[k]?.name||k||'';
+const motLinhaTxt=d=>[d.cod||(CAT.routes[d.rid]&&sstLine(CAT.routes[d.rid]))||'Linha',d.dir].filter(Boolean).join(' · ');
+const motPtNm=id=>id&&motTem(CAT.points,id)?catPointLabel(CAT.points[id]):/^t_/.test(id||'')?'Terminal':id||'Ponto';
+
+/* ---------- cadastro (só ADMIN; quem guarda e confere é o servidor) ---------- */
+async function motCadLer(){const j=await livePost({acao:'mot-cad-ler'});if(!j?.ok)throw new Error(j?.erro||'o servidor não devolveu o cadastro');MOT.cad=j.m||{};MOT.freio=j.freio||'';return MOT.cad;}
+async function motCadGravar(b){if(!syncWriteGuard('Cadastro de motoristas'))throw new Error('a Base está travada até ressincronizar');const j=await livePost({acao:'mot-cad-gravar',...b});if(!j?.ok)throw new Error(j?.erro||'o servidor não gravou');await motCadLer();return j.n;}
+/* planilha: cabeçalho com matrícula e nome (frente é opcional); devolve o que entra e o motivo do que não entra */
+function motPlanilha(rows){const H=(rows[0]||[]).map(x=>norm(x)),col=re=>H.findIndex(h=>re.test(h)),cm=col(/^(matricula|mat|re|registro)\b/),cn=col(/^(nome|motorista|condutor)\b/),cf=col(/^(frente|cliente|contrato)\b/),itens=[],erros=[],vis=new Set();if(cm<0||cn<0)return{itens,erros:['a planilha precisa das colunas Matrícula e Nome']};
+ rows.slice(1).forEach((r,i)=>{const mat=motS(r[cm],20).replace(/\s+/g,''),nome=motS(r[cn]),ft=cf<0?'':motS(r[cf]),fr=ft&&frenteOf(ft)?frenteKey(ft):'';if(!mat&&!nome)return;
+  if(!/^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$/.test(mat)||!nome)erros.push('linha '+(i+2)+': matrícula ou nome inválido');else if(vis.has(mat))erros.push('linha '+(i+2)+': matrícula '+mat+' repetida');else if(ft&&!fr)erros.push('linha '+(i+2)+': frente “'+ft+'” não existe na Base');else{vis.add(mat);itens.push({mat,nome,frente:fr});}});return{itens,erros};}
+/* ===================== Motorista (3.11.0): telas — PDMs, Motoristas & Frota =====================
+ Quinto módulo de MODS, visível só com motCan() (login do Google + permissão mot). Telemetria e Calibrador chegam na Onda 3: dependem de viagens reais. */
+const MOT_ABAS=[['pdm','PDMs','sheet'],['frota','Motoristas & Frota','bus'],['tele','Telemetria','route','Telemetria Real × Cadastro'],['calib','Calibrador','spark','Calibrador Estatístico']];
+const motAba=k=>{MOT.aba=MOT_ABAS.some(a=>a[0]===k)?k:'pdm';renderTabs();renderTab();if($('panel'))$('panel').scrollTop=0;};
+function motTabs(){const n=motPdms({st:'conferir'}).length,al=motAlertas().length;return MOT_ABAS.map(([k,l,i,full])=>{const o3=!!full,c=k==='pdm'?n:k==='frota'?al:0;return`<button class="${MOT.aba===k?'on':''}${o3?' motoff':''}" data-act="motAba" data-v="${k}" title="${o3?full+': disponível na Onda 3':esc(l)}">${ic(i)}${l}${o3?'<span class="motw">Onda 3</span>':c?`<span class="n">${c}</span>`:''}</button>`;}).join('');}
+const motOpt=(v,l,cur)=>`<option value="${esc(v)}" ${String(cur??'')===String(v)?'selected':''}>${esc(l)}</option>`;
+const motDt=d=>d?d.split('-').reverse().join('/'):'—';
+const motHr=iso=>{const d=new Date(iso);return iso&&!isNaN(d)?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'—';};
+const motChip=([l,c],t='')=>`<span class="chip ${c}"${t?` title="${esc(t)}"`:''}>${esc(l)}</span>`;
+const motKmTx=v=>v==null?'—':nf(v,Number.isInteger(v)?0:1);
+
+/* ---------- carga: busca só os meses do filtro que ainda não estão na memória ---------- */
+let MOT_LER=null;
+function motFalta(){const f=MOT.f;return Object.keys(MOT.ver?.meses||{}).filter(ym=>!MOT.mes[ym]?.doc&&(!f.de||ym>=f.de.slice(0,7))&&(!f.ate||ym<=f.ate.slice(0,7)));}
+function motCarrega(){if(MOT_LER||!MOT.ver||syncLocked())return;const L=motFalta();if(!MOT.frota.doc)L.push('frota');const cad=MOT.aba==='frota'&&motAdm()&&!MOT.cad;if(!L.length&&!cad)return;
+ MOT_LER=(async()=>{for(const id of L)await motParte(id==='frota'?id:'mot:'+id);if(cad)await motCadLer();MOT.err='';})().catch(e=>{MOT.err=e.message;}).finally(()=>{const ok=!MOT.err;MOT_LER=null;if(MOD==='mot'){if(ok)renderTabs();motPinta(!ok);}});}
+/* erro de leitura não chama a leitura de novo sozinho: espera a pessoa */
+function motPinta(parado){const b=$('tabBody');if(PTR_DOWN){PEND.add(motPinta);return;}b.innerHTML=motHtml();helpDecorate(b);motQr();if(!parado)motCarrega();}
+function tabMot(){if(!MOT.f.ini)MOT.f={...MOT.f,de:MOT.f.de||todayIso(new Date(Date.now()-7*864e5)),ini:1};setTimeout(()=>{if(MOD==='mot'){motQr();motCarrega();}},0);return motHtml();}
+function motHtml(){if(!motCan())return emptyBox('mot','Motorista','Entre com o Google numa conta que tenha a permissão “Motorista”.');
+ const er=MOT.err?`<div class="note bad" role="alert">⚠ ${esc(MOT.err)} <button class="sm" data-act="motRetry">Tentar de novo</button></div>`:!MOT.ver?'<div class="note info">Esperando o servidor. Se continuar assim, o script do link ainda não é o @39.</div>':'';
+ return er+(MOT.aba==='frota'?motFrotaView():MOT.aba==='pdm'?motPdmView():emptyBox(MOT.aba==='tele'?'route':'spark',MOT.aba==='tele'?'Telemetria Real × Cadastro':'Calibrador Estatístico',MOT.aba==='tele'?'Disponível na Onda 3. Horário previsto × real de cada ponto, tempo parado, desvios no mapa e falhas de GPS. Os dados já são guardados em cada PDM; esta tela chega depois do piloto.':'Disponível na Onda 3. Sugestão de tempo por trecho com amostra, dispersão e confiança. Precisa de 5 ou mais viagens reais por linha, e quem aplica é sempre uma pessoa.'));}
+
+/* ---------- aba PDMs ---------- */
+function motPdmView(){const f=MOT.f,T=motPdms({de:f.de,ate:f.ate}),L=motPdms(),U=(k,nm)=>[...new Map(T.map(d=>[k(d),nm(d)])).entries()].filter(x=>x[0]).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'pt',{numeric:true})),
+  sel=(k,l,o,todos)=>`<label class="field"><span>${l}</span><select data-mot="f" data-k="${k}">${motOpt('',todos,f[k])}${o.map(([v,t])=>motOpt(v,t,f[k])).join('')}</select></label>`;
+ let hod=0,gps=0,pn=0,po=0;for(const d of L){const r=motReconDe(d),p=motPont(d);if(r.hod!=null&&r.gps!=null){hod+=r.hod;gps+=r.gps;}pn+=p.n;po+=p.ok;}
+ const dias=new Map();for(const d of L){if(!dias.has(d.dia))dias.set(d.dia,[]);dias.get(d.dia).push(d);}
+ const tr=motMeses().flatMap(k=>Object.values(k.doc.t||{})).filter(t=>(!f.de||t.dia>=f.de)&&(!f.ate||t.dia<=f.ate)).length,cf=L.filter(d=>motSit(d)==='conferir').length;
+ return `<div class="sec"><div class="motflt"><label class="field"><span>De</span><input type="date" data-mot="f" data-k="de" value="${esc(f.de)}"></label><label class="field"><span>Até</span><input type="date" data-mot="f" data-k="ate" value="${esc(f.ate)}"></label>
+  ${sel('mat','Motorista',U(d=>d.mat,d=>d.nm||d.mat),'Todos')}${sel('lk','Linha',U(d=>d.lk,d=>d.cod||d.lk),'Todas')}${sel('pre','Veículo',U(d=>motEf(d).pre,d=>motEf(d).pre),'Todos')}${sel('st','Situação',Object.entries(MOT_SIT).map(([k,v])=>[k,v[0]]),'Todas')}</div>
+  <div class="row motbar"><button class="sm" data-act="motBuscar" ${MOT.busy?'disabled':''}>${MOT.busy?'Buscando…':'↻ Buscar envios'}</button><span class="muted small">Os envios entram sozinhos; treino não entra no PDM${tr?` (${tr} no período)`:''}.</span></div></div>
+ <div class="motk"><div><b>${L.length}</b><span>viagens</span></div><div><b>${nf(hod,0)}<small> km</small></b><span>hodômetro</span></div><div><b>${nf(gps,0)}<small> km</small></b><span>GPS</span></div><div><b>${pn?nf(po/pn*100,0)+'%':'—'}</b><span>pontos no horário (±5 min)</span></div><div class="${cf?'bad':''}"><b>${cf}</b><span>a conferir</span></div></div>
+ ${MOT_LER?'<p class="muted small" role="status">Lendo os PDMs do período…</p>':''}${L.length?[...dias].map(([dia,A])=>`<div class="sec motd"><h3>${motDt(dia)} <span class="hint">${A.length} ${A.length>1?'viagens':'viagem'}</span><button class="sm" data-act="motDiaDlg" data-d="${esc(dia)}">🖨 Consolidado do dia</button></h3>
+  <div class="scn-wrap"><table class="t mott"><thead><tr><th>Horário</th><th>Linha</th><th>Motorista</th><th>Veículo</th><th class="r">Hodômetro × GPS</th><th class="r">No horário</th><th>Situação</th><th></th></tr></thead><tbody>${A.map(motPdmRow).join('')}</tbody></table></div></div>`).join(''):MOT_LER?'':emptyBox('sheet','Nenhum PDM neste período','Mude as datas ou os filtros. Os PDMs aparecem aqui quando o app do motorista envia uma viagem.')}`;}
+function motPdmRow(d){const e=motEf(d),r=motReconDe(d),p=motPont(d),s=motSit(d);return `<tr><td><b>${motHr(d.ini)}–${motHr(d.fim)}</b><br><span class="muted small">previsto ${esc(d.t0||'—')}–${esc(d.t1||'—')}</span></td><td>${esc(motLinhaTxt(d))}</td><td>${esc(d.nm||'—')}<br><span class="muted small">mat. ${esc(d.mat)}</span></td><td>${esc(e.pre||'—')}</td>
+ <td class="r">${motKmTx(r.hod)} × ${motKmTx(r.gps)} km<br>${motChip(MOT_KM[r.st],r.dif==null?'Falta uma das leituras':'Diferença de '+nf(r.dif,1)+' km'+(r.cob!=null?' · GPS em '+nf(r.cob*100,0)+'% do tempo':''))}</td><td class="r">${p.n?p.ok+' de '+p.n:'—'}</td><td>${motChip(MOT_SIT[s])}${d.corr?.length?'<br><span class="muted small">com correção</span>':''}</td><td class="r"><button class="sm" data-act="motAbrir" data-id="${esc(d.id)}" aria-label="Abrir o PDM de ${esc(motLinhaTxt(d))}, ${esc(d.nm||d.mat)}">Abrir</button></td></tr>`;}
+const motPtsTbl=d=>`<table class="t"><thead><tr><th>Nº</th><th>Ponto</th><th class="r">Previsto</th><th class="r">Real</th><th class="r">Diferença</th><th class="r">Parado</th><th>Situação</th></tr></thead><tbody>${(d.P||[]).map((p,i)=>{const x=motDif(p[2],p[4]);return `<tr><td>${i+1}</td><td>${esc(motPtNm(p[0]))}</td><td class="r">${p[4]==null?'—':hhmm(p[4])}</td><td class="r">${p[2]==null?'—':motHr(new Date(p[2]*1000).toISOString())}</td><td class="r ${x!=null&&Math.abs(x)>5?'warn-t':''}">${x==null?'—':motDifTx(x)}</td><td class="r">${p[3]==null?'—':motSeg(p[3])}</td><td>${esc(MOT_ST[p[1]]||'')}</td></tr>`;}).join('')}</tbody></table>`;
+const motDifTx=x=>{const n=Math.round(x);return n===0?'no horário':(n>0?'+':'−')+Math.abs(n)+' min';};
+const motSeg=s=>s>=60?Math.floor(s/60)+' min '+String(Math.round(s%60)).padStart(2,'0')+' s':Math.round(s)+' s';
+/* confere de novo, aqui, o SHA-256 do original e pergunta ao servidor pelo selo (só ele tem a chave) */
+async function motInteg(o,d){const sha=await motShaDe(o.dados),ok=sha===o.dados?.sha&&sha===o.env?.sha&&sha===d.sha&&!!o.int?.sha;return{ok:ok&&!!o.int?.selo,sha,conteudo:ok,selo:!!o.int?.selo,at:o.env?.at||'',valSelo:o.env?.selo||''};}
+const motOriginal=async id=>{const j=await livePost({acao:'mot-arquivo',id});if(!j?.ok)throw new Error(j?.erro||'original não encontrado');return j;};
+async function motAbrir(id){const d=motAcha(id);if(!d)return;const e=motEf(d),r=motReconDe(d),f=motFech(d),K=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+ dialog('PDM · '+motLinhaTxt(d)+' · '+motDt(d.dia),`<div id="motDet"><dl class="hckv">${K('Motorista',esc(d.nm||'—')+' · mat. '+esc(d.mat))}${K('Veículo',esc(e.pre||'—'))}${K('Horário real',motHr(d.ini)+'–'+motHr(d.fim))}${K('Previsto',esc(d.t0||'—')+'–'+esc(d.t1||'—'))}${K('Início',esc(e.li||'—')+' · '+motKmTx(e.hi)+' km')}${K('Final',esc(e.lf||'—')+' · '+motKmTx(e.hf)+' km')}${K('Hodômetro × GPS',motKmTx(r.hod)+' × '+motKmTx(r.gps)+' km '+motChip(MOT_KM[r.st]))}${K('Situação',motChip(MOT_SIT[motSit(d)])+(d.cf?' o aparelho reenviou esta viagem com conteúdo diferente':'')+(f?' turno fechado com '+motKmTx(f.hf)+' km':''))}</dl>
+  <div id="motInt" class="note info" role="status">Conferindo a integridade do original…</div>
+  <h4>Pontos</h4><div class="scn-wrap">${motPtsTbl(d)}</div>
+  <h4>Correções</h4>${motCorrHtml(d)}<details class="adv"><summary>Registrar uma correção</summary><div class="grid2"><label class="field"><span>O que corrigir</span><select id="mcCampo">${Object.entries(MOT_CORR).map(([k,l])=>motOpt(k,l,'hf')).join('')}</select></label><label class="field"><span>Valor correto</span><input id="mcPara" maxlength="80"></label></div><label class="field"><span>Motivo *</span><input id="mcMot" maxlength="200" placeholder="ex.: motorista digitou 184525 no lugar de 184252"></label><button class="sm" data-act="motCorr" data-id="${esc(id)}">Registrar correção</button><p class="muted small">O registro enviado pelo motorista nunca muda. A correção fica ao lado, com o seu nome, a data e o motivo, e sai no PDF.</p></details></div>`,
+  [['Fechar',null],['🖨 PDM para imprimir',()=>{motImprimeDlg('PDM '+motLinhaTxt(d)+' '+d.dia,()=>motPdmDoc(id));return false;}]]);$('dlg').classList.add('wide');
+ try{const o=await motOriginal(id),q=await motInteg(o,d),el=$('motInt');if(!el)return;el.className='note '+(q.ok?'ok':'bad');el.innerHTML=q.ok?`✓ Íntegro: o original é o mesmo que o servidor recebeu em ${esc(fmtDT(q.at))}. SHA-256 <code>${esc(q.sha.slice(0,16))}…</code> e selo conferem.`:`⚠ ${q.conteudo?'O selo do servidor não confere.':'O conteúdo do original foi alterado depois do recebimento.'} Não use este PDM sem apurar.`;}
+ catch(x){const el=$('motInt');if(el){el.className='note warn';el.textContent='Não consegui conferir a integridade agora: '+x.message;}}}
+const motCorrHtml=d=>d.corr?.length?`<ul class="small">${d.corr.map(c=>`<li><b>${esc(MOT_CORR[c.campo]||'')}</b>${c.campo==='ok'?'':`: ${esc(c.de===''||c.de==null?'vazio':c.de)} → ${esc(c.para)}`} — ${esc(c.motivo)} <span class="muted">(${esc(c.by)}, ${esc(fmtDT(c.at))})</span></li>`).join('')}</ul>`:'<p class="muted small">Nenhuma.</p>';
+async function motCorr(id){const d=motAcha(id),campo=$('mcCampo').value,mot=motS($('mcMot').value,200);let para=motS($('mcPara').value);if(!d||!motTem(MOT_CORR,campo))return;if(mot.length<5){toast('Escreva o motivo da correção.','warn');$('mcMot').focus();return;}
+ if(campo==='ok')para='';else{if(campo==='hi'||campo==='hf'){para=para.replace(/[.\s]/g,'').replace(',','.');if(!/^\d{1,7}(\.\d)?$/.test(para)){toast('Informe só os números do hodômetro.','warn');$('mcPara').focus();return;}para=+para;}else if(campo==='pre')para=motPre(para);if(para===''){toast('Informe o valor correto.','warn');$('mcPara').focus();return;}}
+ const ym=id.slice(0,4)+'-'+id.slice(4,6),c={id:uid('co'),campo,de:campo==='ok'?'':motEf(d)[campo]??'',para,motivo:mot,by:AUTH.nome||userName()||'',at:nowIso()};
+ try{await motMuda(['mot:'+ym],M=>{const x=M['mot:'+ym].d[id];if(x)x.corr=[...(x.corr||[]),c];},'corrigiu um PDM: '+MOT_CORR[campo]);toast('✓ Correção registrada. O original continua igual.','ok');renderTabs();renderTab();motAbrir(id);}catch(e){toast('Não gravei a correção: '+e.message,'bad',9000);}}
+/* gera o documento e só depois oferece abrir (a janela nova precisa vir do clique) */
+async function motImprimeDlg(nome,gera){dialog('Preparando o documento','<p role="status">Lendo o original, o checklist e as fotos…</p>');let h='';try{h=await gera();}catch(e){dialog('Não consegui montar o documento',`<p>${esc(e.message)}</p>`);return;}
+ dialog('Documento pronto',`<p>Uso interno: tem nome e matrícula do motorista. Não publique nem mande ao cliente.</p><iframe class="motprev" title="Prévia do documento"></iframe>`,[['Fechar',null],['⬇ Baixar (HTML)',()=>{dlBrowser(new Blob([h],{type:'text/html'}),sstSlug(nome)+'.html');return false;}],['↗ Abrir para imprimir / PDF',()=>{const u=URL.createObjectURL(new Blob([h],{type:'text/html'}));window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000);return false;}]]);$('dlg').classList.add('wide');document.querySelector('.motprev').srcdoc=h;}
+function motDiaDlg(dia){const A=motPdms({de:dia,ate:dia}),M=[...new Map(A.map(d=>[d.mat,d.nm||d.mat]))].sort((a,b)=>a[1].localeCompare(b[1],'pt')),F=[...new Map(A.map(d=>[d.lk.split('§')[0],motFrenteNm(d.lk.split('§')[0])]))];
+ dialog('🖨 Consolidado de '+motDt(dia),`<label class="field"><span>Uma folha para</span><select id="mdQ"><optgroup label="Motorista">${M.map(([k,n])=>motOpt('mat|'+k,n+' · mat. '+k)).join('')}</optgroup><optgroup label="Frente de serviço">${F.map(([k,n])=>motOpt('fr|'+k,n||'Sem frente')).join('')}</optgroup></select></label><p class="muted small">Uma linha por viagem, totais de KM, checklist do turno e alertas do dia.</p>`,
+  [['Cancelar',null],['Montar',()=>{const[k,...v]=$('mdQ').value.split('|');motImprimeDlg('PDM consolidado '+dia,()=>motDiaDoc({dia,[k]:v.join('|')}));return false;}]]);}
+
+/* ---------- aba Motoristas & Frota ---------- */
+const motAlertas=()=>Object.values(MOT.frota.doc?.f||{}).flatMap(v=>(v.alertas||[]).filter(a=>a.st!=='resolvido').map(a=>({v,a}))).sort((x,y)=>String(y.a.at).localeCompare(String(x.a.at)));
+const motCkNm=k=>motCk().find(x=>x.k===k)?.l||MOT_CK.find(x=>x[0]===k)?.[2]||k;
+const MOT_CST={ativo:['Ativo','ok'],bloqueado:['Bloqueado','bad'],inativo:['Inativo','']};
+function motFrotaView(){const M=CAT.mot||{},ed=can('base')?'':'disabled',code=motCode(),pac=MOT.ver?.pac,R=MOT.rel,nl=motLinhas().length;
+ return `<div class="sec motapp"><div><h3>App do Motorista</h3><label class="check"><input type="checkbox" data-mot="on" ${M.on?'checked':''} ${ed}> Ligado nesta unidade</label>
+   <p class="small">${pac?`Pacote no servidor: <b>${motPl(pac.nL,'linha','linhas')}</b>, ${esc(String(pac.kb))} KB, gerado em ${esc(fmtDT(pac.at))}${pac.by?' por '+esc(pac.by):''}.`:'Nenhum pacote gerado ainda.'}</p>${R?`<p class="small muted" id="motRel">Último: ${motPl(R.nT,'viagem','viagens')}, ${motPl(R.nP,'ponto','pontos')}, ${nf(R.bytes/1e6,2)} MB de 3 MB · ${motPl(R.fotos,'foto','fotos')}, ${nf(R.fotosBytes/1e6,1)} MB de 12 MB · manobras: ${R.valhalla+R.reuso} com nome de rua, ${R.geom} só pela curva.${R.avisos.length?'<br>⚠ '+R.avisos.map(esc).join(' · '):''}</p>`:''}
+   <div class="actions"><button class="primary" data-act="motGerar" ${M.on&&nl?'':'disabled'} title="${M.on?'':'Ligue o app primeiro'}">Gerar pacote (${nl} ${nl===1?'linha':'linhas'})</button></div><p class="muted small">Gere de novo quando mudar linha, horário, ponto, cerca ou veículo. O pacote não leva nome, matrícula nem telefone.</p></div>
+   <div class="motcode"><h4>Código da unidade</h4>${code?`<div class="motqr" id="motQr" aria-hidden="true"></div><code id="motCod" tabindex="0">${esc(code)}</code><button class="sm" data-act="motCopy">Copiar código</button><p class="muted small">Só o endereço da unidade, sem segredo: a entrada é pela matrícula e pelo PIN.</p>`:'<p class="muted small">Sem o link do script (💾 Dados) não há código.</p>'}</div></div>
+ ${motCadView()}${motVeicView()}
+ <div class="sec"><h3>Linhas liberadas <span class="hint">${nl} de ${catLines(rt=>rt.status==='vigente').length}</span></h3>${motLinView(ed)}</div>
+ <div class="sec"><h3>Cercas levadas ao motorista <span class="hint">${(M.cercas||[]).length}</span></h3>${(M.cercas||[]).length?M.cercas.map(c=>`<div class="fence"><span>⛔</span><span>${esc(c.nome||'Cerca')} <span class="muted small">${c.linhas?.length?esc(c.linhas.map(k=>k.split('§')[1]||k).join(', ').toUpperCase()):'todas as linhas'}</span></span><button class="sm danger" data-act="motCercaDel" data-id="${esc(c.id)}" ${ed} aria-label="Tirar a cerca ${esc(c.nome||'')} do app do motorista">✕</button></div>`).join(''):'<p class="muted small">Nenhuma. Em Planejamento → Cercas, use “Levar ao motorista”: o app avisa quando o ônibus se aproxima.</p>'}</div>
+ <div class="sec"><h3>Dicas de ponto <span class="hint">${Object.keys(M.dicas||{}).length}</span></h3>${motDicaView(ed)}</div>`;}
+function motLinView(ed){const M=CAT.mot||{},by=new Map();for(const L of catLines(rt=>rt.status==='vigente')){const k=frenteKey(L.client);if(!by.has(k))by.set(k,{nm:L.client||'Sem frente',L:[]});by.get(k).L.push(L);}
+ return[...by].map(([k,x])=>`<details class="motfr" ${by.size===1?'open':''}><summary><label class="check"><input type="checkbox" data-mot="frente" data-k="${esc(k)}" ${M.frentes?.[k]?'checked':''} ${ed}> <b>${esc(x.nm)}</b></label> <span class="muted small">${x.L.filter(motOn).length} de ${x.L.length} liberadas</span></summary><table class="t"><thead><tr><th>Linha</th><th>Bairros</th><th>Tipo no PDM</th></tr></thead><tbody>${x.L.map(L=>{const on=M.linhas?.[L.key]??!!M.frentes?.[k];return`<tr><td><label class="check"><input type="checkbox" data-mot="linha" data-k="${esc(L.key)}" ${on?'checked':''} ${ed}> <b>${esc(L.code||lineName(L))}</b></label></td><td class="small">${esc(lineBairros(L).slice(0,4).join(' · '))}</td><td><select data-mot="tipo" data-k="${esc(L.key)}" aria-label="Tipo de linha de ${esc(L.code||lineName(L))}" ${ed}>${MOT_TL.map(t=>motOpt(t,t,motTipo(L))).join('')}</select></td></tr>`;}).join('')}</tbody></table></details>`).join('')||'<p class="muted small">Nenhuma linha vigente na Base.</p>';}
+let MOT_DL='';
+function motDicaView(ed){const Ls=catLines(rt=>rt.status==='vigente'),L=Ls.find(l=>l.key===MOT_DL),D=CAT.mot?.dicas||{};const P=L?[...new Set(L.trips.flatMap(t=>(catVerActive(t)?.stops||[]).map(s=>s.pid)))].map(id=>CAT.points[id]).filter(Boolean):[];
+ return `<label class="field"><span>Linha</span><select data-mot="dl">${motOpt('','Escolha a linha para escrever ou ver as dicas',MOT_DL)}${Ls.map(l=>motOpt(l.key,[l.code||lineName(l),l.client].filter(Boolean).join(' · '),MOT_DL)).join('')}</select></label>${P.map(p=>`<label class="field"><span>${esc(p.code||'')} ${esc(catPointLabel(p))}${p.dir?' · '+esc(p.dir):''}</span><input maxlength="120" data-mot="dica" data-k="${esc(p.id)}" value="${esc(D[p.id]||'')}" placeholder="ex.: portão azul depois da padaria" ${ed}></label>`).join('')}${L?'<p class="muted small">O app fala a dica ao chegar perto do ponto. Não escreva nome nem telefone de ninguém.</p>':''}`;}
+function motCadView(){if(!motAdm())return '<div class="sec"><h3>Motoristas</h3><p class="muted small">O cadastro e os PINs são só do administrador.</p></div>';if(!MOT.cad)return `<div class="sec"><h3>Motoristas</h3><p class="muted small" role="status">${MOT_LER||!MOT.err?'Lendo o cadastro…':'O cadastro não abriu.'}</p></div>`;
+ const E=Object.entries(MOT.cad).sort((a,b)=>String(a[1].nome).localeCompare(String(b[1].nome),'pt')),sem=E.filter(([,x])=>x.st==='ativo'&&!x.temPin).length;
+ return `<div class="sec"><h3>Motoristas <span class="hint">${motPl(E.filter(([,x])=>x.st==='ativo').length,'ativo','ativos')}</span></h3>${MOT.freio?`<div class="note bad" role="alert">⚠ Muitas tentativas de PIN erradas na unidade: aparelho novo não entra até alguém liberar. Quem já usa o app continua. <button class="sm" data-act="motFreio">Liberar entrada de aparelho novo</button></div>`:''}
+  <div class="actions"><button data-act="motCadDlg" data-id="">＋ Motorista</button><button data-act="motLote">📄 Importar planilha</button><button data-act="motPins" ${E.length?'':'disabled'}>🔑 Gerar PIN dos marcados</button></div>
+  ${E.length?`<div class="scn-wrap motscr"><table class="t mott" id="motCadT"><thead><tr><th><input type="checkbox" data-mot="todos" aria-label="Marcar todos"></th><th>Matrícula</th><th>Nome</th><th>Frente</th><th>Situação</th><th>PIN</th><th>Aparelhos</th><th></th></tr></thead><tbody>${E.map(([m,x])=>`<tr><td><input type="checkbox" data-mc="${esc(m)}" aria-label="Marcar ${esc(x.nome)}" ${sem&&x.st==='ativo'&&!x.temPin?'checked':''}></td><td>${esc(m)}</td><td>${esc(x.nome)}</td><td>${esc(x.frente?motFrenteNm(x.frente):'Todas')}</td><td>${motChip(MOT_CST[x.st]||[x.st,''])}</td><td>${x.preso?motChip(['Travado: '+x.falhas+' erros','bad']):!x.temPin?motChip(['Sem PIN','warn']):x.trocar?motChip(['Provisório','warn']):motChip(['Definido','ok'])}</td><td>${(x.aps||[]).length||'—'}</td><td class="r">${x.preso||x.espera?`<button class="sm" data-act="motLibera" data-id="${esc(m)}">Desbloquear</button> `:''}<button class="sm" data-act="motCadDlg" data-id="${esc(m)}" aria-label="Editar ${esc(x.nome)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Ninguém cadastrado. Comece por um motorista ou importe uma planilha com Matrícula, Nome e Frente.</p>'}</div>`;}
+function motVeicView(){const D=MOT.frota.doc,V=Object.values(D?.f||{}).sort((a,b)=>String(a.pre).localeCompare(String(b.pre),'pt',{numeric:true})),A=motAlertas();if(!D)return '<div class="sec"><h3>Frota</h3><p class="muted small" role="status">Lendo a frota…</p></div>';
+ return `<div class="sec"><h3>Frota <span class="hint">${motPl(V.filter(v=>v.st!=='inativo').length,'ativo','ativos')}</span></h3>${A.length?`<div class="motal" role="region" aria-label="Alertas do checklist"><b>${A.length} ${A.length>1?'itens não satisfatórios abertos':'item não satisfatório aberto'}</b>${A.map(({v,a})=>`<div class="motai"><div><b>${esc(v.pre)}</b> · ${esc(motCkNm(a.item))} ${a.st==='em_reparo'?motChip(['Em reparo','warn']):motChip(['Aberto','bad'])}${a.rep?.length?` <span class="muted small">repetido em mais ${motPl(a.rep.length,'checklist','checklists')}</span>`:''}<br><span class="small">${esc(a.obs||'Sem observação')}</span> <span class="muted small">${esc(fmtDT(a.at))}${a.trat?.nota?' · '+esc(a.trat.nota):''}</span></div><div class="row">${Number.isInteger(a.foto)?`<button class="sm" data-act="motFoto" data-id="${esc(a.pdm)}" data-k="${a.foto}">📷 Foto</button>`:''}<button class="sm" data-act="motTrat" data-v="${esc(v.pre)}" data-id="${esc(a.id)}">Tratar</button></div></div>`).join('')}</div>`:''}
+  <div class="actions"><button data-act="motVeicDlg" data-id="">＋ Veículo</button></div>${V.length?`<div class="scn-wrap motscr"><table class="t mott"><thead><tr><th>Prefixo</th><th>Modelo</th><th class="r">Lugares</th><th class="r">Hodômetro validado</th><th>Situação</th><th></th></tr></thead><tbody>${V.map(v=>`<tr><td><b>${esc(v.pre)}</b></td><td>${esc(v.modelo||'—')}</td><td class="r">${v.cap||'—'}</td><td class="r">${motKmTx(motN(v.hod?.km))}${v.hod?.at?`<br><span class="muted small">${esc(fdate(v.hod.at))}</span>`:''}${v.hp?`<br><button class="sm" data-act="motHodOk" data-id="${esc(v.pre)}" title="${esc(v.hp.por)}">Validar ${motKmTx(v.hp.km)}</button>`:''}</td><td>${motChip(v.st==='inativo'?['Inativo','']:v.st==='manutencao'?['Em manutenção','warn']:['Ativo','ok'])}</td><td class="r"><button class="sm" data-act="motVeicDlg" data-id="${esc(v.pre)}" aria-label="Editar o veículo ${esc(v.pre)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Nenhum veículo. O motorista escolhe o prefixo desta lista ao abrir o turno.</p>'}</div>`;}
+const motQr=()=>{const el=$('motQr'),c=motCode();if(el&&c&&!el.firstChild)qrLib().then(q=>{const x=$('motQr');if(x&&q)x.innerHTML=qrSvg(q,c);});};
+
+/* ---------- gravação do CAT.mot ---------- */
+function motCat(nota,fn){if(!can('base')){toast('Seu perfil não muda a Base ativa.','warn');return;}if(!syncWriteGuard('App do motorista'))return;fn(motEd());catLog('alterar','motorista','',nota);catChanged({});}
+/* copia a cerca do Planejamento (D9): não muda o roteamento nem fica ligada à original */
+function motCercaLeva(id){const f=S.fences.find(x=>x.id===id);if(!f?.ring?.length)return;const lk=[...new Set((f.routes||[]).map(rid=>{const r=S.routes.find(x=>x.id===rid),rt=r?.cat?.rid&&CAT.routes[r.cat.rid];return rt?lineKey(rt):'';}))].filter(Boolean),c={id:f.id,nome:motS(f.name,60),tipo:f.kind==='ponto'?'ponto':'area',ring:f.ring.map(p=>[+(+p[0]).toFixed(6),+(+p[1]).toFixed(6)]),linhas:lk};
+ if(f.routes?.length&&!lk.length&&!confirm('Esta cerca vale para uma rota que ainda não está na Base. Levar para todas as linhas do motorista?'))return;
+ motCat('cerca “'+c.nome+'” levada ao motorista',M=>{const i=(M.cercas||(M.cercas=[])).findIndex(x=>x.id===id);if(i<0)M.cercas.push(c);else M.cercas[i]=c;});toast('✓ Cerca copiada para o app do motorista. Gere o pacote (Motorista → Motoristas & Frota) para valer no aparelho.','ok',8000);}
+const motCercaBtn=f=>motCan()&&fenceTarget(f)!=='walk'?`<button class="sm edit-only" data-act="motCerca" data-id="${f.id}" title="Copia esta cerca para o app do motorista: ele avisa quando o ônibus se aproxima">🚌 ${CAT.mot?.cercas?.some(c=>c.id===f.id)?'Atualizar no motorista':'Levar ao motorista'}</button>`:'';
+document.addEventListener('change',e=>{const t=e.target,q=t.dataset?.mot;if(!q||MOD!=='mot')return;const k=t.dataset.k;
+ if(q==='f'){MOT.f={...MOT.f,[k]:t.value};MOT.err='';renderTab();return;}if(q==='dl'){MOT_DL=t.value;renderTab();return;}if(q==='todos'){qsa('#motCadT [data-mc]').forEach(x=>x.checked=t.checked);return;}
+ if(q==='on')motCat(t.checked?'app do motorista ligado':'app do motorista desligado',M=>{M.on=t.checked;});
+ else if(q==='frente')motCat('frente '+motFrenteNm(k)+(t.checked?' liberada':' desligada')+' no app do motorista',M=>{M.frentes[k]=t.checked;for(const l of Object.keys(M.linhas))if(l.split('§')[0]===k)delete M.linhas[l];});   /* a frente manda de novo em todas as linhas dela */
+ else if(q==='linha')motCat('linha '+(k.split('§')[1]||k)+(t.checked?' liberada':' desligada')+' no app do motorista',M=>{M.linhas[k]=t.checked;});
+ else if(q==='tipo')motCat('tipo da linha no PDM: '+t.value,M=>{M.tipos[k]=t.value;});
+ else if(q==='dica'){const v=motS(t.value,120),ruim=[...paxGuard(v,'dica'),...[...motPessoas().N].filter(n=>motNomeEm(motPlano(v),n))];if(ruim.length||/@|\d{4,5}[- ]?\d{4}\b/.test(v)){toast('A dica não pode ter nome, telefone nem e-mail.','warn',8000);t.value=CAT.mot?.dicas?.[k]||'';return;}motCat('dica de ponto',M=>{if(v)M.dicas[k]=v;else delete M.dicas[k];});}});
+
+/* ---------- diálogos ---------- */
+const motFaz=async(fn,ok)=>{try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok,'ok',8000);if(MOD==='mot'){renderTabs();renderTab();}return r;}catch(e){toast('Não deu certo: '+e.message,'bad',10000);return null;}};
+const motFrSel=(id,cur)=>`<label class="field"><span>Frente de serviço</span><select id="${id}">${motOpt('','Todas as frentes liberadas',cur)}${Object.entries(CAT.frentes).map(([k,f])=>motOpt(k,f.name||k,cur)).join('')}</select></label>`;
+function motCadDlg(m){const x=(m&&MOT.cad?.[m])||{nome:'',st:'ativo',frente:'',aps:[]};
+ dialog(m?'Motorista · '+x.nome:'Novo motorista',`<div class="grid2"><label class="field"><span>Matrícula *</span><input id="mmMat" maxlength="20" value="${esc(m||'')}" ${m?'readonly':''} autocomplete="off"></label><label class="field"><span>Nome completo *</span><input id="mmNome" maxlength="80" value="${esc(x.nome)}" autocomplete="off"></label>${motFrSel('mmFr',x.frente)}<label class="field"><span>Situação</span><select id="mmSt">${Object.entries(MOT_CST).map(([k,v])=>motOpt(k,v[0],x.st)).join('')}</select></label></div>${m?`<h4>Aparelhos</h4>${x.aps?.length?x.aps.map(a=>`<div class="fence"><span>📱</span><span>${esc(a.nome||a.id)} <span class="muted small">último acesso ${a.ult?esc(fmtDT(a.ult)):'—'}</span></span><button class="sm danger" data-act="motSolta" data-id="${esc(m)}" data-ap="${esc(a.id)}">Desligar</button></div>`).join(''):'<p class="muted small">Nenhum aparelho entrou com esta matrícula.</p>'}<p class="muted small">Bloquear, inativar ou gerar outro PIN derruba todos os aparelhos na hora.</p>`:'<p class="muted small">Depois de salvar, gere o PIN provisório. O motorista troca no primeiro acesso.</p>'}`,
+  [['Cancelar',null],['Salvar',()=>{const mat=motS($('mmMat').value,20),nome=motS($('mmNome').value);if(!/^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$/.test(mat)||!nome){toast('Informe a matrícula (letras e números) e o nome.','warn');return false;}if(!m&&motTem(MOT.cad,mat)){toast('Já existe motorista com a matrícula '+mat+'.','warn');return false;}
+   const it={mat,nome,st:$('mmSt').value,frente:$('mmFr').value};motFaz(()=>motCadGravar({itens:[it]}),'✓ Motorista salvo.');}]]);}
+/* PIN aparece uma vez: não vai para arquivo, toast nem memória da ferramenta */
+async function motPinsGo(mats){if(!mats.length){toast('Marque pelo menos um motorista.','warn');return;}const troca=mats.filter(m=>MOT.cad[m]?.temPin).length;if(troca&&!confirm(motPl(troca,'motorista marcado já tem','motoristas marcados já têm')+' PIN. O PIN atual para de valer e os aparelhos saem. Gerar outro?'))return;
+ if(!syncWriteGuard('PIN de motorista'))return;const j=await livePost({acao:'mot-cad-pin',mats}).catch(e=>({erro:e.message}));if(!j?.ok){toast('Não gerei os PINs: '+(j?.erro||'sem resposta'),'bad',9000);return;}
+ const L=Object.entries(j.pins),h=motPinsDoc(L);dialog('🔑 PIN provisório',`<p><b>Aparece só agora.</b> Entregue em mãos; no primeiro acesso o app pede a troca.</p><div class="scn-wrap motscr"><table class="t"><thead><tr><th>Matrícula</th><th>Nome</th><th>PIN</th></tr></thead><tbody>${L.map(([m,p])=>`<tr><td>${esc(m)}</td><td>${esc(MOT.cad[m]?.nome||'')}</td><td><b class="motpin">${esc(p)}</b></td></tr>`).join('')}</tbody></table></div>`,[['Fechar',null],['🖨 Folha para recortar',()=>{const u=URL.createObjectURL(new Blob([h],{type:'text/html'}));window.open(u,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(u),60000);return false;}]]);$('dlg').addEventListener('close',()=>{$('dlgBody').innerHTML='';},{once:true});   /* fechou: o PIN sai também da página escondida */
+ motCadLer().then(()=>{if(MOD==='mot')renderTab();}).catch(()=>{});}
+function motLoteDlg(){dialog('📄 Importar motoristas',`<p>Planilha Excel ou CSV com as colunas <b>Matrícula</b> e <b>Nome</b>; <b>Frente</b> é opcional. Quem já existe tem o nome e a frente atualizados; ninguém é apagado.</p><label class="field"><span>Arquivo</span><input type="file" id="mlF" accept=".xlsx,.xls,.csv"></label><div id="mlP" role="status"></div>`,[['Cancelar',null],['Importar',()=>{const L=$('dlg')._lote;if(!L?.itens?.length){toast('Escolha um arquivo com pelo menos um motorista válido.','warn');return false;}$('dlg')._lote=null;motFaz(()=>motCadGravar({itens:L.itens}),n=>'✓ '+motPl(n,'motorista importado','motoristas importados')+'. Os sem PIN já estão marcados: clique em “Gerar PIN dos marcados”.');}]]);
+ $('dlg')._lote=null;$('mlF').onchange=async e=>{const p=(await readFiles([...e.target.files]))[0],r=p?.rows?motPlanilha(p.rows):{itens:[],erros:['não consegui ler o arquivo']};if(!$('mlP'))return;$('dlg')._lote=r;const nv=r.itens.filter(i=>!motTem(MOT.cad,i.mat)).length;
+  $('mlP').innerHTML=`<p><b>${motPl(r.itens.length,'motorista válido','motoristas válidos')}</b>: ${motPl(nv,'novo','novos')}, ${motPl(r.itens.length-nv,'já cadastrado','já cadastrados')}.</p>${r.erros.length?`<div class="note warn"><b>${motPl(r.erros.length,'linha fica','linhas ficam')} de fora:</b><ul>${r.erros.slice(0,12).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}`;};}
+function motVeicDlg(p){const v=(p&&MOT.frota.doc?.f?.[p])||{pre:'',modelo:'',cap:null,st:'ativo',hod:{}};
+ dialog(p?'Veículo '+p:'Novo veículo',`<div class="grid2"><label class="field"><span>${p?'Prefixo':'Prefixo (vários: separe por vírgula)'} *</span><input id="mvP" value="${esc(v.pre)}" ${p?'readonly':''} maxlength="400"></label><label class="field"><span>Modelo</span><input id="mvM" maxlength="60" value="${esc(v.modelo||'')}"></label><label class="field"><span>Lugares</span><input id="mvC" type="number" min="1" max="99" value="${v.cap||''}"></label><label class="field"><span>Hodômetro (km)</span><input id="mvH" inputmode="numeric" value="${v.hod?.km??''}"></label><label class="field"><span>Situação</span><select id="mvS">${motOpt('ativo','Ativo',v.st)}${motOpt('manutencao','Em manutenção',v.st)}${motOpt('inativo','Inativo (sai do app)',v.st)}</select></label></div>`,
+  [['Cancelar',null],['Salvar',()=>{const L=[...new Set($('mvP').value.split(/[,;\s]+/).map(motPre).filter(Boolean))],h=$('mvH').value.replace(/[.\s]/g,''),cap=motN($('mvC').value);if(!L.length){toast('Informe o prefixo.','warn');return false;}if(h&&!/^\d{1,7}$/.test(h)){toast('Hodômetro: só números, em km.','warn');return false;}if(!p&&L.some(x=>motTem(MOT.frota.doc.f,x))){toast('Já existe veículo com esse prefixo.','warn');return false;}
+   const o={modelo:motS($('mvM').value,60),cap:cap>0?Math.min(99,cap):null,st:$('mvS').value};motFaz(()=>motMuda(['frota'],M=>{for(const x of L){const y=M.frota.f[x]||(M.frota.f[x]={pre:x,hod:{},alertas:[]});Object.assign(y,o);if(h&&+h!==y.hod?.km){y.hod={km:+h,at:nowIso(),pdm:'',by:AUTH.nome||''};delete y.hp;}}},'veículo '+L.join(', ')),'✓ Frota salva. Gere o pacote para o app receber.');}]]);}
+function motTratDlg(pre,id){const a=MOT.frota.doc?.f?.[pre]?.alertas?.find(x=>x.id===id);if(!a)return;dialog('Tratar · '+pre+' · '+motCkNm(a.item),`<p>${esc(a.obs||'Sem observação')}</p><label class="field"><span>Situação</span><select id="mtS">${motOpt('aberto','Aberto',a.st)}${motOpt('em_reparo','Em reparo',a.st)}${motOpt('resolvido','Resolvido (sai da lista)',a.st==='em_reparo'?'resolvido':a.st)}</select></label><label class="field"><span>O que foi feito *</span><input id="mtN" maxlength="200" value="${esc(a.trat?.nota||'')}"></label>`,
+  [['Cancelar',null],['Salvar',()=>{const st=$('mtS').value,nota=motS($('mtN').value,200);if(nota.length<3){toast('Escreva o que foi feito.','warn');return false;}motFaz(()=>motMuda(['frota'],M=>{const x=M.frota.f[pre]?.alertas?.find(y=>y.id===id);if(x){x.st=st;x.trat={at:nowIso(),by:AUTH.nome||'',nota};}},'alerta do veículo '+pre+': '+st),'✓ Tratativa registrada.');}]]);}
+async function motFotoDlg(id,k){const j=await livePost({acao:'mot-foto',id,k:+k}).catch(e=>({erro:e.message}));if(!j?.ok||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(j.url||'')){toast('Não consegui abrir a foto'+(j?.erro?': '+j.erro:'.'),'bad');return;}dialog('Foto do checklist',`<img src="${j.url}" alt="Foto enviada pelo motorista" style="max-width:100%;display:block;margin:auto">`);}
+
+const MOT_ACT={motAba:el=>motAba(el.dataset.v),motRetry:()=>{MOT.err='';renderTab();},motBuscar:()=>motCaixa(true),motAbrir:el=>motAbrir(el.dataset.id),motCorr:el=>motCorr(el.dataset.id),motDiaDlg:el=>motDiaDlg(el.dataset.d),
+ motGerar:async()=>{showProgress('Montando o pacote do motorista…');try{const r=await motPacoteGerar({prog:showProgress});toast('✓ Pacote gravado: '+motPl(r.rel.nL,'linha','linhas')+', '+motPl(r.rel.nT,'viagem','viagens')+', '+nf(r.rel.bytes/1e6,2)+' MB. Os aparelhos baixam sozinhos.','ok',10000);}catch(e){dialog('Pacote do motorista não gerado',`<p>${esc(e.message)}</p><p class="small muted">Nada foi gravado. O pacote é público para quem tem o aparelho: por isso não pode levar nome, matrícula, e-mail nem chave. Corrija o texto apontado e gere de novo.</p>`);}finally{hideProgress();if(MOD==='mot')renderTab();}},
+ motCopy:async()=>{toast(await copyText(motCode())?'Código copiado.':'Selecione o código e copie.','ok');},motCerca:el=>motCercaLeva(el.dataset.id),motCercaDel:el=>motCat('cerca tirada do app do motorista',M=>{M.cercas=(M.cercas||[]).filter(c=>c.id!==el.dataset.id);}),
+ motCadDlg:el=>motCadDlg(el.dataset.id),motLote:()=>motLoteDlg(),motPins:()=>motPinsGo(qsa('#motCadT [data-mc]:checked').map(x=>x.dataset.mc)),motLibera:el=>motFaz(()=>motCadGravar({liberar:[el.dataset.id]}),'✓ Desbloqueado. O PIN continua o mesmo.'),
+ motSolta:el=>{if(!confirm('Desligar este aparelho? Ele precisa entrar de novo com matrícula e PIN.'))return;$('dlg').close();return motFaz(()=>motCadGravar({soltar:[{mat:el.dataset.id,ap:el.dataset.ap}]}),'✓ Aparelho desligado.');},motFreio:()=>motFaz(()=>motCadGravar({freio:false}),'✓ Entrada de aparelho novo liberada.'),
+ motVeicDlg:el=>motVeicDlg(el.dataset.id),motTrat:el=>motTratDlg(el.dataset.v,el.dataset.id),motFoto:el=>motFotoDlg(el.dataset.id,el.dataset.k),
+ motHodOk:el=>{const p=el.dataset.id,h=MOT.frota.doc?.f?.[p]?.hp;if(!h||!confirm('Validar '+h.km+' km no veículo '+p+'?\nMotivo da pendência: '+h.por))return;return motFaz(()=>motMuda(['frota'],M=>{const v=M.frota.f[p];if(v?.hp){v.hod={km:v.hp.km,at:v.hp.at,pdm:v.hp.pdm,by:AUTH.nome||''};delete v.hp;}},'hodômetro do veículo '+p),'✓ Hodômetro validado.');}};
+/* ===================== Motorista (3.11.0): PDM Digital individual e consolidado do dia (A4) =====================
+ Documento interno: tem nome e matrícula. A marca rota-studio-pdm no CSS faz a trava de publicação recusar o arquivo em publicado/, portal, Folheto e Dossiê.
+ Altura livre + break-inside (sem altura fixa: o erro corrigido na 3.1.2). */
+const MOT_DOC_CSS=`/* rota-studio-pdm */@page{margin:9mm 9mm 11mm}.page{overflow:visible;display:block;min-height:0;font-size:11px;line-height:1.35}@media screen{.page{padding:9mm;min-height:297mm}}@media print{.page{width:auto;padding:0}}
+.ph{display:flex;align-items:center;gap:14px;border-bottom:3px solid var(--fc);padding-bottom:7px;break-inside:avoid}.ph img{height:34px;max-width:150px;object-fit:contain}.ph .co{font-weight:700;font-size:15px}.ph h1{margin:0;font:700 21px/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif}.ph .tt{flex:1;min-width:0}.ph .tt span{color:var(--mut);font-size:11px}.ph .nr{text-align:right;font-size:10.5px;color:var(--mut)}.ph .nr b{display:block;color:var(--ink);font-size:12.5px;overflow-wrap:anywhere}
+h2{font:700 13.5px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;margin:11px 0 4px;color:var(--ink);break-after:avoid}h2 small{font:400 10.5px Barlow,Arial,sans-serif;color:var(--mut);margin-left:6px}
+.cab{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule);border-width:1px 0 0 1px;margin-top:8px;break-inside:avoid}.cab div{border:1px solid var(--rule);border-width:0 1px 1px 0;padding:3px 6px;min-width:0}.cab .w2{grid-column:span 2}.cab span{display:block;font-size:9.2px;color:var(--mut)}.cab b{font-size:11.5px;overflow-wrap:anywhere}
+.cab .op{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:11px;font-weight:400;color:inherit;margin-top:1px}.op i{font-style:normal;color:var(--mut)}.op i.on{color:var(--ink);font-weight:700}.op i::before{content:"";display:inline-block;width:8px;height:8px;border:1.3px solid currentColor;border-radius:2px;margin-right:4px;vertical-align:-.5px}.op i.on::before{background:currentColor}
+.kp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:9px;break-inside:avoid}.kp div{background:var(--soft);border-radius:7px;padding:5px 8px}.kp b{display:block;font:700 18px/1.15 "Barlow Condensed","Arial Narrow",Arial,sans-serif}.kp span{font-size:9.8px;color:var(--mut)}.kp .ok{background:#dcfce7;color:#14532d}.kp .warn{background:#fef3c7;color:#713f12}.kp .bad{background:#fee2e2;color:#7f1d1d}.kp .ok span,.kp .warn span,.kp .bad span{color:inherit}
+.ck{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ck>div,.cki{break-inside:avoid}.ck h3{margin:0;font-size:11px;padding:3px 6px;background:var(--soft);border-radius:5px 5px 0 0}.cki{display:grid;grid-template-columns:1fr 20px;gap:6px;padding:3px 6px;border-bottom:1px solid var(--rule);align-items:center}.cki p{grid-column:1/-1;margin:0;font-size:10px;color:#7f1d1d;overflow-wrap:anywhere}.cki img{grid-column:1/-1;max-height:96px;max-width:100%;border-radius:4px;justify-self:start}
+.mk{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;font:700 11px/1 Arial,sans-serif;color:#fff}.mk.S{background:#15803d}.mk.N{background:#b91c1c}.mk.X{background:#fde68a;color:#713f12;border:1px solid #d97706}.mk.V{color:var(--mut);border:1px dashed var(--rule)}.leg{font-size:10px;color:var(--mut);margin:5px 0 0}.leg .mk{width:14px;height:14px;font-size:9px;border-radius:4px;margin:0 3px 0 8px;vertical-align:middle}.leg .mk:first-child{margin-left:0}
+table.p{width:100%;border-collapse:collapse;font-size:10.5px}table.p th{background:var(--soft);text-align:left;padding:3px 5px;font-weight:600;color:var(--mut);font-size:9.6px}table.p td{padding:2.6px 5px;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}table.p tr{break-inside:avoid}table.p .r{text-align:right;white-space:nowrap}table.p .c{text-align:center}table.p tfoot td{font-weight:700;background:var(--soft)}table.p .gr td{background:var(--soft);font-weight:700;font-size:10px}.late{color:#b45309;font-weight:700}.sk{color:#b91c1c;font-weight:700}
+ul.x{margin:0;padding-left:15px}ul.x li{margin:1px 0;break-inside:avoid;overflow-wrap:anywhere}.nada{color:var(--mut);margin:0}
+.sel{margin-top:11px;border:1px solid var(--rule);border-radius:7px;padding:6px 9px;font-size:9.8px;color:var(--mut);break-inside:avoid}.sel b{color:var(--ink)}.sel code{font:9.4px/1.4 Consolas,monospace;color:var(--ink);overflow-wrap:anywhere}.sel.bad{border-color:#b91c1c;background:#fee2e2;color:#7f1d1d}.sel.bad b{color:#7f1d1d}
+.ass{display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:34px;break-inside:avoid}.ass div{border-top:1px solid var(--ink);padding-top:3px;text-align:center;font-size:10.5px}.ass span{display:block;color:var(--mut);font-size:9.6px}`;
+const motMk=r=>['S','N','X'].includes(r)?`<b class="mk ${r}" title="${MOT_RES[r][0]}">${r}</b>`:'<b class="mk V">–</b>';
+const motLeg=`<p class="leg">${Object.entries(MOT_RES).map(([k,v])=>motMk(k)+v[0]).join(' ')}</p>`;
+const motCabDoc=(t,sub,nr)=>{const c=pubCfg();return `<header class="ph">${c.logo?`<img src="${esc(c.logo)}" alt="${esc(c.company)}">`:`<span class="co">${esc(c.company)}</span>`}<div class="tt"><h1>${esc(t)}</h1><span>${esc(sub)}</span></div><div class="nr">${nr}</div></header>`;};
+const motPag=(t,body)=>docHtml(t,PUB_CSS+MOT_DOC_CSS,`<main class="page" style="${fcStyle(pubCfg().color||'#0f3b5f')}">${body}</main>`);
+const motOp=(L,v)=>`<span class="op">${[...L,...(v&&!L.includes(v)?[v]:[])].map(x=>`<i class="${x===v?'on':''}">${esc(x)}</i>`).join('')}</span>`;
+const motRot=k=>{const t=motS(k,60).replace(/_/g,' ');return t?t[0].toUpperCase()+t.slice(1):'Ocorrência';};
+const motAss=(a,b)=>`<div class="ass"><div>${esc(a)}<span>Motorista</span></div><div>${esc(b)}<span>Conferido por</span></div></div>`;
+/* itens que aparecem no papel: sempre os 10 oficiais, mais os extras do contrato que vieram no checklist */
+function motItensDoc(As){const L=MOT_CK.map(([k,g,l])=>({k,g,l})),tem=new Set(L.map(x=>x.k));for(const a of As)for(const k of Object.keys(a?.ck||{}))if(!tem.has(k)){tem.add(k);L.push({k,g:'extra',l:motCkNm(k)});}return L;}
+function motCkHtml(a,fotos={}){const L=motItensDoc([a]),col=g=>{const X=L.filter(x=>x.g===g);return X.length?`<div><h3>${MOT_GR[g]}</h3>${X.map(x=>{const[r,obs,,val]=a?.ck?.[x.k]||[];return `<div class="cki"><span>${esc(x.l)}</span>${motMk(r)}${obs||val?`<p>${esc([obs,val&&'validade '+val].filter(Boolean).join(' · '))}</p>`:''}${fotos[x.k]?`<img src="${fotos[x.k]}" alt="Foto: ${esc(x.l)}">`:''}</div>`;}).join('')}</div>`:'';};
+ return `<div class="ck">${col('frio')}${col('op')}${col('extra')}</div>${motLeg}`;}
+
+/* ---------- individual, por viagem ---------- */
+async function motPdmDoc(id){const d=motAcha(id);if(!d)throw new Error('PDM não encontrado');const o=await motOriginal(id),q=await motInteg(o,d),x=o.dados||{},e=motEf(d),R=motReconDe(d),pt=motPont(d),ab=motAbre(d),fotos={};
+ for(const[k,[r,,f]]of Object.entries(ab?.ck||{}))if(r==='N'&&Number.isInteger(f)){const j=await livePost({acao:'mot-foto',id:ab.id,k:f}).catch(()=>null);if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(j?.url||''))fotos[k]=j.url;}
+ const at=(d.P||[]).filter(p=>p[1]==='parou'||p[1]==='passou').length,L=v=>(Array.isArray(v)?v:[]).filter(isMap).slice(0,60),hr=v=>motHr(motIso(v)),cel=(l,v,w='')=>`<div class="${w}"><span>${l}</span><b>${v}</b></div>`,km=v=>v==null?'—':motKmTx(v)+' km';
+ const ev=[...L(x.desv).map(v=>`<li><b>Desvio</b> das ${hr(v.ini)} às ${hr(v.fim)}: até ${esc(motKmTx(motN(v.max)))} m fora do traçado, ${esc(motKmTx(motN(v.km)))} km</li>`),...L(x.oc).map(v=>`<li><b>${esc(motRot(v.k))}</b> às ${hr(v.at)}${v.obs?': '+esc(motS(v.obs,300)):''}</li>`),...L(x.lac).map(v=>`<li><b>Falha de GPS</b> das ${hr(v.ini)} às ${hr(v.fim)} (${v.por==='oculto'?'app em segundo plano':'sem sinal'})</li>`),
+  ...(ab?.ha?[`<li><b>Hodômetro na abertura</b>: ${ab.ha[0]==='menor'?'menor que o último validado':'salto em relação ao último validado'} (${esc(motKmTx(ab.ha[1]))} km). Motivo: ${esc(ab.ha[2]||'não informado')}</li>`]:[]),...(d.corr||[]).map(c=>`<li><b>Correção: ${esc(MOT_CORR[c.campo]||'')}</b>${c.campo==='ok'?'':', de '+esc(c.de===''||c.de==null?'vazio':c.de)+' para '+esc(c.para)}. ${esc(c.motivo)} (${esc(c.by)}, ${esc(fmtDT(c.at))})</li>`)];
+ return motPag('PDM '+motLinhaTxt(d)+' '+motDt(d.dia),motCabDoc('PDM Digital','Registro individual da viagem'+(regiaoOf().cidade?' · '+regiaoOf().cidade:''),`Nº<b>${esc(d.id)}</b>${motDt(d.dia)}`)+
+ `<div class="cab">${cel('Motorista',esc(d.nm||'—'),'w2')}${cel('Matrícula',esc(d.mat))}${cel('Nº da frota',esc(e.pre||'—'))}${cel('Tipo de linha',motOp(MOT_TL,e.tl),'w2')}${cel('Serviço prestado',motOp(MOT_SV,e.sv),'w2')}${cel('Frente de serviço',esc(motFrenteNm(d.fr)||'—'),'w2')}${cel('Linha / sentido',esc(motLinhaTxt(d)))}${cel('Itinerário',esc(d.ver||'—'))}
+  ${cel('Início · local',esc(e.li||'—'),'w2')}${cel('Início · hora',motHr(d.ini)+(d.t0?` <span style="display:inline">previsto ${esc(d.t0)}</span>`:''))}${cel('Início · hodômetro',km(e.hi))}${cel('Final · local',esc(e.lf||'—'),'w2')}${cel('Final · hora',motHr(d.fim)+(d.t1?` <span style="display:inline">previsto ${esc(d.t1)}</span>`:''))}${cel('Final · hodômetro',km(e.hf))}</div>
+ <div class="kp"><div><b>${km(R.hod)}</b><span>pelo hodômetro</span></div><div><b>${km(R.gps)}</b><span>pelo GPS${R.cob!=null?' ('+nf(R.cob*100,0)+'% do tempo)':''}</span></div><div class="${MOT_KM[R.st][1]}"><b>${R.dif==null?'—':nf(R.dif,1)+' km'}</b><span>divergência: ${esc(MOT_KM[R.st][0].toLowerCase())}</span></div><div><b>${pt.n?nf(pt.pct,0)+'%':'—'}</b><span>pontos no horário (±5 min)</span></div><div><b>${at} de ${(d.P||[]).length}</b><span>pontos atendidos</span></div></div>
+ <h2>Checklist pré-operacional ${ab?`<small>${motHr(ab.ini)} · veículo ${esc(ab.pre)}${ab.seg!=null&&ab.seg<20?' · preenchido em '+Math.round(ab.seg)+' s':''}</small>`:'<small>sem checklist de abertura neste turno</small>'}</h2>${motCkHtml(ab,fotos)}
+ <h2>Pontos e pontualidade</h2><table class="p"><thead><tr><th>Nº</th><th>Ponto</th><th class="r">Previsto</th><th class="r">Real</th><th class="r">Diferença</th><th class="r">Parado</th><th>Situação</th></tr></thead><tbody>${(d.P||[]).map((p,i)=>{const v=motDif(p[2],p[4]);return `<tr><td>${i+1}</td><td>${esc(motPtNm(p[0]))}</td><td class="r">${p[4]==null?'—':hhmm(p[4])}</td><td class="r">${p[2]==null?'—':motHr(new Date(p[2]*1000).toISOString())}</td><td class="r ${v!=null&&Math.abs(v)>5?'late':''}">${v==null?'—':motDifTx(v)}</td><td class="r">${p[3]==null?'—':motSeg(p[3])}</td><td class="${p[1]==='pulado'?'sk':''}">${esc(MOT_ST[p[1]]||'')}</td></tr>`;}).join('')||'<tr><td colspan="7">Nenhum ponto registrado.</td></tr>'}</tbody></table>
+ <h2>Desvios, ocorrências, falhas de GPS e correções</h2>${ev.length?`<ul class="x">${ev.join('')}</ul>`:'<p class="nada">Nada registrado.</p>'}
+ <div class="sel${q.ok?'':' bad'}"><b>${q.ok?'Integridade conferida':'ATENÇÃO: a integridade NÃO confere'}</b> · recebido pelo servidor em ${q.at?esc(fmtDT(q.at)):'—'} · documento gerado em ${esc(fmtDT(new Date()))}<br>SHA-256 <code>${esc(q.sha)}</code><br>Selo do servidor <code>${esc(q.valSelo||'—')}</code><br>O selo prova que o registro não mudou desde o recebimento. Não prova quem usava o aparelho nem a hora do relógio dele.</div>${motAss(d.nm||'','')}`);}
+
+/* ---------- consolidado do dia: por motorista {dia,mat} ou por frente {dia,fr} ---------- */
+async function motDiaDoc({dia,mat,fr}){const T=motPdms({de:dia,ate:dia}).filter(d=>mat!=null?d.mat===mat:d.lk.split('§')[0]===fr).sort((a,b)=>a.ini.localeCompare(b.ini));if(!T.length)throw new Error('nenhuma viagem neste dia');
+ const porM=mat!=null,chave=d=>d.mat+'|'+d.tn,turnos=new Set(T.map(chave)),Ab=motTodos().filter(a=>a.tp==='a'&&turnos.has(chave(a))).sort((a,b)=>a.ini.localeCompare(b.ini)),I=motItensDoc(Ab);let h=0,g=0,n=0,po=0,pn=0,fora=0;
+ const lin=T.map(d=>{const e=motEf(d),r=motReconDe(d),p=motPont(d);po+=p.ok;pn+=p.n;if(r.st==='nc')fora++;else{h+=r.hod;g+=r.gps;n++;}return `<tr><td>${motHr(d.ini)}–${motHr(d.fim)}<br><span style="color:var(--mut)">${esc(d.t0||'—')}–${esc(d.t1||'—')}</span></td><td>${esc(motLinhaTxt(d))}</td>${porM?'':`<td>${esc(d.nm||'—')}<br>mat. ${esc(d.mat)}</td>`}<td>${esc(e.pre||'—')}</td><td class="r">${motKmTx(e.hi)}</td><td class="r">${motKmTx(e.hf)}</td><td class="r">${motKmTx(r.hod)}</td><td class="r">${motKmTx(r.gps)}</td><td class="${r.st==='conf'?'sk':r.st==='aten'?'late':''}">${esc(MOT_KM[r.st][0])}</td><td class="r">${p.n?p.ok+' de '+p.n:'—'}</td></tr>`;}).join('');
+ const R=n?motRecon(0,h,g,1):null,cols=porM?5:6,N=Ab.flatMap(a=>Object.entries(a.ck||{}).filter(([,v])=>v[0]==='N').map(([k,v])=>({a,k,obs:v[1]}))),mats=[];for(let i=0;i<Ab.length;i+=8)mats.push(Ab.slice(i,i+8));
+ return motPag('PDM consolidado '+motDt(dia),motCabDoc('PDM Digital · Consolidado do dia',porM?'Por motorista':'Por frente de serviço',`Data<b>${motDt(dia)}</b>`)+
+ `<div class="cab">${porM?`<div class="w2"><span>Motorista</span><b>${esc(T[0].nm||'—')}</b></div><div><span>Matrícula</span><b>${esc(mat)}</b></div>`:`<div class="w2"><span>Frente de serviço</span><b>${esc(motFrenteNm(fr)||'—')}</b></div><div><span>Motoristas</span><b>${new Set(T.map(d=>d.mat)).size}</b></div>`}<div><span>Veículos</span><b>${esc([...new Set(T.map(d=>motEf(d).pre))].join(', '))}</b></div></div>
+ <div class="kp"><div><b>${T.length}</b><span>${T.length>1?'viagens':'viagem'}</span></div><div><b>${n?motKmTx(h)+' km':'—'}</b><span>pelo hodômetro</span></div><div><b>${n?motKmTx(+g.toFixed(1))+' km':'—'}</b><span>pelo GPS</span></div><div class="${R?MOT_KM[R.st][1]:''}"><b>${R?nf(R.dif,1)+' km':'—'}</b><span>divergência${R?': '+esc(MOT_KM[R.st][0].toLowerCase()):''}</span></div><div><b>${pn?nf(po/pn*100,0)+'%':'—'}</b><span>pontos no horário (±5 min)</span></div></div>
+ <h2>Viagens</h2><table class="p"><thead><tr><th>Real / previsto</th><th>Linha</th>${porM?'':'<th>Motorista</th>'}<th>Veículo</th><th class="r">Hod. inicial</th><th class="r">Hod. final</th><th class="r">KM hod.</th><th class="r">KM GPS</th><th>Situação</th><th class="r">No horário</th></tr></thead><tbody>${lin}</tbody><tfoot><tr><td colspan="${cols}">Total das viagens comparáveis</td><td class="r">${n?motKmTx(h):'—'}</td><td class="r">${n?motKmTx(+g.toFixed(1)):'—'}</td><td>${R?esc(MOT_KM[R.st][0]):'—'}</td><td class="r">${pn?po+' de '+pn:'—'}</td></tr></tfoot></table>${fora?`<p class="nada">${fora} ${fora>1?'viagens ficaram':'viagem ficou'} fora do total: GPS em menos de 95% do tempo ou falta de uma leitura.</p>`:''}
+ <h2>Checklist pré-operacional</h2>${mats.length?mats.map(A=>`<table class="p" style="margin-bottom:6px"><thead><tr><th>Item</th>${A.map(a=>`<th class="c">${esc(a.pre)}<br>${motHr(a.ini)}</th>`).join('')}</tr></thead><tbody>${['frio','op','extra'].map(gp=>{const X=I.filter(x=>x.g===gp);return X.length?`<tr class="gr"><td colspan="${A.length+1}">${MOT_GR[gp]}</td></tr>`+X.map(x=>`<tr><td>${esc(x.l)}</td>${A.map(a=>`<td class="c">${motMk(a.ck?.[x.k]?.[0])}</td>`).join('')}</tr>`).join(''):'';}).join('')}</tbody></table>`).join('')+motLeg:motCkHtml(null)+'<p class="nada">Nenhum checklist de abertura nos turnos deste dia.</p>'}
+ <h2>Itens não satisfatórios</h2>${N.length?`<ul class="x">${N.map(({a,k,obs})=>`<li><b>${esc(a.pre)} · ${esc(motCkNm(k))}</b>: ${esc(obs||'sem observação')}${porM?'':' ('+esc(a.nm||a.mat)+')'}</li>`).join('')}</ul>`:'<p class="nada">Nenhum.</p>'}
+ <div class="sel"><b>Registros de origem</b> · documento gerado em ${esc(fmtDT(new Date()))}<br>${T.map(d=>`${esc(d.id)} <code>${esc(d.sha.slice(0,16))}…</code>`).join(' · ')}<br>O SHA-256 completo e o selo de cada viagem estão no PDM individual.</div>${motAss(porM?T[0].nm||'':'','')}`);}
+
+/* ---------- folha de PINs provisórios: impressa e entregue em mãos; nunca vira arquivo na pasta ---------- */
+const motPinsDoc=L=>motPag('PIN provisório',`<style>.cartoes{display:grid;grid-template-columns:1fr 1fr;gap:0}.cartoes div{border:1px dashed #8a97a5;padding:9px 12px;break-inside:avoid}.cartoes b{display:block;font-size:13px}.cartoes strong{font:700 27px/1.2 Consolas,monospace;letter-spacing:5px}.cartoes span{color:var(--mut);font-size:10.5px}</style><div class="cartoes">${L.map(([m,p])=>`<div><b>${esc(MOT.cad?.[m]?.nome||'')}</b><span>Matrícula ${esc(m)}</span><br><strong>${esc(p)}</strong><br><span>PIN provisório do app do motorista. Troque no primeiro acesso e não mostre a ninguém.</span></div>`).join('')}</div>`);
 /* ===================== Material de divulgação (módulo “Divulgação”) =====================
  Tudo sai da Base ativa (só viagens VIGENTES de frentes publicadas), nunca do Planejamento:
  · Folheto da linha (A4): horários, pontos com horário previsto, mapa e QR para o portal
@@ -7742,6 +8179,7 @@ async function pubBuild(){const el=$('pubView');if(!el)return;const plan=typeof 
  else{const T=whatsTexts(lines);PUB.texts=T.map(x=>x.t);PUB.text=T.map(x=>x.t).join('\n——————————\n\n');const fmt=s=>esc(s).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/_([^_\n]+)_/g,'<i>$1</i>');
   html=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#e7ebef;font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;color:#111b21}.w{max-width:580px;margin:16px auto;padding:0 12px}.top{font-size:13px;color:#3b4a54;margin:0 0 10px}.b{background:#dcf8c6;border-radius:10px;padding:12px 14px;white-space:pre-wrap;box-shadow:0 1px 2px #0002;margin-bottom:14px}.cp{float:right;font:600 12.5px system-ui,sans-serif;background:#fff;border:1px solid #8aa7a0;border-radius:7px;padding:5px 10px;cursor:pointer;margin:-4px -6px 6px 10px;white-space:nowrap}.cp:hover{background:#075e54;color:#fff}.n{font-size:11.5px;color:#54656f;margin-top:6px;white-space:normal}</style><body><div class="w"><p class="top">${T.length} mensagem(ns) — uma por linha. Clique em <b>Copiar</b> e cole no grupo da linha.</p>${T.map((x,i)=>`<div class="b"><button class="cp" onclick="parent.postMessage({pubCopy:${i}},'*')">📋 Copiar</button>${fmt(x.t)}<div class="n">${x.t.length} caracteres</div></div>`).join('')}</div></body>`;
   info=lines.length+' mensagem(ns) · '+PUB.text.length.toLocaleString('pt-BR')+' caracteres no total'+(PUB.text.length>WA_MAX?' — passa do limite de uma mensagem do WhatsApp: copie linha a linha':'');}
+ if(MOT_PUB.test(html+PUB.text)){html='<p style="font:15px system-ui;padding:24px;color:#8f1d12">Material recusado: tem dado do app do motorista, que é interno.</p>';PUB.text='';info='Recusado: dado do motorista';}
  PUB.html=/^<p style/.test(html)?'':html;PUB.title=meta[1];$('pubInfo').textContent=info+(q===null&&['folheto','quadro','placas'].includes(kind)&&pubUrl()?' · QR indisponível (sem internet)':'');const fr=$('pubFrame');fr.className=kind==='portal'?'phone':'';fr.srcdoc=html;pubTools(true);}
 /* 2.10.6: um portal por frente num ZIP: index.html (aviso) + <frente>/index.html */
 /* ---------- 3.0 (3B): página do gestor (estática, sem JS), trava Zero-Data e pacote do portal (portal-cliente.zip) ---------- */
@@ -7803,6 +8241,8 @@ function portalPack(o=portalOpts(),ls=pubSel().map(pubLine).filter(P=>P.blocks.l
  if(split)files['index.html']=portalIndex(by);return files;}
 /* trava Zero-Data / LGPD: recusa o pacote se achar dado pessoal, chave ou ID de pasta; o runtime do passageiro tem de ser ES5 */
 /* IDs das pastas do projeto só como hash (FNV-1a do ID + do ID invertido) */
+/* 3.11.0: nada do motorista (pacote, PDM, treino, frota, cadastro) entra em material público */
+const MOT_PUB=/rota-studio-(mot|frota|pdm)|"kind"\s*:\s*"(operacao|treino)"|\bRSM1-/;
 const DRIVE_IDH=['1df7f57bcb6702d3','78961b25428e3bb9'];
 /* sintaxe e APIs que não existem em ES5 (celular antigo do passageiro) */
 const ES5_BAD=/=>|`|\blet\s|\bconst\s|\bclass\s|\.\.\.|\.includes\(|\.find\(|\.findIndex\(|Object\.assign|\.startsWith\(|\.endsWith\(|Array\.from|\.padStart\(/;
@@ -7818,6 +8258,7 @@ function portalGuard(files){const bad=[],pub=new Set([pubCfg().contact].filter(B
   /* 3.7.1: bytes de foto base64 (vistoria SST) não são texto — só o texto fora das imagens é conferido contra e-mail, chave, ID de pasta e matrícula */
   const hNoImg=h.replace(/data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=_-]+/g,'');   /* 3.10.0: inclui base64 url-safe (- e _) */
   if(!/gestor-/.test(path)&&/gestor-[0-9a-f]{12}/.test(h))add(path+' · link da página do gestor','gestor-…');
+  if(MOT_PUB.test(h))add(path+' · dado do motorista',h.match(MOT_PUB)[0]);
   if(/"tipo"\s*:\s*"(rua-bairro|alias-bairro)"/.test(h))add(path+' · aprendizado de bairro/rua','rua-bairro');
   if(/"(pax|px|addr|mat|email|by|nome)"\s*:/.test(h))add(path+' · campo de pessoa nos dados',(h.match(/"(pax|px|addr|mat|email|by|nome)"\s*:/)||[])[0]);
   for(const m of hNoImg.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g)||[])if(!pub.has(m)&&!/@(2x|3x)\./.test(m))add(path+' · e-mail',m);
@@ -8796,7 +9237,7 @@ const TAB_TIP={stops:'Paradas: endereços e pontos da rota aberta, na ordem do t
 /* 2.10.4: dica de cada botão de ação que ainda não tem uma (aplicada no painel, no painel de decisão e nas janelas) */
 const ACT_TIPS={stdImport:'Importa linhas de KML/KMZ/ZIP (My Maps) ou de planilha para a Base ativa',stdTemplate:'Baixa o modelo de planilha para importar linhas e pontos',import:'Abre arquivos: KML/KMZ/ZIP, planilha, backup ou pacote',fieldPack:'Gera o pacote do celular (app Estúdio de Rotas Campo): linhas para acompanhar e pontos para vistoriar',acompGo:'Abre o módulo Acompanhamentos: pacote do celular, importação de acompanhamentos e vistorias, tratativas e relatórios',fieldImport:'Traz os resultados das vistorias feitas no celular',catCsv:'Baixa esta lista em planilha (CSV)',catKml:'Baixa as viagens vigentes em KML (My Maps / Google Earth)',catExport:'Baixa a Base inteira (.json) para guardar ou levar para outro computador',catExportPh:'Baixa o pacote da Base com as fotos das vistorias',catDupAll:'Procura pontos cadastrados mais de uma vez e pergunta, com mapa, se unifica',catUnmerge:'Desfaz unificações de pontos e deixa escolher de novo',catSplitDirs:'Cria um ponto para cada sentido onde a IDA e a VOLTA usam o mesmo ponto',catNewPoint:'Cadastra um ponto novo ou um pedido de inclusão numa linha',catNewLine:'Cria uma linha nova em etapas',catFrente:'Cadastra uma frente de serviço (cliente) com cor, logo e grupos',catNewTrips:'Completa horário, dias, veículo e demanda das viagens novas',catTimes:'Aplica os horários do rotograma (início, fim e cada ponto) nas viagens',catTmAll:'Muda de onde vêm os horários de todas as viagens (rotograma ou sistema)',catSysTimesAll:'Traça cada viagem e grava o horário de cada ponto pela metodologia do sistema',catGeoAll:'Muda como as viagens são desenhadas: pelo roteador do sistema ou fixas no traçado do KML',catGenLinesAll:'Traça pelas ruas os itinerários que ainda não têm trajeto',catWayFromRoute:'Guarda o trajeto calculado da rota aberta no Planejamento como via validada',catFenceFromProject:'Copia as cercas da aba Cercas do Planejamento para a Base',catSaveCur:'Grava a rota aberta no Planejamento na Base (viagem nova ou nova versão)',catTraceSave:'Traça a rota aberta pelas ruas e volta para esta janela',catBuiltin:'Importa de novo as rotas vigentes Kinross que vêm embutidas no arquivo',catClear:'Apaga a Base ativa (pede confirmação; baixe o pacote antes)',snaps:'Versões automáticas guardadas neste navegador: compare e restaure',dados:'Pasta compartilhada, link do cliente, backup e versões',catPt:'Detalhes, edição e vistorias do ponto',catPtShow:'Ver no mapa',board:'Indicadores e gráficos em tela cheia (painel de decisão)',boardCsv:'Baixa os indicadores de cada viagem em planilha (CSV)',boardPrint:'Imprime o painel'};
 /* três módulos: Planejamento (montar e otimizar rotas), Base ativa (linhas e pontos em operação) e Divulgação (material para o passageiro) */
-const MODS=[['plan','Planejamento','Montar, otimizar e comparar rotas','Planejar'],['base','Base ativa','Linhas, viagens e pontos em operação; painel de decisão','Base'],['pub','Divulgação','Folhetos, quadros, placas, portal e WhatsApp para o passageiro','Divulgar'],['acomp','Acompanhamentos','Acompanhamento de linhas em campo: painel, tratativa de desvios, relatório ao cliente e configurações','Campo']];
+const MODS=[['plan','Planejamento','Montar, otimizar e comparar rotas','Planejar'],['base','Base ativa','Linhas, viagens e pontos em operação; painel de decisão','Base'],['pub','Divulgação','Folhetos, quadros, placas, portal e WhatsApp para o passageiro','Divulgar'],['acomp','Acompanhamentos','Acompanhamento de linhas em campo: painel, tratativa de desvios, relatório ao cliente e configurações','Campo'],['mot','Motorista','PDMs enviados pelo app do motorista, cadastro, PIN, frota e o pacote do app','Motorista']];
 /* 3.0.1: tudo o que o Planejamento desenha (cercas, outros veículos do atendimento, recomendação, extensão em edição) sai do mapa nos outros módulos */
 const PLAN_LAYERS=['fences','legs','idle','arrows','vias','stops','term','handles','garage','sug','pax','reco','sib','xed'];
 function renderMods(){const el=$('mods');if(!el)return;el.hidden=READONLY;el.innerHTML=MODS.filter(([k])=>modOk(k)).map(([k,l,t,sh])=>`<button class="${MOD===k?'on':''}" data-act="mod" data-m="${k}" title="${l} — ${t}" aria-label="${l}" ${MOD===k?'aria-current="page"':''}>${ic(k)}<span>${sh||l}</span></button>`).join('');renderShell();}
@@ -8862,11 +9303,11 @@ function renderRouteBar(){cenBtn();const sel=$('routeSel');const opt=(r,i)=>`<op
  const multi=!!(r&&atendOf(r)?.nveh>1),rb=sel.nextElementSibling;sel.hidden=multi;if(rb){rb.textContent=multi?'⇄ Trocar / Rotas':'⋯ Rotas';rb.title=multi?'Trocar para outra rota, nova rota, duplicar, criar volta, excluir':'Nova rota, duplicar, criar volta, excluir';}
  if(!r){m.innerHTML='';return;}const t=totals(r);
  m.innerHTML=extEdBar(r)+`<span class="chip ${r.dir==='IDA'?'ida':'volta'}">${r.dir==='IDA'?'IDA · coleta':'VOLTA · entrega'}</span>${atendOf(r)?'':`<span class="chip">${t.stops} parada(s)</span><span class="chip">${t.pax} passageiro(s)</span>`}${t.pending?`<span class="chip warn">${t.pending} pendente(s)</span>`:''}${r.start?`<span class="chip" title="Origem fixa: ${esc(r.start.name)}">🚩 ${esc(r.start.name)}</span>`:''}${r.end?`<span class="chip" title="Destino fixo: ${esc(r.end.name)}">🏁 ${esc(r.end.name)}</span>`:''}${!r.plan?.aid&&r.stops.length>1&&!r.cat?'<button class="sm edit-only" data-act="atNew" title="Diga se é IDA, VOLTA ou IDA e VOLTA, o nome, a lotação e quantos veículos — o sistema divide os passageiros">🚌 Configurar atendimento</button>':''}`+atendStrip(r)+flowHtml(r,t);}
-function renderTabs(){if(MOD==='acomp'){const np=CAT_READY?acompList().filter(acFilt).reduce((x,a)=>x+acDevs(a).filter(d=>!d.s.trat).length,0):0;$('tabs').innerHTML=ACOMP_VIEWS.map(([k,l,i])=>`<button class="${ACOMP_VIEW===k?'on':''}" data-act="acompView" data-v="${k}" title="${esc(ACOMP_TIP[k])}">${ic(i)}${l}${k==='tratativa'&&np?`<span class="n">${np}</span>`:''}</button>`).join('')+helpTabBtn();return;}if(MOD==='base'||MOD==='pub'){const V=MOD==='base'?CAT_VIEWS.filter(v=>v[0]!=='pax'||paxCan()):PUB_VIEWS,cv=MOD==='base'?CAT_VIEW:PUB_VIEW,act=MOD==='base'?'catView':'pubView';const cnt=MOD==='base'&&CAT_READY?{pontos:Object.values(CAT.points).filter(p=>p.status==='proposto').length,analise:0}:{};$('tabs').innerHTML=V.map(([k,l])=>`<button class="${cv===k?'on':''}" data-act="${act}" data-v="${k}" title="${esc(MOD==='base'?CAT_VIEW_TIP[k]||'':'')}">${ic(k)}${l}${cnt[k]?`<span class="n">${cnt[k]}</span>`:''}</button>`).join('')+helpTabBtn();return;}const r=cur();const cnt={stops:r?r.stops.length:0,fences:S.fences.filter(f=>f.on).length,base:CAT_READY?Object.values(CAT.points).filter(p=>p.status==='proposto').length:0};if(READONLY&&!['stops','export','report'].includes(TAB))TAB='stops';$('tabs').innerHTML=TABS.filter(([k])=>!READONLY||['stops','export','report'].includes(k)).map(([k,l])=>`<button class="${TAB===k?'on':''}" data-act="tab" data-t="${k}" title="${esc(TAB_TIP[k]||'')}">${ic(k)}${l}${cnt[k]?`<span class="n">${cnt[k]}</span>`:''}</button>`).join('')+helpTabBtn();}
+function renderTabs(){if(MOD==='mot'){$('tabs').innerHTML=motTabs()+helpTabBtn();return;}if(MOD==='acomp'){const np=CAT_READY?acompList().filter(acFilt).reduce((x,a)=>x+acDevs(a).filter(d=>!d.s.trat).length,0):0;$('tabs').innerHTML=ACOMP_VIEWS.map(([k,l,i])=>`<button class="${ACOMP_VIEW===k?'on':''}" data-act="acompView" data-v="${k}" title="${esc(ACOMP_TIP[k])}">${ic(i)}${l}${k==='tratativa'&&np?`<span class="n">${np}</span>`:''}</button>`).join('')+helpTabBtn();return;}if(MOD==='base'||MOD==='pub'){const V=MOD==='base'?CAT_VIEWS.filter(v=>v[0]!=='pax'||paxCan()):PUB_VIEWS,cv=MOD==='base'?CAT_VIEW:PUB_VIEW,act=MOD==='base'?'catView':'pubView';const cnt=MOD==='base'&&CAT_READY?{pontos:Object.values(CAT.points).filter(p=>p.status==='proposto').length,analise:0}:{};$('tabs').innerHTML=V.map(([k,l])=>`<button class="${cv===k?'on':''}" data-act="${act}" data-v="${k}" title="${esc(MOD==='base'?CAT_VIEW_TIP[k]||'':'')}">${ic(k)}${l}${cnt[k]?`<span class="n">${cnt[k]}</span>`:''}</button>`).join('')+helpTabBtn();return;}const r=cur();const cnt={stops:r?r.stops.length:0,fences:S.fences.filter(f=>f.on).length,base:CAT_READY?Object.values(CAT.points).filter(p=>p.status==='proposto').length:0};if(READONLY&&!['stops','export','report'].includes(TAB))TAB='stops';$('tabs').innerHTML=TABS.filter(([k])=>!READONLY||['stops','export','report'].includes(k)).map(([k,l])=>`<button class="${TAB===k?'on':''}" data-act="tab" data-t="${k}" title="${esc(TAB_TIP[k]||'')}">${ic(k)}${l}${cnt[k]?`<span class="n">${cnt[k]}</span>`:''}</button>`).join('')+helpTabBtn();}
 /* 3.3.1: listas roláveis internas (Linhas da Divulgação, Base, Campo…) mantêm a rolagem quando o painel é reescrito; troca de aba/módulo/visão começa do topo */
 let RT_KEY='';
 function scrollKeep(b){const k=[MOD,TAB,typeof CAT_VIEW!=='undefined'?CAT_VIEW:'',typeof PUB_VIEW!=='undefined'?PUB_VIEW:'',typeof ACOMP_VIEW!=='undefined'?ACOMP_VIEW:''].join('|'),same=k===RT_KEY;RT_KEY=k;if(!same)return()=>{};const sv=[];b.querySelectorAll('[class]').forEach(e=>{if(e.scrollTop||e.scrollLeft){const c=e.getAttribute('class'),all=[...b.querySelectorAll('[class]')].filter(x=>x.getAttribute('class')===c);sv.push([c,all.indexOf(e),e.scrollTop,e.scrollLeft]);}});return()=>{for(const[c,i,t,l]of sv){const e=[...b.querySelectorAll('[class]')].filter(x=>x.getAttribute('class')===c)[i];if(e){e.scrollTop=t;e.scrollLeft=l;}}};}
-function renderTab(){if(PTR_DOWN){PEND.add(renderTab);return;}const b=$('tabBody');const top=b.scrollTop,keep=scrollKeep(b);if(MOD==='acomp'){b.innerHTML=tabAcomp();b.scrollTop=top;keep();helpDecorate(b);return;}if(MOD==='base'){b.innerHTML=tabCat();b.scrollTop=top;keep();helpDecorate(b);return;}if(MOD==='pub'){b.innerHTML=tabPub();b.scrollTop=top;keep();helpDecorate(b);return;}b.innerHTML=(TAB_TIP[TAB]&&!READONLY?`<p class="viewtip">${esc(TAB_TIP[TAB])}</p>`:'')+({stops:tabStops,route:tabRoute,fences:tabFences,base:tabCat,export:tabExport,report:tabReport}[TAB]||tabStops)();b.scrollTop=top;keep();helpDecorate(b);if(typeof planPubSync==='function')planPubSync();}
+function renderTab(){if(PTR_DOWN){PEND.add(renderTab);return;}const b=$('tabBody');const top=b.scrollTop,keep=scrollKeep(b);if(MOD==='mot'){b.innerHTML=tabMot();b.scrollTop=top;keep();helpDecorate(b);return;}if(MOD==='acomp'){b.innerHTML=tabAcomp();b.scrollTop=top;keep();helpDecorate(b);return;}if(MOD==='base'){b.innerHTML=tabCat();b.scrollTop=top;keep();helpDecorate(b);return;}if(MOD==='pub'){b.innerHTML=tabPub();b.scrollTop=top;keep();helpDecorate(b);return;}b.innerHTML=(TAB_TIP[TAB]&&!READONLY?`<p class="viewtip">${esc(TAB_TIP[TAB])}</p>`:'')+({stops:tabStops,route:tabRoute,fences:tabFences,base:tabCat,export:tabExport,report:tabReport}[TAB]||tabStops)();b.scrollTop=top;keep();helpDecorate(b);if(typeof planPubSync==='function')planPubSync();}
 /* 3.0: tempo a bordo do 1º passageiro × alvo (máx. − margem) e teto; lotação × meta (effCap) */
 function rideMetric(rt){const teto=num(S.cfg.maxRideMin)||0,alvo=rideTarget();if(rt==null)return `<div class="metric ride" title="Aparece depois do traçado"><b>—</b><span>Tempo a bordo${teto?' · alvo '+alvo+' / teto '+teto:''}</span></div>`;const k=teto&&rt>teto+0.5?'bad':alvo&&rt>alvo+0.5?'warn':'ok';
  return `<div class="metric ride ${k}" title="1º passageiro a bordo: ${dur(rt)}${alvo?' · alvo '+dur(alvo):''}${teto?' · teto '+dur(teto):''}${k==='bad'?' — acima do teto. Veja 🎯 Cenários.':''}"><b>${dur(rt)}</b><span>Tempo a bordo${teto?' · alvo '+alvo+' / teto '+teto:''}</span>${teto?`<div class="idxbar tgt"><i style="width:${clamp(rt/teto*100,0,100)}%"></i>${alvo?`<em style="left:${clamp(alvo/teto*100,0,100)}%"></em>`:''}</div>`:''}</div>`;}
@@ -8935,7 +9376,7 @@ function tabRoute(){const r=cur();const c=S.cfg,g=S.garage;let h='';
 function tabFences(){const r=cur();const affected=r?.calc?(r.calc.legs||[]).filter(l=>l.fence?.length).length:0;return `<div class="note info">Cercas são áreas onde o trajeto <b>não pode passar</b> (vielas, ruas estreitas, pontes fracas, ruas sem saída). O roteador Valhalla calcula desviando delas. A cerca nova vale <b>só para a rota aberta</b>; em “Rota” dá para fazer valer em todas (aí todas as rotas ficam Desatualizadas). As cercas da Base valem sempre para todas. Marque <b>🚶 caminhada</b> para áreas que o passageiro não deve atravessar a pé (ex.: rodovia fora da passarela) — o cálculo da caminhada passa a contornar.</div>
  <div class="actions edit-only"><button class="primary" data-act="fenceDraw">⛔ Desenhar área</button><button data-act="fenceBlock">⛔ Bloquear trecho de rua</button></div><p class="muted small edit-only">Atalho: botão direito em cima da viela → “Bloquear a via neste ponto”. Bloqueie no meio do quarteirão para não fechar as esquinas.</p>
  ${affected?`<div class="note bad">${affected} trecho(s) da rota atual passam por cerca (calculados por outro meio). Recalcule ou ajuste.</div>`:''}
- <div class="sec"><h3>Cercas (${S.fences.length})</h3>${S.fences.map(f=>`<div class="fence"><input type="checkbox" data-act="fenceToggle" data-id="${f.id}" ${f.on?'checked':''} title="Ativa"><input type="text" data-fence="${f.id}" value="${esc(f.name)}"><select data-ftarget="${f.id}" title="Vale para" style="max-width:96px;padding:3px 4px;font-size:11.5px"><option value="bus" ${fenceTarget(f)==='bus'?'selected':''}>🚌 ônibus</option><option value="walk" ${fenceTarget(f)==='walk'?'selected':''}>🚶 caminhada</option><option value="both" ${fenceTarget(f)==='both'?'selected':''}>ambos</option></select><select data-froute="${f.id}" title="Rota em que a cerca vale" aria-label="Rota em que a cerca vale" style="max-width:110px;padding:3px 4px;font-size:11.5px"><option value="">todas as rotas</option>${[...new Set([...(f.routes||[]),...(r?[r.id]:[])])].map(id=>{const x=S.routes.find(q=>q.id===id);return `<option value="${esc(id)}" ${f.routes?.includes(id)?'selected':''}>só ${x?esc(x.name||'rota')+(x===r?' (aberta)':''):'rota excluída'}</option>`;}).join('')}</select><span class="row" style="flex-wrap:nowrap"><button class="sm" data-act="fenceZoom" data-id="${f.id}" title="Ver no mapa">⌖</button><button class="sm danger edit-only" data-act="fenceDel" data-id="${f.id}" title="Excluir">✕</button></span></div>`).join('')||'<p class="muted small">Nenhuma cerca ainda.</p>'}</div>
+ <div class="sec"><h3>Cercas (${S.fences.length})</h3>${S.fences.map(f=>`<div class="fence"><input type="checkbox" data-act="fenceToggle" data-id="${f.id}" ${f.on?'checked':''} title="Ativa"><input type="text" data-fence="${f.id}" value="${esc(f.name)}"><select data-ftarget="${f.id}" title="Vale para" style="max-width:96px;padding:3px 4px;font-size:11.5px"><option value="bus" ${fenceTarget(f)==='bus'?'selected':''}>🚌 ônibus</option><option value="walk" ${fenceTarget(f)==='walk'?'selected':''}>🚶 caminhada</option><option value="both" ${fenceTarget(f)==='both'?'selected':''}>ambos</option></select><select data-froute="${f.id}" title="Rota em que a cerca vale" aria-label="Rota em que a cerca vale" style="max-width:110px;padding:3px 4px;font-size:11.5px"><option value="">todas as rotas</option>${[...new Set([...(f.routes||[]),...(r?[r.id]:[])])].map(id=>{const x=S.routes.find(q=>q.id===id);return `<option value="${esc(id)}" ${f.routes?.includes(id)?'selected':''}>só ${x?esc(x.name||'rota')+(x===r?' (aberta)':''):'rota excluída'}</option>`;}).join('')}</select><span class="row" style="flex-wrap:nowrap"><button class="sm" data-act="fenceZoom" data-id="${f.id}" title="Ver no mapa">⌖</button><button class="sm danger edit-only" data-act="fenceDel" data-id="${f.id}" title="Excluir">✕</button></span>${motCercaBtn(f)}</div>`).join('')||'<p class="muted small">Nenhuma cerca ainda.</p>'}</div>
  <div class="row"><button class="sm" data-act="fenceExport" ${S.fences.length?'':'disabled'}>Exportar cercas (KML)</button><button class="sm edit-only" data-act="import">Importar cercas (KML de polígonos)</button></div>`;}
 /* ---------- aba Base ---------- */
 let BASE_FILTER='',BASE_CLIENT='';
@@ -9232,7 +9673,7 @@ const PAIR_ACT={pairPush:()=>{const r=cur(),b=pairOf(r);if(b)pairDlg(r,b,false);
 /* ===================== Central de dúvidas: o manual (um artigo por função) =====================
  m = módulo (geral, plan, base, pub) · t = título · k = palavras de busca · at = onde o “?” aparece
  (tab:aba, view:visão da Base, kind:material, h:título de seção, dlg:título de janela) · go = ir para a tela · b = texto. */
-const HELP_MOD={geral:'Geral',plan:'Planejamento',base:'Base ativa',pub:'Divulgação'};
+const HELP_MOD={geral:'Geral',plan:'Planejamento',base:'Base ativa',pub:'Divulgação',mot:'Motorista'};
 const HELP=[
 /* ---------------- Geral ---------------- */
 {id:'g-inicio',m:'geral',t:'Primeiros passos',k:'comecar inicio tutorial como usar fluxo modulos novo',at:['h:fluxo sugerido'],b:`
@@ -9366,7 +9807,8 @@ const HELP=[
 <li>Na Central de dúvidas, escreva a pergunta e clique em <b>Perguntar ao assistente</b>.</li></ol>
 <p><b>O que é enviado:</b> só a pergunta, o nome da tela em que você está e este manual. Nenhum dado de rotas, pontos ou passageiros. A chave fica só neste navegador.</p>
 <p class="small">Se a rede da empresa bloquear api.anthropic.com, o assistente avisa e a busca continua funcionando.</p>`},
-{id:'g-campo',m:'geral',t:'Vistoria no celular (Estúdio de Rotas Campo)',k:'campo celular vistoria pacote fotos gps checklist importar resultado',at:['dlg:pacote para vistoria no celular','dlg:vistorias do celular','h:base ativa e vistoria em campo'],go:{mod:'base',view:'pontos'},b:`
+{id:'g-campo',m:'geral',t:'Vistoria no celular (Estúdio de Rotas Campo)',k:'campo celular vistoria pacote fotos gps checklist importar resultado voz falar guia audio volume',at:['dlg:pacote para vistoria no celular','dlg:vistorias do celular','h:base ativa e vistoria em campo'],go:{mod:'base',view:'pontos'},b:`
+<p><b>Guia por voz (app 2.15)</b>: no acompanhamento, o app pode falar a próxima parada, a manobra e quando o ônibus sai do traçado. Vem <b>desligado</b>. Ligue no botão 🔇 do acompanhamento ou na tela <b>Voz</b>, e toque em <b>Ouvir a frase de teste</b> antes de sair. Se o celular não tiver voz em português, o app avisa e continua funcionando sem falar.</p>
 <p><b>Avaliador no relatório (3.7 / app 2.14.1)</b>: quando o nome não foi preenchido ou é igual à matrícula, o relatório mostra só “mat. 120213” (nunca “120213 (mat. 120213)”), e a matrícula não é mais gravada no lugar do nome.</p>
 <p><b>Corrigir uma vistoria de segurança já enviada</b> (app 2.12): abra o ponto e toque em vistoriar. O formulário já vem com os dados da última vistoria, mesmo que tenha sido feita em outro celular ou no computador. As fotos dela continuam valendo: mude só o que precisa, acrescente só a foto que faltava e salve. A nova versão (v2, v3…) substitui a anterior, e o histórico fica no relatório.</p>
 <p><b>Campo → Segurança (3.0.2)</b>: escolha a <b>linha</b> (cada uma aparece uma vez), depois o <b>sentido</b> (IDA/VOLTA) e, se o sentido tiver mais de um horário, o <b>horário</b>. Os chips filtram uma situação de cada vez: <b>Todos</b>, <b>Pendentes</b> (só os pontos sem vistoria), Adequado, Uso Condicionado, Não Recomendado e Não Avaliado. Ao gerar o relatório, o Estúdio busca as fotos de novo (deste computador, da pasta do projeto ou do Drive pelo script); se alguma foto registrada não carregar, ele avisa com os códigos dos pontos em vez de sair “Sem foto” calado.</p>
@@ -9877,6 +10319,29 @@ const HELP=[
 <ul><li>O horário de cada ponto vale quando a viagem tem o mesmo número de pontos do rotograma; senão os do meio saem entre o início e o fim, pelo tempo de cada trecho.</li>
 <li>Trecho travado (campo ou manual) na janela da viagem vale mais que o rotograma: veja “Horários dos pontos no material”.</li>
 <li>Viagem em “⚙ Horários do sistema” (Traçados) não recebe os horários dos pontos do rotograma.</li></ul>`},
+/* ---------------- Motorista (3.11.0) ---------------- */
+{id:'m-frota',m:'mot',t:'Motoristas & Frota: cadastro, PIN, veículos e pacote do app',k:'motorista frota pin cadastro matricula aparelho veiculo prefixo hodometro alerta pacote codigo rsm1 qr liberar linha planilha desbloquear',at:['h:motoristas','h:frota','h:app do motorista','h:linhas liberadas','h:cercas levadas ao motorista','h:dicas de ponto'],go:{mod:'mot',view:'frota'},b:`
+<p>A aba <b>Motorista</b> só aparece para quem entrou com o Google e tem a permissão <b>mot</b> (Configurações → Equipe). O cadastro de motoristas e os PINs são só do <b>administrador</b>.</p>
+<ol><li><b>Ligue</b> o app do motorista nesta unidade e marque as <b>linhas liberadas</b>: pela frente inteira ou linha por linha. Escolha o tipo de linha que sai no PDM (Urbana, Fretamento ou Especial).</li>
+<li>Cadastre os <b>veículos</b> (prefixo, lugares e hodômetro).</li>
+<li>Cadastre os <b>motoristas</b>, um a um ou por planilha com Matrícula, Nome e Frente. Marque quem está sem PIN e clique em <b>🔑 Gerar PIN dos marcados</b>. O PIN provisório aparece <b>uma vez só</b>: imprima a folha e entregue em mãos. No primeiro acesso o app pede a troca.</li>
+<li>Clique em <b>Gerar pacote</b>. Ele leva linhas, horários, pontos, cercas, dicas e veículos. Não leva nome, matrícula nem telefone: se achar um dado desses num texto da Base, o Estúdio <b>recusa</b> o pacote e diz onde está.</li>
+<li>Passe ao motorista o <b>código da unidade</b> (RSM1) ou o QR. Ele só tem o endereço do servidor, sem segredo.</li></ol>
+<ul><li><b>PIN errado várias vezes</b> trava a matrícula: use <b>Desbloquear</b>. Bloquear, inativar ou gerar outro PIN derruba os aparelhos na hora.</li>
+<li><b>Alertas da frota</b>: cada item “Não satisfatório” do checklist abre um alerta no veículo. O mesmo item repetido não abre outro. Clique em <b>Tratar</b> e escreva o que foi feito.</li>
+<li><b>Hodômetro a validar</b>: leitura menor que a anterior ou com salto grande não entra sozinha. Confira e clique em Validar.</li>
+<li><b>Cercas</b>: em Planejamento → Cercas, <b>🚌 Levar ao motorista</b> copia a cerca. Mudou a cerca lá? Leve de novo.</li>
+<li>Depois de mudar linha, horário, ponto, cerca, dica ou veículo, <b>gere o pacote de novo</b>.</li></ul>`},
+{id:'m-pdm',m:'mot',t:'PDM Digital: conferir, corrigir e imprimir',k:'pdm digital viagem motorista hodometro gps km divergencia checklist satisfatorio inspecionado integridade selo sha correcao consolidado imprimir pdf treino',at:[],go:{mod:'mot',view:'pdm'},b:`
+<p>Cada viagem feita no app do motorista chega aqui sozinha e vira um <b>PDM Digital</b>. Filtre por data, motorista, linha, veículo e situação.</p>
+<ul><li><b>Hodômetro × GPS</b>: <b>Ok</b> até 1,5 km ou 3% de diferença; <b>Atenção</b> até 3 km ou 8%; <b>Conferir</b> acima disso. <b>Não comparável</b> quando o GPS cobriu menos de 95% do tempo ou falta uma leitura: nesse caso não se acusa divergência.</li>
+<li><b>Checklist</b>: <b>S</b> satisfatório, <b>N</b> não satisfatório (com observação e foto) e <b>X</b> não inspecionado. São os 10 itens do impresso, em dois grupos.</li>
+<li><b>Integridade</b>: ao abrir, o Estúdio recalcula o SHA-256 do original e pede ao servidor que confira o selo. O selo prova que o registro não mudou desde que chegou. Não prova quem estava com o aparelho nem a hora do relógio dele.</li>
+<li><b>Correção</b>: o original <b>nunca muda</b>. Registre o valor certo e o motivo; a correção fica ao lado, com o seu nome e a data, e sai no PDF.</li>
+<li><b>Imprimir</b>: o <b>individual</b> sai de dentro do PDM; o <b>consolidado do dia</b>, por motorista ou por frente, sai do botão ao lado da data.</li>
+<li><b>Treino</b> não vira PDM, não entra em KM nem em indicador.</li></ul>
+<p class="small">O PDM tem nome e matrícula: é documento interno. O Estúdio não deixa publicar um PDM no portal, no Folheto nem no Dossiê.</p>
+<p class="small"><b>Telemetria Real × Cadastro</b> e <b>Calibrador Estatístico</b> chegam na Onda 3.</p>`},
 ];
 
 /* ===================== Central de dúvidas =====================
@@ -9903,6 +10368,7 @@ function helpFor(kind,text){const k=hKey(text);if(!k)return null;let best=null,b
 const helpById=id=>HELP.find(a=>a.id===id)||null;
 function helpCurId(){if(MOD==='base'){if(typeof BOARD_ON!=='undefined'&&BOARD_ON)return 'b-painel';return(helpFor('view',CAT_VIEW)||helpById('b-visao')).id;}
  if(MOD==='pub'){if(PUB_VIEW==='marca')return 'd-marca';return(helpFor('kind',PUB.kind)||helpById('d-visao')).id;}
+ if(MOD==='mot')return MOT.aba==='frota'?'m-frota':'m-pdm';
  return(helpFor('tab',TAB)||helpById('p-importar')).id;}
 function helpWhere(){if(MOD==='base')return 'Base ativa → '+((typeof BOARD_ON!=='undefined'&&BOARD_ON)?'Painel':(CAT_VIEWS.find(v=>v[0]===CAT_VIEW)?.[1]||CAT_VIEW));if(MOD==='pub')return 'Divulgação → '+(PUB_VIEW==='marca'?'Marca e contato':(PUB_KINDS.find(k=>k[0]===PUB.kind)?.[1]||PUB.kind));return 'Planejamento → aba '+(TABS.find(t=>t[0]===TAB)?.[1]||TAB);}
 const helpTabBtn=()=>`<button class="hq tabq" data-act="helpCtx" data-h="cur" title="Como usar esta tela" aria-label="Ajuda desta tela">?</button>`;
@@ -9919,7 +10385,7 @@ function helpWelcome(){dialog('Estúdio de Rotas '+APP_VERSION.replace(/^(\d+)\.
 const HELP_ST={id:null,q:'',view:'home',back:null,chat:[]};
 function helpOpen(id){const d=$('helpDrawer');if(!d)return;HELP_ST.back=HELP_ST.id||HELP_ST.q?{id:HELP_ST.id,q:HELP_ST.q,view:HELP_ST.view}:null;HELP_ST.id=id||null;HELP_ST.view=id?'art':(HELP_ST.q?'search':'home');d.hidden=false;document.body.classList.add('helpon');helpRender();if(!id)setTimeout(()=>$('helpQ')?.focus(),40);}
 function helpClose(){const d=$('helpDrawer');if(d)d.hidden=true;document.body.classList.remove('helpon');}
-function helpGo(a){const g=a?.go;if(!g)return;if(g.mod&&g.mod!==MOD)setMod(g.mod);if(g.tab)setTab(g.tab);if(g.view){if(MOD==='base'){if(BOARD_ON){BOARD_ON=false;renderBoard();}CAT_VIEW=g.view;}else if(MOD==='pub')PUB_VIEW=g.view;renderTabs();renderTab();}if(g.kind){PUB_VIEW='material';PUB.kind=g.kind;renderTabs();renderTab();pubRender();}if(g.act&&ACT[g.act]){if(g.act!=='board'||!BOARD_ON)ACT[g.act]();}if(innerWidth<900)helpClose();}
+function helpGo(a){const g=a?.go;if(!g)return;if(g.mod&&g.mod!==MOD)setMod(g.mod);if(g.tab)setTab(g.tab);if(g.view){if(MOD==='base'){if(BOARD_ON){BOARD_ON=false;renderBoard();}CAT_VIEW=g.view;}else if(MOD==='pub')PUB_VIEW=g.view;else if(MOD==='mot')MOT.aba=g.view;renderTabs();renderTab();}if(g.kind){PUB_VIEW='material';PUB.kind=g.kind;renderTabs();renderTab();pubRender();}if(g.act&&ACT[g.act]){if(g.act!=='board'||!BOARD_ON)ACT[g.act]();}if(innerWidth<900)helpClose();}
 function helpRel(a){const mine=new Set(hToks(a.k));return HELP.filter(x=>x!==a).map(x=>({x,s:hToks(x.k).filter(w=>mine.has(w)).length+(x.m===a.m?0.5:0)})).filter(o=>o.s>=1.5).sort((p,q)=>q.s-p.s).slice(0,4).map(o=>o.x);}
 const helpItem=(a,sn)=>`<button class="hd-res" data-act="helpArt" data-h="${a.id}"><span class="chip">${HELP_MOD[a.m]}</span><b>${esc(a.t)}</b>${sn?`<small>${esc(sn)}</small>`:''}</button>`;
 function helpRender(){const el=$('helpBody');if(!el)return;const q=HELP_ST.q.trim();const inp=$('helpQ');if(inp&&document.activeElement!==inp)inp.value=HELP_ST.q;
@@ -9928,7 +10394,7 @@ function helpRender(){const el=$('helpBody');if(!el)return;const q=HELP_ST.q.tri
  if(q){const res=helpSearch(q);el.innerHTML=`<p class="hd-sub">${res.length?'No manual':'Nada encontrado no manual para “'+esc(q)+'”. Tente outras palavras (ex.: “volta”, “placa”, “backup”).'}</p>${res.map(r=>helpItem(r.a,helpSnippet(r.plain,r.toks))).join('')}${aiKey()?`<button class="hd-res ai" data-act="helpAsk" data-q="${esc(q)}"><b>💬 Perguntar ao assistente</b><small>“${esc(q)}”</small></button>`:''}`;helpAiBox();return;}
  const here=HELP.filter(a=>a.id===helpCurId()||(a.m===MOD&&(a.at||[]).some(c=>c==='tab:'+TAB||c==='view:'+(MOD==='base'?CAT_VIEW:PUB_VIEW)||c==='kind:'+PUB.kind)));const cur=helpById(helpCurId());const list=[...new Set([cur,...here].filter(Boolean))].slice(0,4);
  el.innerHTML=`<h3 class="hd-sub">Nesta tela · ${esc(helpWhere())}</h3>${list.map(a=>helpItem(a)).join('')}${helpItem(helpById('g-inicio'))}
- ${['geral','plan','base','pub'].map(m=>`<details class="hd-grp" ${m===MOD?'open':''}><summary>${HELP_MOD[m]} <span class="muted small">${HELP.filter(a=>a.m===m).length}</span></summary>${HELP.filter(a=>a.m===m).map(a=>`<a href="#" class="hd-link" data-act="helpArt" data-h="${a.id}">${esc(a.t)}</a>`).join('')}</details>`).join('')}
+ ${['geral','plan','base','pub',...(motCan()?['mot']:[])].map(m=>`<details class="hd-grp" ${m===MOD?'open':''}><summary>${HELP_MOD[m]} <span class="muted small">${HELP.filter(a=>a.m===m).length}</span></summary>${HELP.filter(a=>a.m===m).map(a=>`<a href="#" class="hd-link" data-act="helpArt" data-h="${a.id}">${esc(a.t)}</a>`).join('')}</details>`).join('')}
  <p class="muted small" style="margin-top:12px">Dica: o botão <b>?</b> ao lado dos títulos explica cada função ali mesmo.</p>`;helpAiBox();}
 function helpAiBox(){const el=$('helpAi');if(!el)return;if(!aiKey()){el.innerHTML=`<p class="small muted" style="margin:0">💬 Quer perguntar com suas palavras? <a href="#" data-act="providers">Configure o assistente (IA) em ⚙ Serviços</a> — opcional; a busca acima funciona sem ele.</p>`;return;}
  if(el.querySelector('#helpAiQ'))return;el.innerHTML=`<label class="field" style="margin:0"><span>💬 Pergunte ao assistente com suas palavras</span><textarea id="helpAiQ" rows="2" placeholder="ex.: como faço para a linha pontual sumir do portal depois do evento?"></textarea></label><div class="row" style="justify-content:space-between;margin-top:6px"><span class="muted tiny">Vai só a pergunta, a tela atual e o manual — nenhum dado.</span><button class="primary sm" data-act="helpAsk">Perguntar</button></div>`;
@@ -10280,8 +10746,8 @@ const LIVE={on:false,ver:0,base:null,busy:false,again:false,err:'',at:'',by:'',o
 const GAS_LS='rota-studio-gas',UNITS_LS='rota-studio-units',GCLIENT_LS='rota-studio-gclient',UNIT_LS='rota-studio-unit';
 /* só vale link de Apps Script de verdade (https://script.google.com/…/s/<id>/exec): link adulterado não leva o login nem os dados para outro lugar */
 function gasNorm(u){try{const x=new URL(String(u||'').trim());return x.protocol==='https:'&&x.hostname==='script.google.com'&&/^\/(a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/.test(x.pathname)?x.origin+x.pathname:'';}catch{return '';}}
-/* link /exec colado direto ou dentro do código de conexão do celular (RSC2-… ou RSC1|url|chave): só a URL é usada, a chave nunca */
-function gasFromText(t){t=String(t||'').trim();const m=/^RSC([12])[-|]([\s\S]+)$/.exec(t);if(m){let s=m[2].replace(/\s+/g,'');if(m[1]==='2'){try{s=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));}catch{return '';}}t=s.split('|')[0];}return gasNorm(t);}
+/* link /exec colado direto ou dentro do código de conexão do celular (RSC2-… ou RSC1|url|chave) ou do motorista (RSM1-…, só o link): só a URL é usada, a chave nunca */
+function gasFromText(t){t=String(t||'').trim();const m=/^RS(C1|C2|M1)[-|]([\s\S]+)$/.exec(t);if(m){let s=m[2].replace(/\s+/g,'');if(m[1]!=='C1'){try{s=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));}catch{return '';}}t=s.split('|')[0];}return gasNorm(t);}
 const gclientOk=s=>/^[\w-]+\.apps\.googleusercontent\.com$/.test(String(s||''));
 const unitOf=u=>Object.values(lsGet(UNITS_LS,{})||{}).find(x=>x&&gasNorm(x.gas)===u)||null;
 const gasShort=u=>{const m=/\/s\/([\w-]+)\/exec$/.exec(u||'');return m?'…/s/'+m[1].slice(0,6)+'…'+m[1].slice(-6)+'/exec':u||'';};
@@ -10316,7 +10782,7 @@ async function gasUrlSet(t,gc){const u=String(t||'').trim()?gasFromText(t):'';
 /* este navegador tinha dados de outra unidade: versão automática e começa limpo — a base desta unidade vem do servidor (nada da outra é enviado) */
 async function unitTroca(){if(hasWork())await snapTake('antes de trocar de unidade',true).catch(()=>{});
  await IDB.del('liveBase');Object.assign(LIVE,{base:null,ver:0,rev:{},cens:[],fmt:1});CEN=null;
- INTEL={kind:'estudio-rotas-inteligencia',formato:1,fatos:[]};intelIdx();IDB.set('intel',INTEL).catch(()=>{});if(typeof paxClear==='function')paxClear();
+ INTEL={kind:'estudio-rotas-inteligencia',formato:1,fatos:[]};intelIdx();IDB.set('intel',INTEL).catch(()=>{});if(typeof paxClear==='function')paxClear();motClear();
  liveApply({s:{},b:[],c:emptyCat()});lsSet(UNIT_LS,unitTag());}
 /* bloco “🏢 Unidade / Servidor” (tela de entrada e Ajustes → Dados); p = prefixo dos ids */
 function unitBoxHtml(p,open){const o=gasOverride(),u=gasUrlDefault(),nm=o?.nome||unitOf(u)?.nome||'',S_='display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:14px system-ui,sans-serif';
@@ -10392,7 +10858,7 @@ function deq(a,b){if(a===b)return true;if(a==null||b==null||typeof a!=='object'|
  const ka=Object.keys(a).filter(k=>a[k]!==undefined),kb=Object.keys(b).filter(k=>b[k]!==undefined);if(ka.length!==kb.length)return false;for(const k of ka)if(!deq(a[k],b[k]))return false;return true;}
 const isMap=x=>x&&typeof x==='object'&&!Array.isArray(x);
 /* listas em que cada item tem id: juntam item a item (as outras listas — paradas de uma rota, traçados — valem inteiras) */
-const LIVE_IDS=new Set(['s.routes','s.fences','s.places','b']);
+const LIVE_IDS=new Set(['s.routes','s.fences','s.places','b','c.mot.cercas']),LIVE_IDS_MOT=/^(frota\.f\.[^.]+\.alertas|mes\.d\.[^.]+\.corr)$/;   /* 3.11.0: partes do motorista (motMuda) */
 const logKey=e=>[e.at,e.by,e.act,e.kind,e.id,e.note].join('|');
 /* versões em ordem de criação e com número crescente sem repetir (a mais nova das duas criadas juntas ganha o número seguinte) */
 function verOrd(L){const o=L.map((v,i)=>({v,i})).sort((a,b)=>String(a.v.at||'').localeCompare(String(b.v.at||''))||a.i-b.i).map(x=>x.v);let n=0;return o.map(v=>{const k=+v.n>n?+v.n:n+1;n=k;return k===v.n?v:{...v,n:k};});}
@@ -10409,7 +10875,7 @@ function m3(b,m,t,p,cf){if(deq(m,t))return m;if(deq(m,b))return t;if(deq(t,b))re
    else if(ht){if(hb&&deq(t[k],bb[k]))continue;o[k]=t[k];}}                           /* eu apaguei: se eles não mexeram, some */
   return o;}
  const VS=/^c\.routes\.[^.]+\.versions$/.test(p);   /* 3.10.0: duas pessoas criando versões da mesma viagem ao mesmo tempo — ficam as duas (antes a última a gravar apagava a outra) */
- if((LIVE_IDS.has(p)||p.startsWith('c.lineRevs.')||VS)&&Array.isArray(m)&&Array.isArray(t)&&[...m,...t].every(x=>x&&x.id!=null)){const ix=a=>new Map((Array.isArray(a)?a:[]).filter(x=>x&&x.id!=null).map(x=>[x.id,x])),B=ix(b),M=ix(m),o=[];
+ if((LIVE_IDS.has(p)||p.startsWith('c.lineRevs.')||LIVE_IDS_MOT.test(p)||VS)&&Array.isArray(m)&&Array.isArray(t)&&[...m,...t].every(x=>x&&x.id!=null)){const ix=a=>new Map((Array.isArray(a)?a:[]).filter(x=>x&&x.id!=null).map(x=>[x.id,x])),B=ix(b),M=ix(m),o=[];
   for(const x of t){if(M.has(x.id))o.push(m3(B.get(x.id),M.get(x.id),x,p+'['+x.id+']',cf));else if(!(B.has(x.id)&&deq(x,B.get(x.id))))o.push(x);}
   for(const x of m)if(!t.some(y=>y.id===x.id)&&!(B.has(x.id)&&deq(x,B.get(x.id))))o.push(x);
   return VS?verOrd(o):o;}
@@ -10441,7 +10907,7 @@ const liveDirty=()=>!!LIVE.base&&!deq(liveDoc(),LIVE.base);
 const liveWaitUI=()=>RECALC.size>0||CALCULATING.size>0||!!MOTOR.job||!!document.querySelector('dialog[open]')||(typeof PTR_DOWN!=='undefined'&&PTR_DOWN)||(typeof MODE!=='undefined'&&MODE.type&&MODE.type!=='idle');
 /* busca a versão do servidor; se este computador também mudou, junta */
 async function livePull(force){if(!liveUrl())return false;
- if(!force||LIVE.fmt===2){const v=await liveGet('base=versao&'+presQ());if(!v?.ok)throw new Error(v?.erro||'o script não respondeu');if(v.min&&verLt(APP_VERSION,v.min)){liveOld(v.min);return false;}livePres(v);liveFmt(v);paxSeen(v);
+ if(!force||LIVE.fmt===2){const v=await liveGet('base=versao&'+presQ());if(!v?.ok)throw new Error(v?.erro||'o script não respondeu');if(v.min&&verLt(APP_VERSION,v.min)){liveOld(v.min);return false;}livePres(v);liveFmt(v);motSeen(v.mot);paxSeen(v);
   if(LIVE.fmt===2)return livePull2(v);if(!force&&v.ver<=LIVE.ver){LIVE.err='';renderSyncPill();return false;}}
  const j=await liveGet('base=ler');if(j?.migrada){liveFmt({fmt:2});return livePull(true);}if(!j?.ok)throw new Error(j?.erro||'o script não respondeu (atualize o script: 💾 Dados → ⬇ Script do link)');
  if(j.vazio){LIVE.ver=0;if(!LIVE.base)LIVE.base={s:{},b:[],c:null};return true;}   /* servidor sem base: este computador envia a sua */
@@ -10470,7 +10936,7 @@ async function liveSave(now){if(!liveUrl()||!LIVE.on||(syncLocked()&&!SY.busy))r
  finally{LIVE.busy=false;if(!LIVE.err)SYNC_HEALTH.saveFail=0;renderSyncPill();if(wrote){noteBackup();if(!pubCfg().noAuto)syncPubLater();campoLater();}if(LIVE.again){LIVE.again=false;liveLater();}}
  return wrote;}
 const liveLater=debounce(()=>{if(!liveWaitUI())liveSave();else setTimeout(liveLater,4000);},2500);
-async function liveTick(){if(LIVE.old||!LIVE.on||LIVE.busy||liveWaitUI()||syncLocked())return;if(document.hidden){campoCaixa();return;}
+async function liveTick(){if(LIVE.old||!LIVE.on||LIVE.busy||liveWaitUI()||syncLocked())return;if(document.hidden){campoCaixa();motTick();return;}
  try{if(liveDirty()){await liveSave();livePing();}else await livePull(false);campoCaixa();}catch(e){LIVE.err=e.message;renderSyncPill();}}
 async function liveStart(){if(!liveUrl()||LIVE.on||LIVE.old)return;LIVE.on=true;srvKeys();syncEval();try{const k=await IDB.get('caixaDone');if(Array.isArray(k))CAIXA_DONE=k;}catch{}
  if(lsGet(UNIT_LS,'')!==unitTag())await unitTroca();   /* 3.8.0: os dados deste navegador são de outra unidade */
@@ -10641,15 +11107,15 @@ function googleClientId(){return[unitOf(gasUrlDefault())?.gclient,lsGet(GCLIENT_
 const jwtName=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).name||'';}catch{return '';}};
 const jwtExp=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;}catch{return Date.now()+50*60e3;}};
 const can=k=>!AUTH.perm||!!AUTH.perm[k];
-const modOk=m=>!AUTH.perm||(m==='plan'?can('plan'):m==='base'?can('base'):m==='pub'?can('pub'):m==='acomp'?can('acomp')||can('sst'):true);
+const modOk=m=>m==='mot'?motCan():!AUTH.perm||(m==='plan'?can('plan'):m==='base'?can('base'):m==='pub'?can('pub'):m==='acomp'?can('acomp')||can('sst'):true);   /* Motorista: sem login não aparece */
 async function gisReady(){await loadScript('https://accounts.google.com/gsi/client');if(!gisReady.ok){google.accounts.id.initialize({client_id:googleClientId(),callback:r=>gisReady.cb?.(r.credential),auto_select:true,cancel_on_tap_outside:false});gisReady.ok=true;}}
 async function authLogin(tok){const j=await srvCall(liveUrl(),{method:'POST',body:JSON.stringify({g:tok,acao:'auth',app:APP_VERSION})},6e4);if(!j?.ok)throw new Error(j?.erro||'login recusado');
  if(!j.nome||String(j.nome).trim().toLowerCase()===String(j.email).toLowerCase())j.nome=jwtName(tok)||j.nome;
- Object.assign(AUTH,{g:tok,email:j.email,nome:j.nome,perfil:j.perfil,perm:j.perm,exp:jwtExp(tok),u:unitTag()});if(!paxCan())paxClear();try{sessionStorage.setItem('rs-auth',JSON.stringify(AUTH));}catch{}
+ Object.assign(AUTH,{g:tok,email:j.email,nome:j.nome,perfil:j.perfil,perm:j.perm,exp:jwtExp(tok),u:unitTag()});if(!paxCan())paxClear();if(!motCan())motClear();try{sessionStorage.setItem('rs-auth',JSON.stringify(AUTH));}catch{}
  lsSet(identLs(),{nome:j.nome,email:j.email,mat:j.mat||'',ok:true,google:true});lsSet(USER_LS,j.nome);permApply();srvKeys();if(syncLocked())setTimeout(()=>syncResync(false),300);/* 3.10.0: entrou de novo → lê o servidor e só então destrava */return j;}
 /* 2.18.4 — chave Geoapify da equipe: o script só entrega a quem entrou com o Google e tem o Planejamento; fica só na memória desta aba */
 async function srvKeys(){if(!AUTH.g||!can('plan')||!liveUrl()){SRV_KEYS={};return;}try{const j=await liveGet('base=chaves');SRV_KEYS=j?.ok&&j.geoapify?{geoapify:String(j.geoapify)}:{};}catch{}}
-function authOut(){SRV_KEYS={};GEO_COTAS.provs={};GEO_COTAS.at=0;GEO_COTAS.admin=false;GEO_ATIVO.id='';paxClear();Object.assign(AUTH,{g:'',email:'',nome:'',perfil:'',perm:null,exp:0,u:''});try{sessionStorage.removeItem('rs-auth');window.google?.accounts?.id?.disableAutoSelect?.();}catch{}}
+function authOut(){SRV_KEYS={};GEO_COTAS.provs={};GEO_COTAS.at=0;GEO_COTAS.admin=false;GEO_ATIVO.id='';paxClear();motClear();Object.assign(AUTH,{g:'',email:'',nome:'',perfil:'',perm:null,exp:0,u:''});try{sessionStorage.removeItem('rs-auth');window.google?.accounts?.id?.disableAutoSelect?.();}catch{}}
 /* login vencido ou negado pelo script: pede de novo (uma vez) */
 function authSeen(j){if(j?.auth&&!j.pedido&&(AUTH.g||DIST)&&!IDENT_WAIT){authOut();identGate(j.erro||'Entre com o Google de novo.');}return j;}
 /* o Google entrega outro token antes de vencer, sem perguntar, para quem já aceitou */
@@ -10673,7 +11139,7 @@ async function compRun(ver){const j=await livePost({acao:'compactar',aplicar:tru
  if(j?.ok&&!j.nada){toast('✓ Base compactada: '+Math.round(j.rel.antes/1024)+' → '+Math.round(j.rel.depois/1024)+' KB. Cópia selada: base/backups/'+j.backup,'ok',14000);await livePull(true).catch(()=>{});}else if(j?.nada)toast('A base já estava compactada.','ok');else toast('Não compactou: '+(j?.erro||'erro'),'bad',9000);}
 /* ---------- 👥 usuários e permissões (só ADMIN) ---------- */
 let USR=null,RECON=null;
-const PERM_TXT={plan:'Planejamento',base:'Base ativa',pub:'Divulgação',acomp:'Acompanhamentos (consulta e tratativa)',sst:'Vistorias de segurança (Estúdio)','campo-acomp':'Campo: acompanhamento de rota','campo-sst':'Campo: vistorias',admin:'Usuários e reconciliação',pax:'Passageiros vigentes (dados pessoais)'};
+const PERM_TXT={plan:'Planejamento',base:'Base ativa',pub:'Divulgação',acomp:'Acompanhamentos (consulta e tratativa)',sst:'Vistorias de segurança (Estúdio)','campo-acomp':'Campo: acompanhamento de rota','campo-sst':'Campo: vistorias',admin:'Usuários e reconciliação',pax:'Passageiros vigentes (dados pessoais)',mot:'Motorista: PDMs, frota e app (dados pessoais)'};
 async function usrOpen(){if(!AUTH.g||!can('admin')){toast('Só o administrador, depois de entrar com o Google.','warn');return;}const j=await livePost({acao:'usuarios-ler'}).catch(()=>null);if(!j?.ok){toast('Não consegui ler os usuários'+(j?.erro?': '+j.erro:'.'),'bad');return;}USR=j;usrRender();}
 function usrRender(){const U=USR,PF=Object.keys(U.padrao);
  const rows=Object.entries(U.us).sort((a,b)=>a[0].localeCompare(b[0])).map(([e,u])=>`<tr data-ue="${esc(e)}"><td>${esc(e)}</td><td><input data-uf="nome" value="${esc(u.nome||'')}" aria-label="Nome de ${esc(e)}"></td><td><input data-uf="mat" value="${esc(u.mat||'')}" size="8" aria-label="Matrícula de ${esc(e)}"></td><td><select data-uf="perfil" aria-label="Perfil de ${esc(e)}">${['',...PF].map(p=>`<option value="${p}" ${u.perfil===p?'selected':''}>${p||'— sem acesso'}</option>`).join('')}</select></td><td style="text-align:center"><input type="checkbox" data-uf="ativo" ${u.ativo!==false?'checked':''} aria-label="${esc(e)} ativo"></td></tr>`).join('');
@@ -10831,7 +11297,7 @@ const campoKey=()=>{if(DIST&&!CAT.acomp?.key)return '';/* versão do GitHub Page
 const campoCode=()=>{const u=pubUrl();return isGasUrl(u)?'RSC2-'+btoa(u+'|'+campoKey()).replace(/=+$/,''):'';};
 /* ---------- botão no alto e diálogo Dados ---------- */
 /* 2.18.1 — popover “Ao vivo” (estilo Google Docs): quem está conectado, perfil, tela/rota e cadeado; atualiza a cada consulta de presença */
-const MOD_TXT={plan:'Planejamento',base:'Base ativa',pub:'Divulgação',acomp:'Acompanhamentos'};
+const MOD_TXT={plan:'Planejamento',base:'Base ativa',pub:'Divulgação',acomp:'Acompanhamentos',mot:'Motorista'};
 function presOpen(){let el=$('presPop');if(el){el.remove();return;}el=document.createElement('div');el.id='presPop';el.setAttribute('role','dialog');el.setAttribute('aria-label','Quem está usando agora');el.tabIndex=-1;
  const b=$('syncPill').getBoundingClientRect();el.style.cssText=`position:fixed;top:${Math.round(b.bottom+6)}px;left:${Math.max(8,Math.round(Math.min(b.left,innerWidth-336)))}px;width:320px;max-width:calc(100vw - 16px);max-height:70vh;overflow:auto;z-index:2000;background:var(--panel,#fff);color:var(--ink,#17212c);border:1px solid #d1d5db;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px`;
  document.body.append(el);presRender();el.focus();
@@ -10965,7 +11431,7 @@ function ultimo_(pasta, nome) {
 /* ---------- campo: base comum com o celular ---------- */
 /* ===== 3.8.0 — unidade nova (conta institucional): rode “setupUnidade” uma vez no editor (▶ Executar). Idempotente: rodar de novo
    não duplica pasta, não troca a chave do campo nem o cadastro. opts (opcional): {pastaId, nomePasta, adminEmail, adminNome, adminMat}. ===== */
-const UNID_PASTAS_ = ['base', 'base/historico', 'base/backups', 'base/cenarios', 'base/cenarios/arquivados', 'publicado', 'campo', 'campo/entrada', 'campo/importados', 'campo/importados/acompanhamentos', 'campo/importados/vistorias', 'campo/pacotes', 'inteligencia', 'exportacoes', 'vistorias-seguranca'];
+const UNID_PASTAS_ = ['base', 'base/historico', 'base/backups', 'base/cenarios', 'base/cenarios/arquivados', 'publicado', 'campo', 'campo/entrada', 'campo/importados', 'campo/importados/acompanhamentos', 'campo/importados/vistorias', 'campo/pacotes', 'inteligencia', 'exportacoes', 'vistorias-seguranca', 'base/motorista', 'motorista', 'motorista/fotos-pontos', 'motorista/entrada', 'motorista/fotos', 'motorista/importados'];
 function setupUnidade(opts) {
   opts = opts || {};
   const pr = PropertiesService.getScriptProperties();
@@ -10988,7 +11454,7 @@ function setupUnidade(opts) {
   const admins = []; let nova = false;
   if (!usrArq_()) {
     nova = true;
-    const o = { v: 1, v350: 1, us: {}, perfis: JSON.parse(JSON.stringify(PERM_DEF)), pedidos: {} }, agora = new Date().toISOString();
+    const o = { v: 1, v350: 1, v311: 1, us: {}, perfis: JSON.parse(JSON.stringify(PERM_DEF)), pedidos: {} }, agora = new Date().toISOString();
     const add = function (e, nome, mat) { e = String(e || '').trim().toLowerCase(); if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(e)) return; o.us[e] = { nome: String(nome || (o.us[e] && o.us[e].nome) || e), mat: String(mat || (o.us[e] && o.us[e].mat) || ''), perfil: 'ADMIN', ativo: true, em: agora }; if (admins.indexOf(e) < 0) admins.push(e); };
     let eu = ''; try { eu = Session.getEffectiveUser().getEmail(); } catch (x) {}
     add(eu, '', ''); add(opts.adminEmail, opts.adminNome, opts.adminMat);
@@ -11105,7 +11571,7 @@ function baseArq_() { return ultimo_(sub_(raiz_(), 'base'), BASE_NOME); }
 /* 3.10.0: foto das Propriedades numa leitura só. O batimento (base=versao, a cada 5–20 s por aba) lia 9 vezes e gastava a cota diária do Google (50 mil em conta gmail). Só para consulta: quem grava lê de novo dentro da trava */
 function props_() { return PropertiesService.getScriptProperties().getProperties(); }
 function baseVer_(A) { const P = A || props_(); return { ver: +(P.BASE_VER || 0), at: P.BASE_AT || '', by: P.BASE_BY || '' }; }
-function verOk_(app) { const a = /(\\d+)\\.(\\d+)\\.(\\d+)/.exec(String(app || '')), b = BASE_MIN.split('.').map(Number); if (!a) return false; for (let i = 0; i < 3; i++) if (+a[i + 1] !== b[i]) return +a[i + 1] > b[i]; return true; }
+function verOk_(app, min) { const a = /(\\d+)\\.(\\d+)\\.(\\d+)/.exec(String(app || '')), b = (min || BASE_MIN).split('.').map(Number); if (!a) return false; for (let i = 0; i < 3; i++) if (+a[i + 1] !== b[i]) return +a[i + 1] > b[i]; return true; }
 /* quem está com o Estúdio de Rotas aberto (visto nos últimos 45 s) */
 function presenca_(quem) {
   const c = CacheService.getScriptCache(), m = JSON.parse(c.get('PRES') || '{}'), agora = Date.now();
@@ -11141,8 +11607,8 @@ function presenca2_(p) {
    (GOOGLE_CLIENT_ID), validade e e-mail verificado. O perfil vem de base/usuarios.json (nunca do navegador).
    Mesmo e-mail em vários aparelhos: tudo bem. E-mail sem cadastro: não entra e vira pedido para o administrador. */
 const GOOGLE_CLIENT_ID = '357255617658-qp1ek0fed9pb88m5r23sotfl8o62dbp9.apps.googleusercontent.com';
-const PERM_DEF = { ADMIN: ['plan', 'base', 'pub', 'acomp', 'sst', 'campo-acomp', 'campo-sst', 'admin', 'pax'], ANALISTA: ['plan', 'base', 'pub', 'acomp', 'sst', 'pax'], SEGURANCA: ['sst', 'campo-sst'], CAMPO: ['campo-acomp', 'campo-sst'] };
-const PERMS = ['plan', 'base', 'pub', 'acomp', 'sst', 'campo-acomp', 'campo-sst', 'admin', 'pax'];
+const PERM_DEF = { ADMIN: ['plan', 'base', 'pub', 'acomp', 'sst', 'campo-acomp', 'campo-sst', 'admin', 'pax', 'mot'], ANALISTA: ['plan', 'base', 'pub', 'acomp', 'sst', 'pax', 'mot'], SEGURANCA: ['sst', 'campo-sst'], CAMPO: ['campo-acomp', 'campo-sst'] };
+const PERMS = ['plan', 'base', 'pub', 'acomp', 'sst', 'campo-acomp', 'campo-sst', 'admin', 'pax', 'mot'];
 const PAX_RE_ = /"pessoas"|"rota-studio-passageiros"/;   // 3.5.0: dado de passageiro só existe na parte 'passageiros'
 function authModo_() { return PropertiesService.getScriptProperties().getProperty('AUTH_MODO') || 'chave'; }
 function usrArq_() { return ultimo_(sub_(raiz_(), 'base'), 'usuarios.json'); }
@@ -11152,6 +11618,7 @@ function usrLer_() {
   if (!o) { const f = usrArq_(); try { o = f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : null; } catch (x) { o = null; } }
   o = o || {}; o.v = 1; o.us = o.us || {}; o.perfis = o.perfis || JSON.parse(JSON.stringify(PERM_DEF)); o.pedidos = o.pedidos || {};
   if (!o.v350) { o.v350 = 1; ['ADMIN', 'ANALISTA'].forEach(function (p) { if (o.perfis[p] && o.perfis[p].indexOf('pax') < 0) o.perfis[p].push('pax'); }); }   // 3.5.0: matriz antiga ganha a permissão pax uma vez; depois o ADMIN edita
+  if (!o.v311) { o.v311 = 1; ['ADMIN', 'ANALISTA'].forEach(function (p) { if (o.perfis[p] && o.perfis[p].indexOf('mot') < 0) o.perfis[p].push('mot'); }); }   // 3.11.0: idem para o módulo Motorista
   if (!Object.keys(o.us).some(function (k) { return o.us[k].perfil === 'ADMIN' && o.us[k].ativo !== false; })) {
     try { const dono = String(raiz_().getOwner().getEmail() || '').toLowerCase(); if (dono) o.us[dono] = Object.assign({ nome: dono, mat: '', em: new Date().toISOString() }, o.us[dono] || {}, { perfil: 'ADMIN', ativo: true }); } catch (x) {}
   }
@@ -11201,6 +11668,7 @@ function quem_(g) {
 }
 /* quem pode entrar: token Google válido e liberado; ou a chave do campo (só enquanto AUTH_MODO não for 'google') */
 function acesso_(t, g) {
+  if (/^m1\\./.test(String(t || '')) || /^m1\\./.test(String(g || ''))) return { ok: false, erro: 'esta credencial não vale aqui' };   // 3.11.0: token do motorista nunca abre a base (nem vai ao Google para conferência)
   if (g) { const u = quem_(g); if (u && u.falha) return { ok: false, rede: true, erro: u.erro }; if (!u) return { ok: false, erro: 'login do Google inválido ou vencido — entre de novo' }; if (!u.perfil) return { ok: false, pedido: true, erro: 'o e-mail ' + u.email + ' ainda não foi liberado — peça ao administrador' }; return { ok: true, u: u }; }
   if (authModo_() === 'google') return { ok: false, erro: 'entre com o Google' };
   return chaveOk_(t) ? { ok: true, u: null } : { ok: false, erro: 'chave inválida' };
@@ -11623,7 +12091,7 @@ function baseGet_(p, a) {
   if (p.base === 'chaves') return chaves_(p.u);
   if (p.base === 'cotas') return cotas_(p.u);
   if (p.base === 'inteligencia') return intelLer_();
-  if (p.base === 'versao') { const A = props_(), v = baseVer_(A), x = presenca2_(p), o = { ok: true, ver: v.ver, at: v.at, by: v.by, on: presenca_(p.quem), min: BASE_MIN, pres: x.pres, locks: x.locks, trava: x.trava, fmt: fmt_(A) }; if (o.fmt === 2) { const q = partesVer_(p, A); o.partes = q.partes; o.kb = q.kb; if (q.cen) o.cen = q.cen; } return json_(o); }
+  if (p.base === 'versao') { const A = props_(), v = baseVer_(A), x = presenca2_(p), o = { ok: true, ver: v.ver, at: v.at, by: v.by, on: presenca_(p.quem), min: BASE_MIN, pres: x.pres, locks: x.locks, trava: x.trava, fmt: fmt_(A) }; if (o.fmt === 2) { const q = partesVer_(p, A); o.partes = q.partes; o.kb = q.kb; if (q.cen) o.cen = q.cen; } if (p.u && permDe_(p.u).mot) o.mot = motVer_(A); return json_(o); }
   if (p.base === 'parte') return parteLer_(p);
   if (p.base === 'cenarios') return cenarios_(p);
   if (p.base === 'cenario') return cenarioLer_(p);
@@ -11682,11 +12150,13 @@ function baseGravar_(d, u) {
    Cada parte tem a sua rev (ScriptProperties PT_<parte>; PT_cen_<id> = índice do cenário: nome, frente, contagens, autor). base.json fica congelado. */
 const PT_FIXAS = ['catalogo', 'registros', 'trabalho'], PT_MAX = 9.0e6;
 function fmt_(A) { return +((A ? A.BASE_FMT : PropertiesService.getScriptProperties().getProperty('BASE_FMT')) || 1) === 2 ? 2 : 1; }
-function ptK_(id) { id = String(id || ''); if (PT_FIXAS.indexOf(id) >= 0 || id === 'passageiros') return id; const m = /^cen:([A-Za-z0-9_-]{1,40})$/.exec(id); return m ? 'cen_' + m[1] : ''; }
+function ptK_(id) { id = String(id || ''); if (PT_FIXAS.indexOf(id) >= 0 || id === 'passageiros' || id === 'frota') return id; const q = /^mot:(20\\d\\d-(?:0[1-9]|1[0-2]))$/.exec(id); if (q) return 'mot_' + q[1]; const m = /^cen:([A-Za-z0-9_-]{1,40})$/.exec(id); return m ? 'cen_' + m[1] : ''; }
+/* 3.11.0: frota e resumo mensal dos PDMs (mot:AAAA-MM) — só login Google + permissão mot, com o kind próprio */
+function ptMot_(k) { return k === 'frota' ? 'rota-studio-frota' : k.indexOf('mot_') === 0 ? 'rota-studio-mot-mes' : ''; }
 function ptInfo_(k, A) { try { return JSON.parse((A ? A['PT_' + k] : PropertiesService.getScriptProperties().getProperty('PT_' + k)) || 'null'); } catch (x) { return null; } }
 function ptSet_(k, o) { PropertiesService.getScriptProperties().setProperty('PT_' + k, JSON.stringify(o)); }
-function ptPasta_(k, arq) { const b = sub_(raiz_(), 'base'); if (k.indexOf('cen_') !== 0) return b; const c = sub_(b, 'cenarios'); return arq ? sub_(c, 'arquivados') : c; }
-function ptNome_(k) { return k.indexOf('cen_') === 0 ? k.slice(4) + '.json' : k + '.json'; }
+function ptPasta_(k, arq) { const b = sub_(raiz_(), 'base'); if (k.indexOf('mot_') === 0) return sub_(b, 'motorista'); if (k.indexOf('cen_') !== 0) return b; const c = sub_(b, 'cenarios'); return arq ? sub_(c, 'arquivados') : c; }
+function ptNome_(k) { return /^(cen|mot)_/.test(k) ? k.slice(4) + '.json' : k + '.json'; }
 function ptArq_(k, arq) { return ultimo_(ptPasta_(k, arq), ptNome_(k)); }
 function ptGrava_(k, txt) { const f = ptArq_(k); if (f) { f.setContent(txt); return f; } return ptPasta_(k).createFile(ptNome_(k), txt, 'application/json'); }
 function ptTxt_(k) { const f = ptArq_(k); return f ? f.getBlob().getDataAsString('UTF-8') : ''; }
@@ -11704,11 +12174,12 @@ function partesVer_(p, A) {
   return o;
 }
 function parteLer_(p) {
-  const k = ptK_(p.id); if (PT_FIXAS.indexOf(k) < 0 && k !== 'passageiros') return json_({ ok: false, erro: 'parte inválida' });
+  const k = ptK_(p.id); if (PT_FIXAS.indexOf(k) < 0 && k !== 'passageiros' && !ptMot_(k)) return json_({ ok: false, erro: 'parte inválida' });
+  if (ptMot_(k)) { if (!p.u) return json_({ ok: false, auth: true, erro: 'os dados dos motoristas só abrem com o login do Google' }); if (!permDe_(p.u).mot) return negado_('ver os dados dos motoristas'); }
   if (k === 'passageiros') { if (!p.u) return json_({ ok: false, auth: true, erro: 'os passageiros vigentes só abrem com o login do Google' }); if (!permDe_(p.u).pax) return negado_('ver os passageiros vigentes'); }
   const f = ptArq_(k), i = ptInfo_(k) || {};
   if (!f) return json_({ ok: true, id: k, rev: +i.rev || 0, vazio: true });
-  return ContentService.createTextOutput('{"ok":true,"id":' + JSON.stringify(k) + ',"rev":' + (+i.rev || 0) + ',"at":' + JSON.stringify(i.at || '') + ',"by":' + JSON.stringify(i.by || '') + ',"dados":' + f.getBlob().getDataAsString('UTF-8') + '}').setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput('{"ok":true,"id":' + JSON.stringify(k.replace(/^mot_/, 'mot:')) + ',"rev":' + (+i.rev || 0) + ',"at":' + JSON.stringify(i.at || '') + ',"by":' + JSON.stringify(i.by || '') + ',"dados":' + f.getBlob().getDataAsString('UTF-8') + '}').setMimeType(ContentService.MimeType.JSON);
 }
 function cenarios_(p) {
   if (!p.u) return json_({ ok: false, auth: true, erro: 'os cenários do Planejamento só abrem com o login do Google' });   // 3.5.0 (F4)
@@ -11727,7 +12198,7 @@ function cenarioLer_(p) {
 /* cópia do dia antes de gravar por cima: versoes/AAAA-MM-DD/<parte>.json (só as partes gravadas no dia), guarda 30 dias */
 function ptDia_(k) {
   const f = ptArq_(k); if (!f) return;
-  const vs = sub_(raiz_(), 'versoes'), hoje = Utilities.formatDate(new Date(), 'GMT-3', 'yyyy-MM-dd'), nm = (k.indexOf('cen_') === 0 ? 'cenario-' : '') + ptNome_(k), it0 = vs.getFoldersByName(hoje);
+  const vs = sub_(raiz_(), 'versoes'), hoje = Utilities.formatDate(new Date(), 'GMT-3', 'yyyy-MM-dd'), nm = (k.indexOf('cen_') === 0 ? 'cenario-' : k.indexOf('mot_') === 0 ? 'motorista-' : '') + ptNome_(k), it0 = vs.getFoldersByName(hoje);
   let d = it0.hasNext() ? it0.next() : null;
   if (!d) {
     d = vs.createFolder(hoje); const ds = [], it = vs.getFolders(); while (it.hasNext()) { const x = it.next(); if (/^\\d{4}-\\d\\d-\\d\\d$/.test(x.getName())) ds.push(x); }
@@ -11755,6 +12226,9 @@ function partesGravar_(d, u) {
       if (k === 'passageiros') {   // 3.5.0: só login Google + pax; conteúdo precisa ser a parte de passageiros
         if (!P || !P.pax) return negado_('gravar os passageiros vigentes');
         if (pj.kind !== 'rota-studio-passageiros') return json_({ ok: false, erro: 'conteúdo inválido em passageiros' });
+      } else if (ptMot_(k)) {
+        if (!P || !P.mot) return negado_('gravar os dados dos motoristas');
+        if (pj.kind !== ptMot_(k) || PAX_RE_.test(txt)) return json_({ ok: false, erro: 'conteúdo inválido em ' + x.id });
       } else if (PT_FIXAS.indexOf(k) >= 0 && PAX_RE_.test(txt)) return json_({ ok: false, erro: 'a parte ' + x.id + ' não pode conter dados de passageiros (eles só ficam na parte passageiros)' });
       const i = ptInfo_(k), rev = i ? +i.rev || 0 : 0;
       if (i && i.arquivado) return json_({ ok: false, arquivado: true, id: x.id, erro: 'este cenário foi arquivado — abra outro' });
@@ -11769,7 +12243,7 @@ function partesGravar_(d, u) {
         if (!P.plan) return negado_('gravar cenários do Planejamento');
         const tr = travasOutros_(email);
         if (tr) { const a = x.rev ? JSON.parse(ptTxt_(x.k) || '{}') : {}, v = travaViolada_(tr, x.j.s || {}, a.s || {}); if (v) return json_({ ok: false, travada: true, rid: v.rid, n: v.n, rn: v.rn, erro: 'a rota ' + v.rn + ' está em edição por ' + v.n }); }
-      } else if (x.k !== 'passageiros' && P && !P.base) {   // 3.5.0: passageiros tem a sua própria permissão (pax), conferida acima
+      } else if (x.k !== 'passageiros' && !ptMot_(x.k) && P && !P.base) {   // 3.5.0: passageiros tem a sua própria permissão (pax), conferida acima
         if (x.k === 'trabalho') return negado_('gravar as cópias de trabalho da Base');
         const ks = x.k === 'registros' ? [].concat(P.sst ? ['insp'] : [], P.acomp ? ['acomps'] : []) : [].concat(P.pub ? ['pub', 'frentes'] : [], P.sst ? ['points', 'log'] : [], P.acomp ? ['acomp', 'log'] : []);
         if (!ks.length) return negado_(x.k === 'registros' ? 'gravar vistorias e acompanhamentos' : 'gravar a Base ativa');
@@ -12058,23 +12532,363 @@ function fotos_(dd) {
   return ids;
 }
 
+/* ===== 3.11.0 @39 — SISTEMA DO MOTORISTA (SISTEMA_MOTORISTA_GATE0.md, §3) =====
+   O motorista entra com matrícula + PIN e só alcança as ações de MOT_ACOES_, despachadas ANTES do acesso_ (envio_). Nenhuma função mot*_ aceita pasta,
+   parte ou caminho vindo do cliente. Do lado do Estúdio, as ações mot-* exigem login Google (a chave do campo nunca vale, em nenhum AUTH_MODO).
+   Segredos (32 bytes, nas Propriedades, nascem sozinhos): MOT_PEPPER protege PIN e selo — NUNCA troque; MOT_SEGREDO assina o token — trocar derruba todos os aparelhos. */
+const MOT_MIN = '1.0.0', MOT_TK_MS = 16 * 3600e3, MOT_EXTRA_MS = 7 * 864e5, MOT_JSON_MAX = 1e6, MOT_FOTO_MAX = 400 * 1024, MOT_PAC_MAX = 3e6, MOT_FLINHA_MAX = 1.5e6;
+const MOT_ID_ = /^20\\d\\d(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])-([01]\\d|2[0-3])[0-5]\\d-[A-Za-z0-9]{6,24}$/, MOT_ARQ_ = /^(20\\d\\d(?:0[1-9]|1[0-2])\\d\\d-\\d{4}-[A-Za-z0-9]{6,24}(?:~[2-9])?)$/;
+const MOT_PARES_ = { operacao: ['abertura', 'viagem', 'fechamento'], treino: ['treino'] };
+const MOT_ACOES_ = { 'mot-auth': motAuth_, 'mot-pin': motPin_, 'mot-pacote': motPacote_, 'mot-fotos': motFotos_, 'mot-enviar': motEnviar_, 'mot-sair': motSair_ };
+const MOT_ESTUDIO_ = { 'mot-pacote-gravar': motPacoteGravar_, 'mot-pacote-ler': motPacoteLer_, 'mot-caixa': motCaixa_, 'mot-feito': motFeito_, 'mot-arquivo': motArquivo_, 'mot-foto': motFoto_ }, MOT_ADMIN_ = { 'mot-cad-ler': motCadLer_, 'mot-cad-gravar': motCadGravar_, 'mot-cad-pin': motCadPin_ };
+const MOT_ERRO_ = 'Matrícula ou PIN não confere.';
+function tem_(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+function motDespacho_(d) {   // null = não é do motorista
+  const a = String(d.acao || ''); if (!('m' in d) && !tem_(MOT_ACOES_, a)) return null;
+  if (!tem_(MOT_ACOES_, a) || 't' in d || 'g' in d) return json_({ ok: false, negado: true, erro: 'esta credencial não vale aqui' });   // token do motorista em outra ação, ou credenciais misturadas
+  return MOT_ACOES_[a](d);
+}
+function motEstudio_(d, u) {
+  const a = String(d.acao || '');
+  if (tem_(MOT_ADMIN_, a)) return u && permDe_(u).admin ? MOT_ADMIN_[a](d, u) : json_({ ok: false, negado: true, erro: 'só o administrador, com o login do Google' });
+  if (tem_(MOT_ESTUDIO_, a)) return u && permDe_(u).mot ? MOT_ESTUDIO_[a](d, u) : json_({ ok: false, negado: true, erro: 'o módulo Motorista só vale com o login do Google e a permissão Motorista' });
+  return null;
+}
+
+/* ---------- cripto ---------- */
+function motB64_(b) { return Utilities.base64EncodeWebSafe(b).replace(/=+$/, ''); }
+function motHmac_(k, v) { return motB64_(Utilities.computeHmacSha256Signature(v, k, Utilities.Charset.UTF_8)); }
+function motIgual_(a, b) { a = String(a); b = String(b); let x = a.length ^ b.length; for (let i = 0; i < b.length; i++) x |= (a.charCodeAt(i % (a.length || 1)) || 0) ^ b.charCodeAt(i); return x === 0; }   // tempo constante
+function motAcaso_() { return sha_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()); }   // 32 bytes (quatro UUID v4)
+/* A = props_() da execução: uma leitura só. O segredo nasce sob a trava (duas execuções juntas não criam dois) */
+function motSeg_(A, k) {
+  if (A[k]) return A[k];
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(15000)) throw new Error('servidor ocupado');
+  try { const pr = PropertiesService.getScriptProperties(); let s = pr.getProperty(k); if (!s) { s = motAcaso_(); pr.setProperty(k, s); } A[k] = s; return s; } finally { lk.releaseLock(); }
+}
+function motHashPin_(A, salt, mat, pin) { return motHmac_(motSeg_(A, 'MOT_PEPPER'), 'pin|' + salt + '|' + mat + '|' + pin); }
+function motToken_(A, mat, tv, ap) { const i = Date.now(), e = i + MOT_TK_MS, c = motB64_(Utilities.newBlob(JSON.stringify({ m: mat, v: tv, a: ap, i: i, e: e })).getBytes()); return { token: 'm1.' + c + '.' + motHmac_(motSeg_(A, 'MOT_SEGREDO'), 'tok|' + c), exp: e }; }
+function motPinFraco_(pin, mat) {
+  if (!/^\\d{4,6}$/.test(pin)) return 'O PIN tem de 4 a 6 números.';
+  const D = pin.split('').map(Number), passo = D[1] - D[0];
+  if (Math.abs(passo) <= 1 && D.every(function (x, i) { return !i || x - D[i - 1] === passo; })) return 'PIN fácil demais: não use números repetidos nem em sequência.';
+  if (String(mat).slice(-pin.length) === pin || String(mat).slice(-4) === pin) return 'O PIN não pode ser o final da matrícula.';
+  return '';
+}
+
+/* ---------- cadastro (base/motoristas.json): dado pessoal, nunca sai daqui com o PIN ---------- */
+function motPasta_(n) { const m = sub_(raiz_(), 'motorista'); return n ? sub_(m, n) : m; }
+function motPastas_() { ['fotos-pontos', 'entrada', 'fotos', 'importados'].forEach(motPasta_); sub_(sub_(raiz_(), 'base'), 'motorista'); }   // chamar com a trava: pasta criada duas vezes ao mesmo tempo vira duas no Drive
+function motCadArq_() { return ultimo_(sub_(raiz_(), 'base'), 'motoristas.json'); }
+function motCadLe_() {
+  const f = motCadArq_(); let o = { kind: 'rota-studio-motoristas', v: 1, rev: 0, m: {} };
+  if (f) { try { o = JSON.parse(f.getBlob().getDataAsString('UTF-8')); } catch (x) { o = null; } if (!o || typeof o.m !== 'object' || !o.m) throw new Error('o cadastro de motoristas está ilegível — avise o administrador'); }   // ilegível nunca vira vazio: a próxima gravação apagaria todos
+  return o;
+}
+/* cópia no cache pela revisão (MOT_REV): quem grava muda a revisão, então o próximo contato já lê o cadastro novo */
+function motCad_(A) {
+  const c = CacheService.getScriptCache(), k = 'MOTCAD:' + (A.MOT_REV || 0), h = c.get(k); if (h) return JSON.parse(h);
+  const o = motCadLe_(); try { c.put(k, JSON.stringify(o), 600); } catch (x) {} return o;
+}
+/* única porta de gravação: trava, lê de novo, muda, grava, sobe a revisão. null = ocupado; fn devolve false = nada a gravar */
+function motCadMuda_(A, by, fn) {
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(15000)) return null;
+  try {
+    const o = motCadLe_(); if (fn(o) === false) return o;
+    const velho = 'MOTCAD:' + (A.MOT_REV || 0); o.rev = (+o.rev || 0) + 1; if (by) { o.at = new Date().toISOString(); o.by = by; }
+    const t = JSON.stringify(o), f = motCadArq_(); if (f) f.setContent(t); else sub_(raiz_(), 'base').createFile('motoristas.json', t, 'application/json');
+    A.MOT_REV = String(o.rev); PropertiesService.getScriptProperties().setProperty('MOT_REV', A.MOT_REV); CacheService.getScriptCache().remove(velho); return o;
+  } finally { lk.releaseLock(); }
+}
+function motMat_(x) { x = String(x == null ? '' : x).trim(); return /^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$/.test(x) ? x : ''; }
+function motAp_(x) { x = String(x == null ? '' : x); return /^[A-Za-z0-9_-]{6,40}$/.test(x) ? x : ''; }
+function motConhece_(x, ap) { return !!x && (x.aps || []).some(function (a) { return a.id === ap; }); }
+
+/* ---------- bloqueio progressivo (§3.3) ----------
+   Conta ANTES de conferir o PIN, sob trava: pedidos em paralelo não ganham tentativa extra. Resposta rápida no cache; da 5ª falha em diante também no
+   arquivo (o Google pode esvaziar o cache). Aparelho conhecido tem contador próprio; matrícula inexistente cai em 64 contadores fixos e recebe a mesma resposta. */
+function motDegrau_(n) { return n >= 8 ? 1800e3 : n >= 6 ? 300e3 : n >= 5 ? 60e3 : 0; }
+/* §9.6: getUserLock separaria o PIN de quem grava a base, mas só a conta publicada prova se ele vale entre pedidos anônimos do link — e trava que não trava
+   liberaria tentativas. Padrão = trava do script, presa só enquanto soma no cache; a Propriedade MOT_TRAVA='user' troca depois de homologado. */
+function motTrava_(A) { return A.MOT_TRAVA === 'user' ? LockService.getUserLock() : LockService.getScriptLock(); }
+function motOcupado_() { return json_({ ok: false, ocupado: true, erro: 'servidor ocupado — tente de novo em instantes' }); }
+function motEspera_(F) {
+  if (F.n >= 10) return json_({ ok: false, bloqueado: true, erro: 'Acesso bloqueado por muitas tentativas. Fale com o administrador.' });
+  const s = Math.max(1, Math.ceil((F.ate - Date.now()) / 1000)); return json_({ ok: false, espera: s, erro: 'Muitas tentativas. Aguarde ' + (s > 90 ? Math.ceil(s / 60) + ' min' : s + ' s') + ' e tente de novo.' });
+}
+/* devolve {r: resposta que encerra} ou {ch, conh, zera(o)} para seguir e conferir o PIN */
+function motConta_(A, x, mat, ap) {
+  const c = CacheService.getScriptCache(), conh = motConhece_(x, ap), bal = 'b' + (Utilities.computeHmacSha256Signature('balde|' + mat, motSeg_(A, 'MOT_PEPPER'), Utilities.Charset.UTF_8)[0] & 63);
+  const ch = 'MF:' + (x ? mat + (conh ? ':' + ap : '') : '#' + bal), C = motCad_(A), lk = motTrava_(A); if (!lk.tryLock(8000)) return { r: motOcupado_() };
+  const onde = function (o, cria) {   // o contador gravado: do aparelho, da matrícula ou do balde
+    if (!x) { if (cria) { o.x = o.x || {}; o.x[bal] = o.x[bal] || {}; } return (o.x || {})[bal] || {}; }
+    const y = o.m[mat] || {}; if (cria) { y.falha = y.falha || { n: 0, ate: 0, ap: {} }; y.falha.ap = y.falha.ap || {}; if (conh) y.falha.ap[ap] = y.falha.ap[ap] || {}; }
+    const f = y.falha || {}; return (conh ? (f.ap || {})[ap] : f) || {};
+  };
+  let F, U = null, liga = false;
+  try {
+    const agora = Date.now(), arq = onde(C), mem = JSON.parse(c.get(ch) || '{}'); F = { n: Math.max(+arq.n || 0, +mem.n || 0), ate: Math.max(+arq.ate || 0, +mem.ate || 0) };
+    if (F.n >= 10 || F.ate > agora) return { r: motEspera_(F) };
+    if (!conh) {   // freio da unidade: mais de 50 falhas em 24 h de aparelhos novos → só aparelho conhecido entra até o ADMIN liberar
+      const g = C.freio || {}; if (g.on) return { r: json_({ ok: false, freio: true, erro: 'Entrada de aparelho novo suspensa por segurança. Fale com o administrador.' }) };
+      U = JSON.parse(c.get('MFU') || 'null') || { t0: +g.t0 || agora, n: +g.n || 0 }; if (agora - U.t0 > 864e5) U = { t0: agora, n: 0 };
+      U.n++; liga = U.n > 50; c.put('MFU', JSON.stringify(U), 21600);
+    }
+    F.n++; F.ate = agora + motDegrau_(F.n); c.put(ch, JSON.stringify({ n: F.n, ate: F.ate }), 21600);
+  } finally { lk.releaseLock(); }
+  if (F.n >= 5 || liga || (U && U.n % 10 === 0)) {   // não gravou = não confere o PIN (senão o bloqueio dependeria do cache)
+    if (!motCadMuda_(A, '', function (o) { if (F.n >= 5) { const f = onde(o, true); f.n = Math.max(+f.n || 0, F.n); f.ate = Math.max(+f.ate || 0, F.ate); } if (U) { o.freio = Object.assign(o.freio || {}, { t0: U.t0, n: U.n }); if (liga) o.freio.on = new Date().toISOString(); } })) return { r: motOcupado_() };
+  }
+  return { ch: ch, conh: conh, n: F.n, F: F, grav: F.n >= 5, zera: function (o) { const f = onde(o, true); f.n = 0; f.ate = 0; }, volta: function () { c.remove(ch); if (U) { const v = JSON.parse(c.get('MFU') || 'null'); if (v && v.n > 0) { v.n--; c.put('MFU', JSON.stringify(v), 21600); } } } };
+}
+function motNao_(K) { return K.n >= 5 ? motEspera_(K.F) : json_({ ok: false, erro: MOT_ERRO_ }); }
+
+/* ---------- ações do motorista ---------- */
+function motAuth_(d) {
+  if (d.app !== undefined && !verOk_(d.app, MOT_MIN)) return json_({ ok: false, antiga: true, min: MOT_MIN, erro: 'Atualize o aplicativo do motorista.' });
+  const A = props_(), mat = motMat_(d.mat), pin = String(d.pin == null ? '' : d.pin), ap = motAp_(d.ap);
+  if (!mat || !ap || !/^\\d{4,6}$/.test(pin)) return json_({ ok: false, erro: MOT_ERRO_ });
+  const C = motCad_(A), x = tem_(C.m, mat) ? C.m[mat] : null, K = motConta_(A, x, mat, ap); if (K.r) return K.r;
+  const p = (x && x.pin) || { salt: 'sem-cadastro', h: motHmac_('x', 'x') }, bate = motIgual_(motHashPin_(A, p.salt, mat, pin), p.h);   // mesma conta para matrícula inexistente
+  if (!(bate && x && x.st === 'ativo')) return motNao_(K);
+  K.volta();
+  const agora = new Date().toISOString(), a0 = (x.aps || []).filter(function (a) { return a.id === ap; })[0];
+  if (!a0 || K.grav || Date.now() - Date.parse(a0.ult || 0) > 72e6) {
+    const S = motCadMuda_(A, '', function (o) {
+      const y = o.m[mat]; K.zera(o); y.aps = y.aps || []; const a = y.aps.filter(function (q) { return q.id === ap; })[0];
+      if (a) a.ult = agora; else y.aps.push({ id: ap, nome: txt80_(d.aps).slice(0, 40), em: agora, ult: agora });
+      y.aps.sort(function (q, w) { return q.ult < w.ult ? 1 : -1; }); y.aps = y.aps.slice(0, 5);   // o menos usado sai (e a sessão dele cai)
+    });
+    if (!S && !a0) return motOcupado_();
+  }
+  const t = motToken_(A, mat, +x.tv || 0, ap), pac = JSON.parse(A.MOT_PAC || '{}');
+  return json_({ ok: true, token: t.token, exp: t.exp, trocar: !!p.trocar, mot: { mat: mat, nome: x.nome || '', frente: x.frente || '' }, rev: pac.rev || '', minApp: MOT_MIN });
+}
+/* conferência de toda chamada com token, nesta ordem: formato → HMAC → vencimento → ativo → tv → aparelho */
+function motSessao_(A, d, extra, provisorio) {
+  const nao = function (o, e) { return { r: json_(Object.assign({ ok: false, erro: e }, o)) }; }, p = (typeof d.m === 'string' ? d.m : '').split('.');
+  if (p.length !== 3 || p[0] !== 'm1' || p[1].length > 600 || p[2].length > 60 || !/^[\\w-]+$/.test(p[1])) return nao({ invalido: true }, 'Sessão inválida — entre de novo.');
+  if (!motIgual_(motHmac_(motSeg_(A, 'MOT_SEGREDO'), 'tok|' + p[1]), p[2])) return nao({ invalido: true }, 'Sessão inválida — entre de novo.');
+  let t = null; try { t = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p[1] + '==='.slice((p[1].length + 3) % 4))).getDataAsString('UTF-8')); } catch (x) {}
+  if (!t || !motMat_(t.m) || !(+t.e > 0)) return nao({ invalido: true }, 'Sessão inválida — entre de novo.');
+  if (+t.e + (extra || 0) <= Date.now()) return nao({ vencido: true }, 'O turno venceu — entre de novo.');
+  const C = motCad_(A), x = tem_(C.m, t.m) ? C.m[t.m] : null;
+  if (!x || x.st !== 'ativo' || +x.tv !== +t.v) return nao({ revogado: true }, 'Acesso encerrado pelo administrador — entre de novo.');
+  if (t.a !== d.ap) return nao({ invalido: true }, 'Sessão de outro aparelho — entre de novo.');
+  if (!motConhece_(x, t.a)) return nao({ revogado: true }, 'Este aparelho foi desligado — entre de novo.');
+  if (x.pin && x.pin.trocar && !provisorio) return nao({ trocar: true }, 'Troque o PIN provisório para continuar.');
+  return { mat: t.m, ap: t.a, x: x, novo: +t.e > Date.now() && Date.now() > +t.i + MOT_TK_MS / 2 ? motToken_(A, t.m, +x.tv, t.a) : null };
+}
+function motPin_(d) {
+  const A = props_(), S = motSessao_(A, d, 0, true); if (S.r) return S.r;
+  const novo = String(d.novo == null ? '' : d.novo), ruim = motPinFraco_(novo, S.mat); if (ruim) return json_({ ok: false, fraco: true, erro: ruim });
+  const K = motConta_(A, S.x, S.mat, S.ap); if (K.r) return K.r;
+  if (!motIgual_(motHashPin_(A, S.x.pin.salt, S.mat, String(d.pin == null ? '' : d.pin)), S.x.pin.h)) return motNao_(K);
+  if (novo === String(d.pin)) { K.volta(); return json_({ ok: false, fraco: true, erro: 'O PIN novo precisa ser diferente do atual.' }); }
+  const salt = motAcaso_().slice(0, 22), h = motHashPin_(A, salt, S.mat, novo); let tv = 0;
+  const o = motCadMuda_(A, '', function (q) { const y = q.m[S.mat]; K.zera(q); tv = y.tv = (+y.tv || 0) + 1; y.pin = { alg: 'hs256-1', salt: salt, h: h, at: new Date().toISOString(), trocar: false }; }); if (!o) return motOcupado_();
+  K.volta(); const t = motToken_(A, S.mat, tv, S.ap); return json_({ ok: true, token: t.token, exp: t.exp });
+}
+function motSair_(d) {
+  const A = props_(), S = motSessao_(A, d, MOT_EXTRA_MS, true); if (S.r) return S.r;
+  return motCadMuda_(A, '', function (o) { const y = o.m[S.mat]; y.aps = (y.aps || []).filter(function (a) { return a.id !== S.ap; }); }) ? json_({ ok: true }) : motOcupado_();
+}
+/* pacote das linhas liberadas (Zero-Data); motorista preso a uma frente só recebe a frente dele */
+function motPacLe_(S) {
+  const f = ultimo_(motPasta_(''), 'pacote.json'); if (!f) return null;
+  const o = JSON.parse(f.getBlob().getDataAsString('UTF-8')); if (S.x.frente) o.L = (o.L || []).filter(function (l) { return l.fr === S.x.frente; }); return o;
+}
+function motPacote_(d) {
+  const A = props_(), S = motSessao_(A, d); if (S.r) return S.r;
+  const pac = JSON.parse(A.MOT_PAC || '{}'), r = { ok: true, rev: pac.rev || '', minApp: MOT_MIN }; if (S.novo) { r.token = S.novo.token; r.exp = S.novo.exp; }
+  if (pac.rev && d.rev === pac.rev) { r.igual = true; return json_(r); }
+  r.dados = motPacLe_(S); if (!r.dados) r.vazio = true; return json_(r);
+}
+function motArqFoto_(k) { return slug_(k).slice(0, 80) + '.json'; }
+function motFotos_(d) {
+  const A = props_(), S = motSessao_(A, d); if (S.r) return S.r;
+  const k = typeof d.linha === 'string' ? d.linha : '', P = motPacLe_(S); if (!P || !(P.L || []).some(function (l) { return l.k === k; })) return json_({ ok: false, negado: true, erro: 'linha não liberada' });   // só o que está no pacote dele vira nome de arquivo
+  const f = ultimo_(motPasta_('fotos-pontos'), motArqFoto_(k)), o = f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : null;
+  return json_(o && o.linha === k ? { ok: true, dados: o } : { ok: true, vazio: true });
+}
+/* arquivos de um envio (<id> ou <id>~n) na entrada ou nos importados do mês; o Drive aceita pasta repetida: olha todas */
+function motAcha_(nome) {
+  const f = ultimo_(motPasta_('entrada'), nome + '.json'); if (f) return { f: f, onde: 'entrada' };
+  const it = motPasta_('importados').getFoldersByName(nome.slice(0, 4) + '-' + nome.slice(4, 6)); while (it.hasNext()) { const g = ultimo_(it.next(), nome + '.json'); if (g) return { f: g, onde: 'importado' }; }
+  return null;
+}
+function motSelo_(A, id, sha, at) { return motHmac_(motSeg_(A, 'MOT_PEPPER'), 'selo|' + id + '|' + sha + '|' + at); }
+function motShaDe_(x) { const c = {}; Object.keys(x).forEach(function (k) { if (k !== 'sha') c[k] = x[k]; }); return sha_(canon_(c)); }
+/* motivo da recusa ('' = pode gravar) */
+function motRuim_(x, S, F) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return 'envio sem dados';
+  if (x.v !== 1 || typeof x.id !== 'string' || !MOT_ID_.test(x.id)) return 'identificação do envio inválida';
+  if (typeof x.kind !== 'string' || !tem_(MOT_PARES_, x.kind) || MOT_PARES_[x.kind].indexOf(x.tipo) < 0) return 'tipo de envio inválido';
+  if (x.mat !== S.mat || x.ap !== S.ap) return 'o envio é de outra matrícula ou de outro aparelho';
+  if (bytes_(JSON.stringify(x)) > MOT_JSON_MAX) return 'envio maior que 1 MB';
+  const L = x.fotos === undefined ? [] : x.fotos; if (!Array.isArray(L) || !Array.isArray(F) || L.length !== F.length || F.length > 6) return 'fotos fora do limite (até 6)';
+  for (let k = 0; k < F.length; k++) {
+    const u = F[k]; if (typeof u !== 'string' || u.indexOf('data:image/jpeg;base64,/9j/') !== 0 || (u.length - 23) * 0.75 > MOT_FOTO_MAX + 2 || !/^[A-Za-z0-9+/]+=*$/.test(u.slice(23))) return 'foto ' + (k + 1) + ' inválida ou maior que 400 KB';
+    if (sha_(u) !== L[k]) return 'a foto ' + (k + 1) + ' não confere com o envio';
+  }
+  return motShaDe_(x) === x.sha ? '' : 'o conteúdo não confere com o sha';
+}
+/* só acréscimo e sem trava global (§3.6): cada envio cria o seu arquivo {env, dados}; nada é trocado nem apagado. Dois pedidos idênticos ao mesmo tempo podem
+   criar dois arquivos iguais (o Drive aceita): o importador junta por id + sha. */
+function motEnviar_(d) {
+  const A = props_(), S = motSessao_(A, d, MOT_EXTRA_MS); if (S.r) return S.r;
+  const c = CacheService.getScriptCache(), kc = 'ME:' + S.mat, nq = +(c.get(kc) || 0); if (nq >= 300) return motOcupado_();   // teto de envios por matrícula em 6 h: um token não enche o Drive
+  const x = d.dados, F = d.fotos === undefined ? [] : d.fotos, ruim = motRuim_(x, S, F); if (ruim) return json_({ ok: false, recusado: true, erro: ruim });
+  c.put(kc, String(nq + 1), 21600);
+  let nome = x.id, n = 1;
+  for (; n <= 9; n++) { nome = x.id + (n > 1 ? '~' + n : ''); const q = motAcha_(nome); if (!q) break; const o = JSON.parse(q.f.getBlob().getDataAsString('UTF-8')); if (o.dados && o.dados.sha === x.sha) return json_(motRecibo_(o.env)); }
+  if (n > 9) return json_({ ok: false, recusado: true, erro: 'versões demais do mesmo envio' });
+  const at = new Date().toISOString(), a = S.x.aps.filter(function (q) { return q.id === S.ap; })[0] || {}, ids = [];
+  if (F.length) { const pf = sub_(motPasta_('fotos'), nome.slice(0, 4) + '-' + nome.slice(4, 6)); F.forEach(function (u, k) { const id = fotoJpg_(pf, nome + '_' + (k + 1) + '.jpg', u); if (!id) throw new Error('foto não gravada'); ids.push(id); }); }   // foto antes do JSON
+  const env = { v: 1, id: x.id, arq: nome, sha: x.sha, at: at, selo: motSelo_(A, x.id, x.sha, at), conferir: n > 1, fotos: ids, nome: S.x.nome || '', ap: S.ap, apNome: a.nome || '', apEm: a.em || '' };
+  const f = motPasta_('entrada').createFile(nome + '.json', JSON.stringify({ env: env, dados: x }), 'application/json'); f.setDescription('selo:' + env.selo);
+  PropertiesService.getScriptProperties().setProperty('MOT_CX', String(Date.now()));   // o Estúdio aberto percebe na próxima consulta
+  return json_(motRecibo_(env));
+}
+function motRecibo_(e) { return { ok: true, id: e.id, arq: e.arq, sha: e.sha, selo: e.selo, at: e.at, conferir: !!e.conferir, nFotos: (e.fotos || []).length }; }
+
+/* ---------- ações do Estúdio: cadastro (só ADMIN) ---------- */
+function motHist_(u, a, n) { histAdd_({ at: new Date().toISOString(), by: u.nome, email: u.email, mat: u.mat, itens: [{ t: 'Motorista', a: a, n: n }] }); }
+function motCadLer_() {   // nunca salt nem h
+  const o = motCadLe_(), m = {}, agora = Date.now();
+  Object.keys(o.m).forEach(function (k) { const x = o.m[k], f = x.falha || {}, ns = [f].concat(Object.keys(f.ap || {}).map(function (a) { return f.ap[a]; })), n = Math.max.apply(null, ns.map(function (q) { return +q.n || 0; }));
+    m[k] = { nome: x.nome || '', st: x.st, frente: x.frente || '', temPin: !!(x.pin && x.pin.h), trocar: !!(x.pin && x.pin.trocar), pinAt: (x.pin && x.pin.at) || '', falhas: n, preso: n >= 10, espera: ns.some(function (q) { return +q.ate > agora; }), aps: (x.aps || []).map(function (a) { return { id: a.id, nome: a.nome, em: a.em, ult: a.ult }; }), criado: x.criado || {} }; });
+  return json_({ ok: true, rev: +o.rev || 0, m: m, freio: (o.freio && o.freio.on) || '' });
+}
+/* {itens:[{mat,nome,st,frente}], liberar:[mat], soltar:[{mat,ap}], freio:false} — só acrescenta e altera; motorista nunca é apagado (fica inativo) */
+function motCadGravar_(d, u) {
+  const A = props_(), L = Array.isArray(d.itens) ? d.itens.slice(0, 1000) : [], lib = (Array.isArray(d.liberar) ? d.liberar : []).map(motMat_).filter(String), sol = Array.isArray(d.soltar) ? d.soltar : [], agora = new Date().toISOString(); let n = 0, falta = '';
+  L.forEach(function (i) { if (!motMat_(i && i.mat) || !txt80_(i.nome)) falta = falta || String((i && i.mat) || '(vazia)').slice(0, 30); }); if (falta) return json_({ ok: false, erro: 'matrícula ou nome inválido: ' + falta + ' — nada foi gravado' });
+  const c = CacheService.getScriptCache(), o = motCadMuda_(A, u.email, function (o) {
+    motPastas_();
+    L.forEach(function (i) {
+      const k = motMat_(i.mat), y = tem_(o.m, k) ? o.m[k] : (o.m[k] = { nome: '', st: 'ativo', frente: '', pin: null, tv: 0, falha: { n: 0, ate: 0, ap: {} }, aps: [], criado: { at: agora, by: u.email } }), st = ['ativo', 'bloqueado', 'inativo'].indexOf(i.st) >= 0 ? i.st : y.st;
+      if (st !== y.st) y.tv = (+y.tv || 0) + 1;   // bloquear, inativar ou reativar derruba os aparelhos
+      y.nome = txt80_(i.nome); y.frente = txt80_(i.frente === undefined ? y.frente : i.frente); y.st = st; n++;
+    });
+    lib.forEach(function (k) { if (!tem_(o.m, k)) return; const y = o.m[k]; Object.keys((y.falha && y.falha.ap) || {}).concat((y.aps || []).map(function (a) { return a.id; })).forEach(function (a) { c.remove('MF:' + k + ':' + a); }); c.remove('MF:' + k); y.falha = { n: 0, ate: 0, ap: {} }; n++; });
+    sol.forEach(function (s) { const k = motMat_(s && s.mat); if (!tem_(o.m, k)) return; o.m[k].aps = (o.m[k].aps || []).filter(function (a) { return a.id !== s.ap; }); n++; });
+    if (d.freio === false) { o.freio = {}; o.x = {}; c.remove('MFU'); for (let i = 0; i < 64; i++) c.remove('MF:#b' + i); n++; }
+    return n > 0;
+  });
+  if (!o) return motOcupado_();
+  if (n) motHist_(u, 'cadastro', L.length + ' alterado(s) · ' + lib.length + ' desbloqueado(s) · ' + sol.length + ' aparelho(s) desligado(s)' + (d.freio === false ? ' · entrada de aparelho novo liberada' : ''));
+  return json_({ ok: true, n: n, rev: o.rev });
+}
+/* PIN provisório: devolvido UMA vez, nunca gravado aberto nem em histórico */
+function motCadPin_(d, u) {
+  const A = props_(), L = (Array.isArray(d.mats) ? d.mats : []).map(motMat_).filter(String).slice(0, 300), pins = {}, N = {}; if (!L.length) return json_({ ok: false, erro: 'nenhuma matrícula' });
+  motSeg_(A, 'MOT_PEPPER');
+  L.forEach(function (k) { let p; do p = String(parseInt(Utilities.getUuid().slice(0, 8), 16) % 10000 + 10000).slice(1); while (motPinFraco_(p, k)); const s = motAcaso_().slice(0, 22); N[k] = { p: p, salt: s, h: motHashPin_(A, s, k, p) }; });
+  const c = CacheService.getScriptCache(), o = motCadMuda_(A, u.email, function (o) {
+    L.forEach(function (k) { if (!tem_(o.m, k)) return; const y = o.m[k]; (y.aps || []).forEach(function (a) { c.remove('MF:' + k + ':' + a.id); }); c.remove('MF:' + k); y.tv = (+y.tv || 0) + 1; y.falha = { n: 0, ate: 0, ap: {} }; y.pin = { alg: 'hs256-1', salt: N[k].salt, h: N[k].h, at: new Date().toISOString(), trocar: true }; pins[k] = N[k].p; });
+  });
+  if (!o) return motOcupado_();
+  motHist_(u, 'PIN provisório', Object.keys(pins).length + ' gerado(s)'); return json_({ ok: true, pins: pins });
+}
+
+/* ---------- ações do Estúdio: pacote e caixa (permissão mot) ---------- */
+/* nome de motorista no texto do pacote; nome depois de “Rua, Av., Praça, Escola…” é endereço, não pessoa */
+function motNomeEm_(txt, nome) {
+  const n = nrm_(nome).replace(/[^a-z0-9]+/g, ' ').trim(); if (n.length < 8 || n.indexOf(' ') < 0) return false;
+  const t = ' ' + txt + ' '; let i = t.indexOf(' ' + n + ' ');
+  for (; i >= 0; i = t.indexOf(' ' + n + ' ', i + 1)) if (!/ (r|rua|av|avenida|tv|travessa|pc|praca|rod|rodovia|al|alameda|estr|estrada|marg|marginal|escola|e m|e e|hospital|ponte|bairro|jardim|vila)( (dr|dra|doutor|doutora|ver|vereador|vereadora|prof|profa|professor|professora|cel|coronel|pe|padre|pres|presidente|gov|governador|dep|deputado|eng|engenheiro|cap|capitao|gen|general|mons|monsenhor|sen|senador))?$/.test(t.slice(0, i))) return true;
+  return false;
+}
+function motTextos_(o, out) { if (typeof o === 'string') out.push(o); else if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (['line', 'logo', 'k', 'sig'].indexOf(k) < 0) motTextos_(o[k], out); }); return out; }
+/* {fotos:{'<L.key>':'<json>'}, pacote:'<json>'} — as fotos podem vir em pedidos separados, antes do pacote */
+function motPacoteGravar_(d, u) {
+  const A = props_(), C = motCadLe_(), F = d.fotos && typeof d.fotos === 'object' ? d.fotos : {}, ks = Object.keys(F), ruim = function (e) { return json_({ ok: false, recusado: true, erro: e + ' — nada foi gravado' }); };
+  for (let i = 0; i < ks.length; i++) {
+    let o = null; try { o = JSON.parse(F[ks[i]]); } catch (x) {}
+    if (!o || o.v !== 1 || o.linha !== ks[i] || !o.f || Object.keys(o).some(function (k) { return ['v', 'linha', 'rev', 'f'].indexOf(k) < 0; }) || Object.keys(o.f).some(function (p) { return !/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.f[p]); })) return ruim('fotos inválidas em ' + ks[i].slice(0, 60));
+    if (F[ks[i]].length > MOT_FLINHA_MAX) return ruim('as fotos de ' + ks[i].slice(0, 60) + ' passam de 1,5 MB');
+  }
+  let p = null; const t = d.pacote;
+  if (t !== undefined) {
+    if (typeof t !== 'string' || bytes_(t) > MOT_PAC_MAX) return ruim('o pacote passa de 3 MB');
+    try { p = JSON.parse(t); } catch (x) {}
+    if (!p || p.kind !== 'rota-studio-mot-pacote' || p.v !== 1 || !/^[\\w-]{4,60}$/.test(String(p.rev || '')) || !Array.isArray(p.L)) return ruim('pacote inválido');
+    if (PAX_RE_.test(t) || /"(mat|matricula|pin|salt|email|by|avaliador|pax)":/.test(t)) return ruim('o pacote traz campo de pessoa');
+    /* o Estúdio não conhece o cadastro (só o ADMIN lê): nome e matrícula de motorista são conferidos aqui */
+    const T = motTextos_(p, []), txt = nrm_(T.join(' | ')).replace(/[^a-z0-9]+/g, ' '), S = {}; T.forEach(function (s) { S[s.trim()] = 1; });
+    if (/[^\\s@]+@[^\\s@]+\\.[a-z]{2,}|AIza[\\w-]{30,}/i.test(T.join(' | '))) return ruim('o pacote traz e-mail ou chave de API');
+    const mats = {}; (txt.match(/\\bmat(r|ricula)? ?(n |no )?[a-z0-9]+/g) || []).forEach(function (s) { mats[s.split(' ').pop().replace(/^mat(ricula|r)?/, '')] = 1; });
+    for (const k in C.m) if (motNomeEm_(txt, C.m[k].nome) || (k.length >= 4 && tem_(S, k)) || tem_(mats, k.toLowerCase())) return ruim('o pacote traz nome ou matrícula de motorista');
+  }
+  if (!p && !ks.length) return json_({ ok: false, erro: 'nada para gravar' });
+  if (d.conferir) return json_({ ok: true, conferido: true });   // o Estúdio confere o pacote antes de mandar as fotos em vários pedidos
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(20000)) return motOcupado_();
+  try {
+    motPastas_();
+    const poe = function (P, nm, c) { const f = ultimo_(P, nm); if (f) f.setContent(c); else P.createFile(nm, c, 'application/json'); };
+    ks.forEach(function (k) { poe(motPasta_('fotos-pontos'), motArqFoto_(k), F[k]); });
+    if (p) { poe(motPasta_(''), 'pacote.json', t); PropertiesService.getScriptProperties().setProperty('MOT_PAC', JSON.stringify({ rev: p.rev, at: new Date().toISOString(), by: String(u.nome || '').slice(0, 60), kb: Math.round(bytes_(t) / 1024), nL: p.L.length })); }
+  } finally { lk.releaseLock(); }
+  if (p) motHist_(u, 'pacote', p.L.length + ' linha(s) · ' + Math.round(t.length / 1024) + ' KB');
+  return json_({ ok: true, rev: p ? p.rev : '', fotos: ks.length });
+}
+/* o Estúdio lê o pacote atual para reaproveitar as manobras do traçado que não mudou (sig) e só mandar as fotos novas (fv) */
+function motPacoteLer_() { const f = ultimo_(motPasta_(''), 'pacote.json'); return f ? ContentService.createTextOutput('{"ok":true,"dados":' + f.getBlob().getDataAsString('UTF-8') + '}').setMimeType(ContentService.MimeType.JSON) : json_({ ok: true, vazio: true }); }
+function motInt_(A, o) { const e = o.env || {}, x = o.dados || {}; return { sha: motShaDe_(x) === x.sha && x.sha === e.sha, selo: !!e.selo && motIgual_(motSelo_(A, x.id, x.sha, e.at), e.selo) }; }
+/* o que chegou e ainda não entrou no resumo mensal (até 40 arquivos ou 4 MB por pedido). A caixa não reserva: duas pessoas podem importar juntas, a revisão da parte decide e a junção é por id */
+function motCaixa_(d) {
+  const A = props_(), it = motPasta_('entrada').getFiles(), out = []; let tam = 0, mais = false;
+  while (it.hasNext()) {
+    const f = it.next(); if (!/\\.json$/.test(f.getName())) continue; const ds = f.getDescription() || '', er = ds.indexOf('erro:') === 0; if (er && !d.todos) continue;
+    if (out.length >= 40 || tam > 4e6) { mais = true; break; }
+    const t = f.getBlob().getDataAsString('UTF-8'); tam += t.length; let o = null; try { o = JSON.parse(t); } catch (x) {}
+    out.push(o && o.dados && o.env ? { f: f.getId(), nome: f.getName(), env: o.env, dados: o.dados, int: motInt_(A, o), erro: er ? ds.slice(5) : '' } : { f: f.getId(), nome: f.getName(), ruim: true, erro: er ? ds.slice(5) : 'arquivo ilegível ou fora do formato' });
+  }
+  return json_({ ok: true, itens: out, mais: mais });
+}
+/* move o importado (nunca apaga) e anota o motivo do que não entrou; só mexe em arquivo que está em motorista/entrada */
+function motFeito_(d) {
+  const ent = motPasta_('entrada'), eid = ent.getId(), pega = function (id) { try { const f = DriveApp.getFileById(String(id || '').slice(0, 80)); return f.getParents().next().getId() === eid ? f : null; } catch (x) { return null; } };
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(20000)) return motOcupado_(); let n = 0;
+  try {
+    (Array.isArray(d.ids) ? d.ids : []).slice(0, 60).forEach(function (id) { const f = pega(id), m = f && /^(20\\d\\d)(\\d\\d)\\d\\d-/.exec(f.getName()); if (!m) return; f.moveTo(sub_(motPasta_('importados'), m[1] + '-' + m[2])); n++; });
+    (Array.isArray(d.prob) ? d.prob : []).slice(0, 60).forEach(function (p) { const f = pega(p && p.id); if (f) f.setDescription('erro:' + txt80_(p.msg)); });
+  } finally { lk.releaseLock(); }
+  return json_({ ok: true, n: n });
+}
+function motOriginal_(arq) { const m = MOT_ARQ_.exec(String(arq || '')), q = m && motAcha_(m[1]); if (!q) return null; const o = JSON.parse(q.f.getBlob().getDataAsString('UTF-8')); o.onde = q.onde; return o; }
+function motArquivo_(d) { const o = motOriginal_(d.id); return o ? json_({ ok: true, onde: o.onde, env: o.env, dados: o.dados, int: motInt_(props_(), o) }) : json_({ ok: false, erro: 'original não encontrado' }); }
+/* foto pelo envio e posição: o id do arquivo vem do envelope selado, nunca do cliente */
+function motFoto_(d) {
+  const o = motOriginal_(d.id), id = o && ((o.env || {}).fotos || [])[+d.k]; if (!id) return json_({ ok: false, erro: 'foto não encontrada' });
+  const b = DriveApp.getFileById(id).getBlob(); return json_({ ok: true, url: 'data:image/jpeg;base64,' + Utilities.base64Encode(b.getBytes()) });
+}
+/* estado para o ?base=versao, fora de “partes” e só para quem tem a permissão */
+function motVer_(A) {
+  const o = { min: MOT_MIN, pac: JSON.parse(A.MOT_PAC || 'null'), frota: +(ptInfo_('frota', A) || {}).rev || 0, meses: {}, cx: +A.MOT_CX || 0, cad: +A.MOT_REV || 0 };
+  Object.keys(A).forEach(function (k) { if (k.indexOf('PT_mot_') === 0) o.meses[k.slice(7)] = +(ptInfo_(k.slice(3), A) || {}).rev || 0; }); return o;
+}
+
 function doPost(e) {
   try { return envio_(e); } catch (x) { return json_({ ok: false, erro: 'o servidor não conseguiu gravar (' + x.message + ')' }); }   // 3.10.0
 }
 function envio_(e) {
   let d = null;
   try { d = JSON.parse(e.postData.contents); } catch (x) {}
+  const dm = d && typeof d === 'object' ? motDespacho_(d) : null; if (dm) return dm;   // 3.11.0: motorista antes do acesso_, por tabela fechada
   const a = d ? acesso_(d.t, d.g) : { ok: false, erro: 'chave inválida' };
   if (!a.ok) return semAcesso_(a);
   const u = a.u, pode = function (k) { return !u || !!permDe_(u)[k]; };
   if (d.acao === 'auth') return u ? json_({ ok: true, email: u.email, nome: u.nome, mat: u.mat, perfil: u.perfil, perm: permDe_(u), modo: authModo_() }) : json_({ ok: false, erro: 'entre com o Google' });
   if (/^(usuarios-|reconciliar$|legado$|compactar$|auditar-raiz$|chaves-gravar$|cotas-gravar$|migrar$|desmigrar$)/.test(String(d.acao || ''))) return u && permDe_(u).admin ? admin_(d, u) : json_({ ok: false, negado: true, erro: 'só o administrador' });
+  if (/^mot-/.test(String(d.acao || ''))) return motEstudio_(d, u) || json_({ ok: false, erro: 'pedido desconhecido' });   // 3.11.0: login Google sempre
   if (d.acao === 'geo-buscar') return u && permDe_(u).plan ? geoBuscar_(d) : json_({ ok: false, negado: true, erro: 'a busca de endereços só vale com o login do Google e o Planejamento' });   // 3.5.2: a chave do campo nunca
   if (d.acao === 'rota-buscar') return u && permDe_(u).plan ? rotaBuscar_(d) : json_({ ok: false, negado: true, erro: 'a rota comercial só vale com o login do Google e o Planejamento' });   // 3.6.0 @37
   if (d.acao === 'inteligencia-gravar') return ['plan', 'base'].some(pode) ? intelGravar_(d) : negado_('gravar a inteligência de rotas');
   if (d.acao === 'usuario') return usuario_(d);
   if (d.acao === 'base-gravar') return ['plan', 'base', 'pub', 'acomp', 'sst'].some(pode) ? baseGravar_(d, u) : negado_('gravar a base');
-  if (d.acao === 'partes-gravar') return ['plan', 'base', 'pub', 'acomp', 'sst'].some(pode) ? partesGravar_(d, u) : negado_('gravar a base');
+  if (d.acao === 'partes-gravar') return ['plan', 'base', 'pub', 'acomp', 'sst', 'mot'].some(pode) ? partesGravar_(d, u) : negado_('gravar a base');
   if (d.acao === 'cenario-apagar') return pode('plan') ? cenApagar_(d, u) : negado_('arquivar cenários do Planejamento');
   if (d.acao === 'cenario-restaurar') return u && permDe_(u).admin ? cenRestaurar_(d, u) : json_({ ok: false, negado: true, erro: 'só o administrador restaura cenários' });
   if (d.acao === 'gravar' && d.nome === 'Rota Studio - dados.json') return json_({ ok: false, erro: 'versão antiga do Estúdio de Rotas — feche esta aba e abra de novo (Ctrl+F5)' });
@@ -12205,7 +13019,7 @@ function routeMenu(ev){const r=cur();const go=i=>{S.cur=i;SEL.stop=null;SEL.leg=
 function addRoute(r){if(MOD!=='plan')setMod('plan');S.routes.push(r);S.cur=S.routes.length-1;SEL.stop=null;changed({fit:true});setTab('stops');}
 async function traceAll(){const list=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked!==false),keep=cur();for(const r of list){showProgress('Traçando '+(list.indexOf(r)+1)+'/'+list.length+': '+r.name);await runRecalc(r,!r.calc||isStale(r));}hideProgress();if(keep&&S.routes.includes(keep))S.cur=S.routes.indexOf(keep);renderAll();toast(list.length+' rota(s) traçada(s).','ok');}
 const selectedExport=()=>{const boxes=qsa('[data-exp]');if(!boxes.length)return[...S.routes];const sel=S.routes.filter((r,i)=>document.querySelector(`[data-exp="${i}"]`)?.checked);if(!sel.length)toast('Marque ao menos uma rota na lista.','warn');return sel;};
-const ACT={...HEALTH_ACT,...INTEL_ACT,...PAX_ACT,...GEO_ACT,...GEOP_ACT,...BX_ACT,...AI_ACT,...MOTOR_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
+const ACT={...MOT_ACT,...HEALTH_ACT,...INTEL_ACT,...PAX_ACT,...GEO_ACT,...GEOP_ACT,...BX_ACT,...AI_ACT,...MOTOR_ACT,...SHELL_ACT,...CEN_ACT,...PT_ACT,...REG_ACT,...CAT_ACT,...SYNC_ACT,...DRAG_ACT,...PAIR_ACT,...PUB_ACT,...ACOMP_ACT,...PP_ACT,...HELP_ACT,...DUP_ACT,...UNM_ACT,...NT_ACT,...FLOW_ACT,...AT_ACT,...EXT_ACT,...NET_ACT,
  mod:el=>setMod(el.dataset.m),
  board:()=>{if(MOD!=='base')setMod('base');BOARD_ON=!BOARD_ON;renderBoard();},boardCsv:()=>boardCsv(),boardPrint:()=>{document.body.classList.add('bdprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('bdprint'),500);},100);},
  catNetFit:()=>{LY.temp?.clearLayers();NET_ACT.netFit();},
