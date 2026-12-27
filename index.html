@@ -1198,7 +1198,7 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.3';
+const APP_VERSION='3.11.4';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1500,7 +1500,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.3';
+const APP_VERSION='3.11.4';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7396,7 +7396,7 @@ async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de
   P[id]={n,...(r.r?{r:r.r}:{}),ll:[+(+r.lat).toFixed(6),+(+r.lon).toFixed(6)],...(r.k==='t'?{t:1}:{}),...(v?{s:v.cls,asp:v.asp.map(String),rest:v.rest.map(String)}:{}),...(d?{dica:d}:{}),...(v?.phs?.[0]?{f:1}:{})};}return id;};
  let vivo=rede;const nT=Ls.reduce((a,l)=>a+l.trips.length,0),cercas=(CAT.mot?.cercas||[]).filter(c=>Array.isArray(c.ring)&&c.ring.length>2),L=[];let i=0;
  for(const[q,ln]of Ls.entries()){const T=[],f={};
-  for(const rt of ln.trips){prog('Traçado e manobras '+(++i)+' de '+nT+'…');const b=pubTrip(rt);if(!b)continue;const v=catVerActive(rt),g=tripGeom(v),R=b.rows.filter(r=>!r.xo),pos=motPos(R,g),S=R.map((r,j)=>({p:pt(r),t:r.t||'',m:motKm(pos[j])}));
+  for(const rt of ln.trips){prog('Traçado e manobras '+(++i)+' de '+nT+'…');const b=pubTrip(rt);if(!b)continue;/* posições medidas na linha que o aparelho recebe: ela não tem o vai e volta que o traçado da Base pode ter */const v=catVerActive(rt),g=decodePoly(b.line),R=b.rows.filter(r=>!r.xo),pos=motPos(R,g),S=R.map((r,j)=>({p:pt(r),t:r.t||'',m:motKm(pos[j])}));
    if(!b.line)rel.semTracado.push((ln.code||ln.name)+' '+rt.dir+' '+(rt.time||''));
    /* m2 = regra das manobras: mudou a regra, muda a assinatura e nada antigo é reaproveitado */const sig=gHash('m2'+b.line)+gHash(S.map(x=>x.p+'@'+x.m).join('|'));let man=ant.sig.get(sig),src='valhalla';if(man)rel.reuso++;
    else if(b.line){man=null;if(vivo)try{man=await motManVh(g,pos);}catch(e){if(e.noServer)vivo=false;}if(man)rel.valhalla++;else{man=motManGeom(g);src='geom';rel.geom++;}}else{man=[];src='geom';}
