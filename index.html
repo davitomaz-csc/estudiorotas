@@ -1126,6 +1126,8 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 .motapp{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:20px}.motcode{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center}.motcode h4{margin:0}.motcode code{font-size:10px;line-height:1.35;overflow-wrap:anywhere;user-select:all;max-height:58px;overflow:auto;text-align:left}.motcode p{margin:0}.motqr{width:124px;height:124px}.motqr:empty{display:none}
 .motal{border:1px solid #f0b4b4;background:#fff5f5;border-radius:var(--r2);padding:10px 12px;margin-bottom:10px;display:grid;gap:8px;max-height:300px;overflow:auto}.motai{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid #f3cccc;padding-top:8px}.motai .row{flex:none}
 .motfr{border:1px solid var(--line);border-radius:var(--r2);padding:8px 12px;margin-bottom:8px;background:#fff}.motfr summary{cursor:pointer}.motfr summary .check{display:inline-flex}.motfr table{margin-top:8px}
+.motorg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:9px;border:1px solid var(--line);background:#eaf2fb;color:#1f4e79;font-size:10.5px;font-weight:600;line-height:16px;white-space:nowrap}.motorg.man{background:var(--soft);color:var(--muted)}
+.motdw{align-self:center;font-size:12.5px;color:var(--muted)}.motdw b{color:var(--ink);white-space:nowrap}.motint>summary{cursor:pointer;font-weight:700}.motint[open]>summary{margin-bottom:12px}.motint code{font-size:11.5px;overflow-wrap:anywhere}.motsa{grid-template-columns:repeat(3,minmax(0,1fr))}.motdif{margin-top:10px}.motam{max-height:200px;margin-bottom:10px}
 .motpin{font:700 17px/1 Consolas,monospace;letter-spacing:3px}.motprev{width:100%;height:56vh;border:1px solid var(--line);border-radius:var(--r2);background:#d9dde3}
 @media(max-width:1100px){.motapp{grid-template-columns:1fr}}
 /* ---- 3.5.0 · passageiros vigentes: ocupação por viagem e tela Base → Passageiros ---- */
@@ -1198,7 +1200,7 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.4';
+const APP_VERSION='3.11.5';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1500,7 +1502,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.4';
+const APP_VERSION='3.11.5';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7315,7 +7317,7 @@ const MOT_CK=[['oleo','frio','Nível de óleo motor'],['agua','frio','Nível de 
 const MOT_GR={frio:'Veículo Frio',op:'Veículo em Operação',extra:'Itens do contrato'},MOT_RES={S:['Satisfatório','ok'],N:['Não Satisfatório','bad'],X:['Não Inspecionado','warn']},MOT_TL=['Urbana','Fretamento','Especial'],MOT_SV=['ADM','Turno','Outro'];
 const MOT_CFG={raio:50,desvio:100,nMin:5,dias:30,trava:5,ckExtVal:false},MOT_PAC_MAX=3e6,MOT_FLIN_MAX=1.5e6,MOT_FTOT_MAX=12e6;
 const MOT_PARES={operacao:['abertura','viagem','fechamento'],treino:['treino']},MOT_ST={parou:'Parou',passou:'Passou sem parar',pulado:'Não atendido',sem_gps:'Sem GPS'};
-const MOT={ver:null,cx:0,tick:0,busy:false,err:'',aba:'pdm',f:{de:'',ate:'',mat:'',lk:'',pre:'',st:''},frota:{doc:null,rev:0},mes:{},cad:null,rel:null};
+const MOT={ver:null,cx:0,tick:0,busy:false,err:'',aba:'pdm',f:{de:'',ate:'',mat:'',lk:'',pre:'',st:''},frota:{doc:null,rev:0},mes:{},cad:null,rel:null,sync:null};
 /* diferente do can(): sem login, ou com script antigo que não conhece a permissão, é não */
 const motPl=(n,um,varios)=>n+' '+(n===1?um:varios);
 const motCan=()=>!!(AUTH.g&&AUTH.perm&&AUTH.perm.mot);
@@ -7326,7 +7328,7 @@ const motS=(v,n=80)=>String(typeof v==='object'?'':v??'').trim().slice(0,n);
 const motIso=v=>{const t=typeof v==='string'?Date.parse(v):NaN;return Number.isFinite(t)?new Date(t).toISOString():'';};
 const motDia=iso=>{const d=new Date(iso);return iso&&!isNaN(d)?todayIso(d):'';};
 /* saiu do login, trocou de pessoa ou de unidade: nada de motorista fica na memória */
-function motClear(){MOT.ver=null;MOT.cx=MOT.tick=0;MOT.err='';MOT.frota={doc:null,rev:0};MOT.mes={};MOT.cad=null;MOT.rel=null;MOT.f={de:'',ate:'',mat:'',lk:'',pre:'',st:''};}
+function motClear(){MOT.ver=null;MOT.cx=MOT.tick=0;MOT.err='';MOT.frota={doc:null,rev:0};MOT.mes={};MOT.cad=null;MOT.rel=null;MOT.sync=null;MOT.f={de:'',ate:'',mat:'',lk:'',pre:'',st:''};}
 
 /* ---------- CAT.mot: o que está liberado (vai no catálogo; sem pessoas) ---------- */
 const motNovo=()=>({on:false,frentes:{},linhas:{},cercas:[],dicas:{},tipos:{},cfg:{...MOT_CFG,ck:MOT_CK.map(([k,g,l])=>({k,g,l})),ckExtra:[],ckOff:[]}});
@@ -7461,12 +7463,12 @@ async function motParte(id,force){const K=motK(id);if(K.doc&&!force)return K;con
 const motMesLer=(ym,force)=>motParte('mot:'+ym,force);
 /* muda e grava num pedido só; se outra gravação passou na frente (outra pessoa ou esta mesma aba), junta (alertas e correções por id) e tenta de novo.
    A revisão enviada é a da cópia que serviu de base (V), nunca a mais nova da memória: senão o servidor aceitaria um conteúdo que não tem a mudança do outro */
-async function motMuda(ids,fn,resumo){if(!syncWriteGuard('Dados do motorista'))throw new Error('a Base está travada até ressincronizar');const B={},M={},V={};for(const id of ids){const K=await motParte(id);B[id]=clone(K.doc);M[id]=clone(K.doc);V[id]=K.rev;}fn(M);
+async function motMuda(ids,fn,resumo,refaz){if(!syncWriteGuard('Dados do motorista'))throw new Error('a Base está travada até ressincronizar');const B={},M={},V={};for(const id of ids){const K=await motParte(id);B[id]=clone(K.doc);M[id]=clone(K.doc);V[id]=K.rev;}fn(M);
  for(let k=0;k<4;k++){const L=ids.filter(id=>!deq(M[id],B[id]));if(!L.length)return true;
   const j=await livePost({acao:'partes-gravar',partes:L.map(id=>({id,rev:V[id],conteudo:JSON.stringify(M[id])})),resumo:[{t:'Motorista',a:'alterou',n:String(resumo||'').slice(0,80)}]});
   if(j?.ok){for(const id of L){const K=motK(id);K.doc=M[id];K.rev=+j.revs?.[id]||V[id]+1;}return true;}
   if(!j?.conflito&&!j?.ocupado)throw new Error(j?.erro||'o script não gravou');
-  for(const id of L){const K=await motParte(id,true);M[id]=m3(B[id],M[id],K.doc,id==='frota'?'frota':'mes',[]);B[id]=clone(K.doc);V[id]=K.rev;}}
+  for(const id of L){const K=await motParte(id,true);M[id]=m3(B[id],M[id],K.doc,id==='frota'?'frota':'mes',[]);B[id]=clone(K.doc);V[id]=K.rev;if(refaz)M[id]=clone(K.doc);}if(refaz)fn(M);/* carga de planilha: refaz em cima do que o outro gravou, para não passar por cima de um cadastro que acabou de virar manual */}
  throw new Error('outra pessoa está gravando ao mesmo tempo; tente de novo');}
 
 /* ---------- KM reconciliado (§6.4) ---------- */
@@ -7546,10 +7548,82 @@ const motPtNm=id=>id&&motTem(CAT.points,id)?catPointLabel(CAT.points[id]):/^t_/.
 /* ---------- cadastro (só ADMIN; quem guarda e confere é o servidor) ---------- */
 async function motCadLer(){const j=await livePost({acao:'mot-cad-ler'});if(!j?.ok)throw new Error(j?.erro||'o servidor não devolveu o cadastro');MOT.cad=j.m||{};MOT.freio=j.freio||'';return MOT.cad;}
 async function motCadGravar(b){if(!syncWriteGuard('Cadastro de motoristas'))throw new Error('a Base está travada até ressincronizar');const j=await livePost({acao:'mot-cad-gravar',...b});if(!j?.ok)throw new Error(j?.erro||'o servidor não gravou');await motCadLer();return j.n;}
-/* planilha: cabeçalho com matrícula e nome (frente é opcional); devolve o que entra e o motivo do que não entra */
-function motPlanilha(rows){const H=(rows[0]||[]).map(x=>norm(x)),col=re=>H.findIndex(h=>re.test(h)),cm=col(/^(matricula|mat|re|registro)\b/),cn=col(/^(nome|motorista|condutor)\b/),cf=col(/^(frente|cliente|contrato)\b/),itens=[],erros=[],vis=new Set();if(cm<0||cn<0)return{itens,erros:['a planilha precisa das colunas Matrícula e Nome']};
- rows.slice(1).forEach((r,i)=>{const mat=motS(r[cm],20).replace(/\s+/g,''),nome=motS(r[cn]),ft=cf<0?'':motS(r[cf]),fr=ft&&frenteOf(ft)?frenteKey(ft):'';if(!mat&&!nome)return;
-  if(!/^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$/.test(mat)||!nome)erros.push('linha '+(i+2)+': matrícula ou nome inválido');else if(vis.has(mat))erros.push('linha '+(i+2)+': matrícula '+mat+' repetida');else if(ft&&!fr)erros.push('linha '+(i+2)+': frente “'+ft+'” não existe na Base');else{vis.add(mat);itens.push({mat,nome,frente:fr});}});return{itens,erros};}
+/* planilha: o que entra, o que fica de fora e por quê */
+const motPlanilha=rows=>integLe_('motoristas',rows,n=>frenteOf(n)?frenteKey(n):''),motFrotaPlanilha=rows=>integLe_('frota',rows);
+/* a mesma conta da gravação, numa cópia: nada muda */
+const motPrevia=(alvo,P,esp)=>integAplica_(alvo,clone(alvo==='motoristas'?MOT.cad||{}:MOT.frota.doc?.f||{}),P.itens,esp,P.vistos,nowIso(),'');
+/* servidor anterior ao @40 não conhece a origem e passaria por cima: só recebe quem ainda não existe */
+async function motCadLote(P,esp){const velho=!Object.values(MOT.cad||{}).some(x=>x.origem),itens=velho?P.itens.filter(i=>!motTem(MOT.cad,i.mat)):P.itens;return itens.length?motCadGravar({itens,origem:'sync',espelhar:!!esp,vistos:P.vistos}):0;}
+async function motFrotaLote(P,esp){let R=null;await motMuda(['frota'],M=>{R=integAplica_('frota',M.frota.f,P.itens,esp,P.vistos,nowIso(),AUTH.nome||'');},'planilha da frota',true);return R.novos+R.atualizados+R.inativar;}
+/* integração externa: a configuração mora no servidor e nunca traz endereço nem token do ERP */
+const motSheetId=t=>/\/spreadsheets\/d\/([\w-]+)/.exec(t||'')?.[1]||String(t||'').trim();
+async function motSyncPede(b){const j=await livePost(b);if(!j?.ok)throw new Error(/pedido desconhecido/.test(j?.erro||'')?'o script do link ainda não é o @40':j?.erro||'o servidor não respondeu');return j;}
+async function motSyncLer(){const j=await motSyncPede({acao:'mot-sync-cfg',modo:'ler'});MOT.sync={...MOT.sync,cfg:j.cfg||{},api:j.apiPronta||{}};return MOT.sync;}
+
+/* INTEG-INI (3.11.5): trecho IGUAL em src/js/58c_mot_dados.js e src/gas/portal.gs (v3115.test.js confere): a prévia do Estúdio e a gravação do servidor seguem a mesma regra.
+   Registro sem origem 'sync' (feito à mão, ou de antes da 3.11.5) é de uma pessoa: nenhuma carga altera nem inativa. */
+const INTEG_COL_ = {
+  motoristas: { mat: ['matricula', 'mat', 're', 'chapa', 'registro', 'codigo'], nome: ['nome', 'motorista', 'condutor', 'colaborador', 'funcionario'], frente: ['frente', 'cliente', 'contrato'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] },
+  frota: { pre: ['prefixo', 'carro', 'veiculo', 'frota', 'numero', 'num'], modelo: ['modelo', 'descricao', 'carroceria'], cap: ['lugares', 'capacidade', 'cap', 'assentos'], km: ['hodometro', 'km', 'odometro'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] }
+};
+const INTEG_ST_ = { motoristas: [[/^(inativ|demitid|desligad)/, 'inativo'], [/^(bloque|afastad)/, 'bloqueado'], [/^ativ/, 'ativo']], frota: [[/^(inativ|baixad)/, 'inativo'], [/manut|oficina/, 'manutencao'], [/^ativ/, 'ativo']] }, INTEG_MAX_ = 5000;
+function integTx_(v, n) { return (v === null || v === undefined || typeof v === 'object' ? '' : String(v)).replace(/\s+/g, ' ').replace(/[<>]/g, '').trim().slice(0, n); }
+function integNm_(v) { return integTx_(v, 200).replace(/([a-z])([A-Z])/g, '$1 $2').normalize('NFD').replace(/[^ -~]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+/* 123.456, 123,456 e 123456 = cento e vinte e três mil; 1.234,5 e 1234.5 têm decimal. null = inválido */
+function integKm_(v) {
+  if (typeof v === 'number') return v > 0 && v < 1e7 ? Math.round(v) : null;
+  const s = integTx_(v, 30).replace(/\s|km/gi, ''), i = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')); if (!/^\d[\d.,]*$/.test(s)) return null;
+  const n = i < 0 || /^\d{1,3}([.,]\d{3})+$/.test(s) ? +s.replace(/[.,]/g, '') : +(s.slice(0, i).replace(/[.,]/g, '') + '.' + s.slice(i + 1)); return n > 0 && n < 1e7 ? Math.round(n) : null;
+}
+/* T = [cabeçalho, linhas…]. vistos = chave que está no arquivo mas ficou de fora por outro erro: o espelho não pode inativar quem está no arquivo */
+function integLe_(alvo, T, frenteDe) {
+  const mot = alvo === 'motoristas', H = (T[0] || []).map(integNm_), C = {}, itens = [], erros = [], vistos = [], ja = {}, W = INTEG_COL_[alvo];
+  Object.keys(W).forEach(function (k) { let c = -1; W[k].forEach(function (w) { if (c < 0) c = H.indexOf(w); }); if (k !== 'extId') W[k].forEach(function (w) { if (c < 0) c = H.findIndex(function (h) { return h.indexOf(w + ' ') === 0; }); }); if (c >= 0) C[k] = c; });
+  if (mot ? C.mat === undefined || C.nome === undefined : C.pre === undefined) return { itens: itens, vistos: vistos, erros: [mot ? 'a planilha precisa das colunas Matrícula e Nome' : 'a planilha precisa da coluna Prefixo'] };
+  if (T.length - 1 > INTEG_MAX_) return { itens: itens, vistos: vistos, erros: ['mais de ' + INTEG_MAX_ + ' linhas: divida o arquivo'] };
+  T.slice(1).forEach(function (r, n) {
+    const bruto = function (k) { return C[k] === undefined || !r ? '' : r[C[k]]; }, cel = function (k, t) { return integTx_(bruto(k), t); }, fora = function (m) { erros.push('linha ' + (n + 2) + ': ' + m); }, i = {};
+    const k = mot ? cel('mat', 21).replace(/\s+/g, '') : cel('pre', 40).replace(/[^\w-]/g, '').slice(0, 20), nome = cel('nome', 80), ft = cel('frente', 80), sit = cel('st', 40), ext = cel('extId', 60);
+    if (!k && !nome) { if (!mot && (r || []).some(function (x) { return integTx_(x, 9); })) fora('sem prefixo'); return; }
+    if (mot && (!/^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$/.test(k) || !nome)) { vistos.push(k); return fora('matrícula ou nome inválido'); }
+    if (Object.prototype.hasOwnProperty.call(ja, k)) return fora((mot ? 'matrícula ' : 'prefixo ') + k + ' repetid' + (mot ? 'a' : 'o')); ja[k] = 1; vistos.push(k);
+    i[mot ? 'mat' : 'pre'] = k;
+    if (mot) { const fr = ft ? frenteDe(ft) : ''; if (ft && !fr) return fora('frente “' + ft + '” não existe na Base'); i.nome = nome; if (C.frente !== undefined) i.frente = fr; }
+    else {
+      const m = cel('modelo', 60), c = cel('cap', 10), km = cel('km', 30); if (m) i.modelo = m;
+      if (c) { i.cap = parseInt(c, 10); if (!(i.cap > 0 && i.cap < 100)) return fora('lugares inválido (' + c + ')'); }
+      if (km && km !== '0') { i.km = integKm_(bruto('km')); if (i.km === null) return fora('hodômetro inválido (' + km + ')'); }
+    }
+    if (sit) { const s = integNm_(sit), x = INTEG_ST_[alvo].filter(function (q) { return q[0].test(s); })[0]; if (!x) return fora('situação “' + sit + '” desconhecida'); i.st = x[1]; }
+    if (ext) i.extId = ext;
+    itens.push(i);
+  });
+  return { itens: itens, erros: erros, vistos: vistos };
+}
+/* põe a lista em cima dos registros M (muda M; para a prévia, passe uma cópia) e devolve a contagem */
+function integAplica_(alvo, M, L, espelhar, vistos, agora, por) {
+  const mot = alvo === 'motoristas', R = { novos: 0, atualizados: 0, iguais: 0, inativar: 0, preservados: 0, amostra: [] }, vis = {}, tem = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  const nota = function (a, k, y) { if (R.amostra.length < 60) R.amostra.push({ a: a, k: k, n: (mot ? y.nome : y.modelo) || '', st: y.st }); };
+  (vistos || []).forEach(function (k) { vis[k] = 1; });
+  L.forEach(function (i) {
+    const k = mot ? i.mat : i.pre, novo = !tem(M, k); vis[k] = 1;
+    if (!novo && M[k].origem !== 'sync') { R.preservados++; return nota('manual', k, M[k]); }
+    const y = !novo ? M[k] : mot ? { nome: '', st: 'ativo', frente: '', pin: null, tv: 0, falha: { n: 0, ate: 0, ap: {} }, aps: [], criado: { at: agora, by: por }, origem: 'sync' } : { pre: k, st: 'ativo', hod: {}, alertas: [], origem: 'sync' };
+    const antes = JSON.stringify(y), st = i.st || y.fora || y.st; delete y.fora;
+    ['nome', 'frente', 'modelo', 'cap', 'extId'].forEach(function (c) { if (i[c] !== undefined) y[c] = i[c]; });
+    if (mot && st !== y.st) { y.tv = (+y.tv || 0) + 1; if (st === 'inativo') y.aps = []; }   // a mudança de situação derruba os aparelhos
+    y.st = st;
+    if (i.km !== undefined && !(+(y.hod || {}).km >= i.km)) { y.hod = { km: i.km, at: agora, pdm: '', by: 'integração' }; if (y.hp && y.hp.km <= i.km) delete y.hp; }   // o hodômetro nunca volta; alertas do checklist nem são tocados
+    if (!novo && JSON.stringify(y) === antes) { R.iguais++; return; }
+    y.syncAt = agora; M[k] = y; R[novo ? 'novos' : 'atualizados']++; nota(novo ? 'novo' : 'atualizado', k, y);
+  });
+  if (espelhar) Object.keys(M).forEach(function (k) {
+    const y = M[k]; if (tem(vis, k) || y.st === 'inativo') return; if (y.origem !== 'sync') { R.preservados++; return; }
+    if (mot) { y.tv = (+y.tv || 0) + 1; y.aps = []; } y.fora = y.st; y.st = 'inativo'; y.syncAt = agora; R.inativar++; nota('inativar', k, y);   // fora = a situação que volta se o registro reaparecer no arquivo
+  });
+  return R;
+}
+/* INTEG-FIM */
 /* ===================== Motorista (3.11.0): telas — PDMs, Motoristas & Frota =====================
  Quinto módulo de MODS, visível só com motCan() (login do Google + permissão mot). Telemetria e Calibrador chegam na Onda 3: dependem de viagens reais. */
 const MOT_ABAS=[['pdm','PDMs','sheet'],['frota','Motoristas & Frota','bus'],['tele','Telemetria','route','Telemetria Real × Cadastro'],['calib','Calibrador','spark','Calibrador Estatístico']];
@@ -7616,13 +7690,16 @@ function motDiaDlg(dia){const A=motPdms({de:dia,ate:dia}),M=[...new Map(A.map(d=
 /* ---------- aba Motoristas & Frota ---------- */
 const motAlertas=()=>Object.values(MOT.frota.doc?.f||{}).flatMap(v=>(v.alertas||[]).filter(a=>a.st!=='resolvido').map(a=>({v,a}))).sort((x,y)=>String(y.a.at).localeCompare(String(x.a.at)));
 const motCkNm=k=>motCk().find(x=>x.k===k)?.l||MOT_CK.find(x=>x[0]===k)?.[2]||k;
+/* selo de origem: sem o campo = manual (cadastro de antes da 3.11.5) */
+const motOrig=x=>x.origem==='sync'?`<span class="motorg" title="Veio de planilha, Google Sheets ou ERP: a próxima carga atualiza">Integração</span>`:`<span class="motorg man" title="Feito ou editado por uma pessoa: nenhuma carga altera">Manual</span>`;
+const motOrigP=x=>`<p class="small">Origem: ${motOrig(x)} ${x.origem==='sync'?`<span class="muted">${x.syncAt?'última carga em '+esc(fmtDT(x.syncAt))+'. ':''}Se você salvar aqui, vira Manual e a integração não mexe mais.</span>`:'<span class="muted">planilha e integração não alteram este cadastro.</span>'}</p>`;
 const MOT_CST={ativo:['Ativo','ok'],bloqueado:['Bloqueado','bad'],inativo:['Inativo','']};
 function motFrotaView(){const M=CAT.mot||{},ed=can('base')?'':'disabled',code=motCode(),pac=MOT.ver?.pac,R=MOT.rel,nl=motLinhas().length;
  return `<div class="sec motapp"><div><h3>App do Motorista</h3><label class="check"><input type="checkbox" data-mot="on" ${M.on?'checked':''} ${ed}> Ligado nesta unidade</label>
    <p class="small">${pac?`Pacote no servidor: <b>${motPl(pac.nL,'linha','linhas')}</b>, ${esc(String(pac.kb))} KB, gerado em ${esc(fmtDT(pac.at))}${pac.by?' por '+esc(pac.by):''}.`:'Nenhum pacote gerado ainda.'}</p>${R?`<p class="small muted" id="motRel">Último: ${motPl(R.nT,'viagem','viagens')}, ${motPl(R.nP,'ponto','pontos')}, ${nf(R.bytes/1e6,2)} MB de 3 MB · ${motPl(R.fotos,'foto','fotos')}, ${nf(R.fotosBytes/1e6,1)} MB de 12 MB · manobras: ${R.valhalla+R.reuso} com nome de rua, ${R.geom} só pela curva.${R.avisos.length?'<br>⚠ '+R.avisos.map(esc).join(' · '):''}</p>`:''}
-   <div class="actions"><button class="primary" data-act="motGerar" ${M.on&&nl?'':'disabled'} title="${M.on?'':'Ligue o app primeiro'}">Gerar pacote (${nl} ${nl===1?'linha':'linhas'})</button></div><p class="muted small">Gere de novo quando mudar linha, horário, ponto, cerca ou veículo. O pacote não leva nome, matrícula nem telefone.</p></div>
+   <div class="actions"><button class="primary" data-act="motGerar" ${M.on&&nl?'':'disabled'} title="${M.on?'':'Ligue o app primeiro'}">Gerar pacote (${nl} ${nl===1?'linha':'linhas'})</button><span class="motdw" id="motDwell" title="Minutos somados em cada parada nos horários estimados. Vem de Planejamento → Rota do cenário aberto${CEN?.nome?': '+esc(CEN.nome):''}; versão da Base com embarque próprio usa o dela">Embarque do cenário atual: <b>${nf(dwellOf(),dwellOf()%1?1:0)} min/ponto</b></span></div><p class="muted small">Gere de novo quando mudar linha, horário, ponto, cerca ou veículo. O pacote não leva nome, matrícula nem telefone.</p></div>
    <div class="motcode"><h4>Código da unidade</h4>${code?`<div class="motqr" id="motQr" aria-hidden="true"></div><code id="motCod" tabindex="0">${esc(code)}</code><button class="sm" data-act="motCopy">Copiar código</button><p class="muted small">Só o endereço da unidade, sem segredo: a entrada é pela matrícula e pelo PIN.</p>`:'<p class="muted small">Sem o link do script (💾 Dados) não há código.</p>'}</div></div>
- ${motCadView()}${motVeicView()}
+ ${motCadView()}${motVeicView()}${motSyncView()}
  <div class="sec"><h3>Linhas liberadas <span class="hint">${nl} de ${catLines(rt=>rt.status==='vigente').length}</span></h3>${motLinView(ed)}</div>
  <div class="sec"><h3>Cercas levadas ao motorista <span class="hint">${(M.cercas||[]).length}</span></h3>${(M.cercas||[]).length?M.cercas.map(c=>`<div class="fence"><span>⛔</span><span>${esc(c.nome||'Cerca')} <span class="muted small">${c.linhas?.length?esc(c.linhas.map(k=>k.split('§')[1]||k).join(', ').toUpperCase()):'todas as linhas'}</span></span><button class="sm danger" data-act="motCercaDel" data-id="${esc(c.id)}" ${ed} aria-label="Tirar a cerca ${esc(c.nome||'')} do app do motorista">✕</button></div>`).join(''):'<p class="muted small">Nenhuma. Em Planejamento → Cercas, use “Levar ao motorista”: o app avisa quando o ônibus se aproxima.</p>'}</div>
  <div class="sec"><h3>Dicas de ponto <span class="hint">${Object.keys(M.dicas||{}).length}</span></h3>${motDicaView(ed)}</div>`;}
@@ -7635,10 +7712,10 @@ function motCadView(){if(!motAdm())return '<div class="sec"><h3>Motoristas</h3><
  const E=Object.entries(MOT.cad).sort((a,b)=>String(a[1].nome).localeCompare(String(b[1].nome),'pt')),sem=E.filter(([,x])=>x.st==='ativo'&&!x.temPin).length;
  return `<div class="sec"><h3>Motoristas <span class="hint">${motPl(E.filter(([,x])=>x.st==='ativo').length,'ativo','ativos')}</span></h3>${MOT.freio?`<div class="note bad" role="alert">⚠ Muitas tentativas de PIN erradas na unidade: aparelho novo não entra até alguém liberar. Quem já usa o app continua. <button class="sm" data-act="motFreio">Liberar entrada de aparelho novo</button></div>`:''}
   <div class="actions"><button data-act="motCadDlg" data-id="">＋ Motorista</button><button data-act="motLote">📄 Importar planilha</button><button data-act="motPins" ${E.length?'':'disabled'}>🔑 Gerar PIN dos marcados</button></div>
-  ${E.length?`<div class="scn-wrap motscr"><table class="t mott" id="motCadT"><thead><tr><th><input type="checkbox" data-mot="todos" aria-label="Marcar todos"></th><th>Matrícula</th><th>Nome</th><th>Frente</th><th>Situação</th><th>PIN</th><th>Aparelhos</th><th></th></tr></thead><tbody>${E.map(([m,x])=>`<tr><td><input type="checkbox" data-mc="${esc(m)}" aria-label="Marcar ${esc(x.nome)}" ${sem&&x.st==='ativo'&&!x.temPin?'checked':''}></td><td>${esc(m)}</td><td>${esc(x.nome)}</td><td>${esc(x.frente?motFrenteNm(x.frente):'Todas')}</td><td>${motChip(MOT_CST[x.st]||[x.st,''])}</td><td>${x.preso?motChip(['Travado: '+x.falhas+' erros','bad']):!x.temPin?motChip(['Sem PIN','warn']):x.trocar?motChip(['Provisório','warn']):motChip(['Definido','ok'])}</td><td>${(x.aps||[]).length||'—'}</td><td class="r">${x.preso||x.espera?`<button class="sm" data-act="motLibera" data-id="${esc(m)}">Desbloquear</button> `:''}<button class="sm" data-act="motCadDlg" data-id="${esc(m)}" aria-label="Editar ${esc(x.nome)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Ninguém cadastrado. Comece por um motorista ou importe uma planilha com Matrícula, Nome e Frente.</p>'}</div>`;}
+  ${E.length?`<div class="scn-wrap motscr"><table class="t mott" id="motCadT"><thead><tr><th><input type="checkbox" data-mot="todos" aria-label="Marcar todos"></th><th>Matrícula</th><th>Nome</th><th>Frente</th><th>Situação</th><th>PIN</th><th>Aparelhos</th><th></th></tr></thead><tbody>${E.map(([m,x])=>`<tr><td><input type="checkbox" data-mc="${esc(m)}" aria-label="Marcar ${esc(x.nome)}" ${sem&&x.st==='ativo'&&!x.temPin?'checked':''}></td><td>${esc(m)}</td><td>${esc(x.nome)} ${motOrig(x)}</td><td>${esc(x.frente?motFrenteNm(x.frente):'Todas')}</td><td>${motChip(MOT_CST[x.st]||[x.st,''])}</td><td>${x.preso?motChip(['Travado: '+x.falhas+' erros','bad']):!x.temPin?motChip(['Sem PIN','warn']):x.trocar?motChip(['Provisório','warn']):motChip(['Definido','ok'])}</td><td>${(x.aps||[]).length||'—'}</td><td class="r">${x.preso||x.espera?`<button class="sm" data-act="motLibera" data-id="${esc(m)}">Desbloquear</button> `:''}<button class="sm" data-act="motCadDlg" data-id="${esc(m)}" aria-label="Editar ${esc(x.nome)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Ninguém cadastrado. Comece por um motorista ou importe uma planilha com Matrícula, Nome e Frente.</p>'}</div>`;}
 function motVeicView(){const D=MOT.frota.doc,V=Object.values(D?.f||{}).sort((a,b)=>String(a.pre).localeCompare(String(b.pre),'pt',{numeric:true})),A=motAlertas();if(!D)return '<div class="sec"><h3>Frota</h3><p class="muted small" role="status">Lendo a frota…</p></div>';
  return `<div class="sec"><h3>Frota <span class="hint">${motPl(V.filter(v=>v.st!=='inativo').length,'ativo','ativos')}</span></h3>${A.length?`<div class="motal" role="region" aria-label="Alertas do checklist"><b>${A.length} ${A.length>1?'itens não satisfatórios abertos':'item não satisfatório aberto'}</b>${A.map(({v,a})=>`<div class="motai"><div><b>${esc(v.pre)}</b> · ${esc(motCkNm(a.item))} ${a.st==='em_reparo'?motChip(['Em reparo','warn']):motChip(['Aberto','bad'])}${a.rep?.length?` <span class="muted small">repetido em mais ${motPl(a.rep.length,'checklist','checklists')}</span>`:''}<br><span class="small">${esc(a.obs||'Sem observação')}</span> <span class="muted small">${esc(fmtDT(a.at))}${a.trat?.nota?' · '+esc(a.trat.nota):''}</span></div><div class="row">${Number.isInteger(a.foto)?`<button class="sm" data-act="motFoto" data-id="${esc(a.pdm)}" data-k="${a.foto}">📷 Foto</button>`:''}<button class="sm" data-act="motTrat" data-v="${esc(v.pre)}" data-id="${esc(a.id)}">Tratar</button></div></div>`).join('')}</div>`:''}
-  <div class="actions"><button data-act="motVeicDlg" data-id="">＋ Veículo</button></div>${V.length?`<div class="scn-wrap motscr"><table class="t mott"><thead><tr><th>Prefixo</th><th>Modelo</th><th class="r">Lugares</th><th class="r">Hodômetro validado</th><th>Situação</th><th></th></tr></thead><tbody>${V.map(v=>`<tr><td><b>${esc(v.pre)}</b></td><td>${esc(v.modelo||'—')}</td><td class="r">${v.cap||'—'}</td><td class="r">${motKmTx(motN(v.hod?.km))}${v.hod?.at?`<br><span class="muted small">${esc(fdate(v.hod.at))}</span>`:''}${v.hp?`<br><button class="sm" data-act="motHodOk" data-id="${esc(v.pre)}" title="${esc(v.hp.por)}">Validar ${motKmTx(v.hp.km)}</button>`:''}</td><td>${motChip(v.st==='inativo'?['Inativo','']:v.st==='manutencao'?['Em manutenção','warn']:['Ativo','ok'])}</td><td class="r"><button class="sm" data-act="motVeicDlg" data-id="${esc(v.pre)}" aria-label="Editar o veículo ${esc(v.pre)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Nenhum veículo. O motorista escolhe o prefixo desta lista ao abrir o turno.</p>'}</div>`;}
+  <div class="actions"><button data-act="motVeicDlg" data-id="">＋ Veículo</button><button data-act="motFrotaLote">📄 Importar planilha</button></div>${V.length?`<div class="scn-wrap motscr"><table class="t mott"><thead><tr><th>Prefixo</th><th>Modelo</th><th class="r">Lugares</th><th class="r">Hodômetro validado</th><th>Situação</th><th></th></tr></thead><tbody>${V.map(v=>`<tr><td><b>${esc(v.pre)}</b> ${motOrig(v)}</td><td>${esc(v.modelo||'—')}</td><td class="r">${v.cap||'—'}</td><td class="r">${motKmTx(motN(v.hod?.km))}${v.hod?.at?`<br><span class="muted small">${esc(fdate(v.hod.at))}</span>`:''}${v.hp?`<br><button class="sm" data-act="motHodOk" data-id="${esc(v.pre)}" title="${esc(v.hp.por)}">Validar ${motKmTx(v.hp.km)}</button>`:''}</td><td>${motChip(v.st==='inativo'?['Inativo','']:v.st==='manutencao'?['Em manutenção','warn']:['Ativo','ok'])}</td><td class="r"><button class="sm" data-act="motVeicDlg" data-id="${esc(v.pre)}" aria-label="Editar o veículo ${esc(v.pre)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Nenhum veículo. O motorista escolhe o prefixo desta lista ao abrir o turno.</p>'}</div>`;}
 const motQr=()=>{const el=$('motQr'),c=motCode();if(el&&c&&!el.firstChild)qrLib().then(q=>{const x=$('motQr');if(x&&q)x.innerHTML=qrSvg(q,c);});};
 
 /* ---------- gravação do CAT.mot ---------- */
@@ -7649,7 +7726,7 @@ function motCercaLeva(id){const f=S.fences.find(x=>x.id===id);if(!f?.ring?.lengt
  motCat('cerca “'+c.nome+'” levada ao motorista',M=>{const i=(M.cercas||(M.cercas=[])).findIndex(x=>x.id===id);if(i<0)M.cercas.push(c);else M.cercas[i]=c;});toast('✓ Cerca copiada para o app do motorista. Gere o pacote (Motorista → Motoristas & Frota) para valer no aparelho.','ok',8000);}
 const motCercaBtn=f=>motCan()&&fenceTarget(f)!=='walk'?`<button class="sm edit-only" data-act="motCerca" data-id="${f.id}" title="Copia esta cerca para o app do motorista: ele avisa quando o ônibus se aproxima">🚌 ${CAT.mot?.cercas?.some(c=>c.id===f.id)?'Atualizar no motorista':'Levar ao motorista'}</button>`:'';
 document.addEventListener('change',e=>{const t=e.target,q=t.dataset?.mot;if(!q||MOD!=='mot')return;const k=t.dataset.k;
- if(q==='f'){MOT.f={...MOT.f,[k]:t.value};MOT.err='';renderTab();return;}if(q==='dl'){MOT_DL=t.value;renderTab();return;}if(q==='todos'){qsa('#motCadT [data-mc]').forEach(x=>x.checked=t.checked);return;}
+ if(q==='f'){MOT.f={...MOT.f,[k]:t.value};MOT.err='';renderTab();return;}if(q==='sync'){MOT.sync={...MOT.sync,[k]:t.value,...(k==='alvo'?{tipo:''}:{})};renderTab();return;}if(q==='dl'){MOT_DL=t.value;renderTab();return;}if(q==='todos'){qsa('#motCadT [data-mc]').forEach(x=>x.checked=t.checked);return;}
  if(q==='on')motCat(t.checked?'app do motorista ligado':'app do motorista desligado',M=>{M.on=t.checked;});
  else if(q==='frente')motCat('frente '+motFrenteNm(k)+(t.checked?' liberada':' desligada')+' no app do motorista',M=>{M.frentes[k]=t.checked;for(const l of Object.keys(M.linhas))if(l.split('§')[0]===k)delete M.linhas[l];});   /* a frente manda de novo em todas as linhas dela */
  else if(q==='linha')motCat('linha '+(k.split('§')[1]||k)+(t.checked?' liberada':' desligada')+' no app do motorista',M=>{M.linhas[k]=t.checked;});
@@ -7660,21 +7737,57 @@ document.addEventListener('change',e=>{const t=e.target,q=t.dataset?.mot;if(!q||
 const motFaz=async(fn,ok)=>{try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok,'ok',8000);if(MOD==='mot'){renderTabs();renderTab();}return r;}catch(e){toast('Não deu certo: '+e.message,'bad',10000);return null;}};
 const motFrSel=(id,cur)=>`<label class="field"><span>Frente de serviço</span><select id="${id}">${motOpt('','Todas as frentes liberadas',cur)}${Object.entries(CAT.frentes).map(([k,f])=>motOpt(k,f.name||k,cur)).join('')}</select></label>`;
 function motCadDlg(m){const x=(m&&MOT.cad?.[m])||{nome:'',st:'ativo',frente:'',aps:[]};
- dialog(m?'Motorista · '+x.nome:'Novo motorista',`<div class="grid2"><label class="field"><span>Matrícula *</span><input id="mmMat" maxlength="20" value="${esc(m||'')}" ${m?'readonly':''} autocomplete="off"></label><label class="field"><span>Nome completo *</span><input id="mmNome" maxlength="80" value="${esc(x.nome)}" autocomplete="off"></label>${motFrSel('mmFr',x.frente)}<label class="field"><span>Situação</span><select id="mmSt">${Object.entries(MOT_CST).map(([k,v])=>motOpt(k,v[0],x.st)).join('')}</select></label></div>${m?`<h4>Aparelhos</h4>${x.aps?.length?x.aps.map(a=>`<div class="fence"><span>📱</span><span>${esc(a.nome||a.id)} <span class="muted small">último acesso ${a.ult?esc(fmtDT(a.ult)):'—'}</span></span><button class="sm danger" data-act="motSolta" data-id="${esc(m)}" data-ap="${esc(a.id)}">Desligar</button></div>`).join(''):'<p class="muted small">Nenhum aparelho entrou com esta matrícula.</p>'}<p class="muted small">Bloquear, inativar ou gerar outro PIN derruba todos os aparelhos na hora.</p>`:'<p class="muted small">Depois de salvar, gere o PIN provisório. O motorista troca no primeiro acesso.</p>'}`,
+ dialog(m?'Motorista · '+x.nome:'Novo motorista',`<div class="grid2"><label class="field"><span>Matrícula *</span><input id="mmMat" maxlength="20" value="${esc(m||'')}" ${m?'readonly':''} autocomplete="off"></label><label class="field"><span>Nome completo *</span><input id="mmNome" maxlength="80" value="${esc(x.nome)}" autocomplete="off"></label>${motFrSel('mmFr',x.frente)}<label class="field"><span>Situação</span><select id="mmSt">${Object.entries(MOT_CST).map(([k,v])=>motOpt(k,v[0],x.st)).join('')}</select></label></div>${m?motOrigP(x):''}${m?`<h4>Aparelhos</h4>${x.aps?.length?x.aps.map(a=>`<div class="fence"><span>📱</span><span>${esc(a.nome||a.id)} <span class="muted small">último acesso ${a.ult?esc(fmtDT(a.ult)):'—'}</span></span><button class="sm danger" data-act="motSolta" data-id="${esc(m)}" data-ap="${esc(a.id)}">Desligar</button></div>`).join(''):'<p class="muted small">Nenhum aparelho entrou com esta matrícula.</p>'}<p class="muted small">Bloquear, inativar ou gerar outro PIN derruba todos os aparelhos na hora.</p>`:'<p class="muted small">Depois de salvar, gere o PIN provisório. O motorista troca no primeiro acesso.</p>'}`,
   [['Cancelar',null],['Salvar',()=>{const mat=motS($('mmMat').value,20),nome=motS($('mmNome').value);if(!/^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$/.test(mat)||!nome){toast('Informe a matrícula (letras e números) e o nome.','warn');return false;}if(!m&&motTem(MOT.cad,mat)){toast('Já existe motorista com a matrícula '+mat+'.','warn');return false;}
-   const it={mat,nome,st:$('mmSt').value,frente:$('mmFr').value};motFaz(()=>motCadGravar({itens:[it]}),'✓ Motorista salvo.');}]]);}
+   const it={mat,nome,st:$('mmSt').value,frente:$('mmFr').value,origem:'manual'};motFaz(()=>motCadGravar({itens:[it]}),'✓ Motorista salvo.');}]]);}
 /* PIN aparece uma vez: não vai para arquivo, toast nem memória da ferramenta */
 async function motPinsGo(mats){if(!mats.length){toast('Marque pelo menos um motorista.','warn');return;}const troca=mats.filter(m=>MOT.cad[m]?.temPin).length;if(troca&&!confirm(motPl(troca,'motorista marcado já tem','motoristas marcados já têm')+' PIN. O PIN atual para de valer e os aparelhos saem. Gerar outro?'))return;
  if(!syncWriteGuard('PIN de motorista'))return;const j=await livePost({acao:'mot-cad-pin',mats}).catch(e=>({erro:e.message}));if(!j?.ok){toast('Não gerei os PINs: '+(j?.erro||'sem resposta'),'bad',9000);return;}
  const L=Object.entries(j.pins),h=motPinsDoc(L);dialog('🔑 PIN provisório',`<p><b>Aparece só agora.</b> Entregue em mãos; no primeiro acesso o app pede a troca.</p><div class="scn-wrap motscr"><table class="t"><thead><tr><th>Matrícula</th><th>Nome</th><th>PIN</th></tr></thead><tbody>${L.map(([m,p])=>`<tr><td>${esc(m)}</td><td>${esc(MOT.cad[m]?.nome||'')}</td><td><b class="motpin">${esc(p)}</b></td></tr>`).join('')}</tbody></table></div>`,[['Fechar',null],['🖨 Folha para recortar',()=>{const u=URL.createObjectURL(new Blob([h],{type:'text/html'}));window.open(u,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(u),60000);return false;}]]);$('dlg').addEventListener('close',()=>{$('dlgBody').innerHTML='';},{once:true});   /* fechou: o PIN sai também da página escondida */
  motCadLer().then(()=>{if(MOD==='mot')renderTab();}).catch(()=>{});}
-function motLoteDlg(){dialog('📄 Importar motoristas',`<p>Planilha Excel ou CSV com as colunas <b>Matrícula</b> e <b>Nome</b>; <b>Frente</b> é opcional. Quem já existe tem o nome e a frente atualizados; ninguém é apagado.</p><label class="field"><span>Arquivo</span><input type="file" id="mlF" accept=".xlsx,.xls,.csv"></label><div id="mlP" role="status"></div>`,[['Cancelar',null],['Importar',()=>{const L=$('dlg')._lote;if(!L?.itens?.length){toast('Escolha um arquivo com pelo menos um motorista válido.','warn');return false;}$('dlg')._lote=null;motFaz(()=>motCadGravar({itens:L.itens}),n=>'✓ '+motPl(n,'motorista importado','motoristas importados')+'. Os sem PIN já estão marcados: clique em “Gerar PIN dos marcados”.');}]]);
- $('dlg')._lote=null;$('mlF').onchange=async e=>{const p=(await readFiles([...e.target.files]))[0],r=p?.rows?motPlanilha(p.rows):{itens:[],erros:['não consegui ler o arquivo']};if(!$('mlP'))return;$('dlg')._lote=r;const nv=r.itens.filter(i=>!motTem(MOT.cad,i.mat)).length;
-  $('mlP').innerHTML=`<p><b>${motPl(r.itens.length,'motorista válido','motoristas válidos')}</b>: ${motPl(nv,'novo','novos')}, ${motPl(r.itens.length-nv,'já cadastrado','já cadastrados')}.</p>${r.erros.length?`<div class="note warn"><b>${motPl(r.erros.length,'linha fica','linhas ficam')} de fora:</b><ul>${r.erros.slice(0,12).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}`;};}
+/* ---------- planilha de motoristas e de frota (3.11.5) ---------- */
+const MOT_IMP={motoristas:{t:'📄 Importar motoristas',um:'motorista válido',vs:'motoristas válidos',arq:'modelo-motoristas.csv',modelo:()=>[['Matricula','Nome','Frente','Situacao'],['90001','Fulano de Exemplo',Object.values(CAT.frentes)[0]?.name||'','Ativo'],['90002','Beltrano de Exemplo','','Inativo']],
+  p:'Planilha Excel ou CSV com <b>Matrícula</b> (ou Chapa, RE, Registro, Código) e <b>Nome</b> (ou Motorista, Condutor, Colaborador, Funcionário). <b>Frente</b> e <b>Situação</b> são opcionais.',esp:'inativar motoristas de integração ausentes neste arquivo'},
+ frota:{t:'📄 Importar frota',um:'veículo válido',vs:'veículos válidos',arq:'modelo-frota.csv',modelo:()=>[['Prefixo','Modelo','Lugares','Hodometro','Situacao'],['90001','Ônibus de Exemplo','46','120500','Ativo'],['90002','Micro de Exemplo','28','','Manutencao']],
+  p:'Planilha Excel ou CSV com <b>Prefixo</b> (ou Carro, Veículo, Frota, Número). <b>Modelo</b>, <b>Lugares</b>, <b>Hodômetro</b> e <b>Situação</b> são opcionais. Alertas abertos ficam, e o hodômetro nunca volta.',esp:'inativar veículos de integração ausentes neste arquivo'}};
+/* BOM + ponto e vírgula: o Excel brasileiro abre direto em colunas */
+const motCsv=T=>String.fromCharCode(0xFEFF)+T.map(l=>l.map(c=>/[;"]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c).join(';')).join('\r\n')+'\r\n';
+const MOT_AM={novo:['Novo','ok'],atualizado:['Atualizado','info'],inativar:['A inativar','bad'],manual:['Manual, preservado','']};
+function motDifHtml(R,erros,n,feito){const c=(v,l,cls='')=>`<div class="${v?cls:''}"><b>${v}</b><span>${l}</span></div>`,A=R.amostra||[];
+ return `<div class="motk motdif">${c(R.novos,'Novos')}${c(R.atualizados,'Atualizados')}${c(R.inativar,feito?'Inativados':'A inativar','bad')}${c(R.preservados,'Manuais preservados')}${c(n,'Linhas ignoradas')}</div>${R.iguais?`<p class="muted small">${motPl(R.iguais,'registro já está igual','registros já estão iguais')}.</p>`:''}
+  ${A.length?`<div class="scn-wrap motscr motam"><table class="t mott"><tbody>${A.slice(0,30).map(x=>`<tr><td><b>${esc(x.k)}</b></td><td>${esc(x.n||'—')}</td><td>${motChip(MOT_AM[x.a]||[x.a,''])}</td></tr>`).join('')}</tbody></table></div>`:''}${n?`<div class="note warn"><b>${motPl(n,'linha fica','linhas ficam')} de fora:</b><ul>${erros.slice(0,12).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}`;}
+function motImpDlg(alvo){const D=MOT_IMP[alvo],mot=alvo==='motoristas',pinta=()=>{const L=$('dlg')._lote,q=$('mlP');if(!L||!q)return;L.R=motPrevia(alvo,L,$('mlE').checked);q.innerHTML=(L.itens.length?`<p><b>${motPl(L.itens.length,D.um,D.vs)}</b> no arquivo. Nada foi gravado ainda.</p>`:'')+motDifHtml(L.R,L.erros,L.erros.length);};
+ dialog(D.t,`<p>${D.p} Cadastro <b>manual</b> nunca é alterado.</p><button class="sm" id="mlM">⬇ Modelo (.csv)</button><label class="field"><span>Arquivo</span><input type="file" id="mlF" accept=".xlsx,.xls,.csv"></label><label class="check"><input type="checkbox" id="mlE"> Espelhar base (${D.esp} — cadastros manuais ficam intactos)</label><div id="mlP" role="status"></div>`,[['Cancelar',null],['Importar',()=>{const L=$('dlg')._lote,esp=$('mlE').checked;if(!L?.itens?.length){toast('Escolha um arquivo com pelo menos um '+D.um+'.','warn');return false;}
+   if(!(L.R.novos+L.R.atualizados+L.R.inativar)){toast('Nada a mudar: o arquivo já bate com o cadastro ou só tem cadastros manuais.','warn',8000);return false;}if(L.R.inativar&&!confirm(motPl(L.R.inativar,'registro de integração não está','registros de integração não estão')+' no arquivo e vai ficar inativo. Continuar?'))return false;
+   $('dlg')._lote=null;motFaz(()=>mot?motCadLote(L,esp):motFrotaLote(L,esp),n=>'✓ '+motPl(n,'registro gravado','registros gravados')+(mot?'. Os sem PIN já estão marcados: clique em “Gerar PIN dos marcados”.':'. Gere o pacote para o app receber.'));}]]);
+ $('dlg')._lote=null;$('mlM').onclick=()=>dlBrowser(new Blob([motCsv(D.modelo())],{type:'text/csv;charset=utf-8'}),D.arq);$('mlE').onchange=pinta;
+ $('mlF').onchange=async e=>{const p=(await readFiles([...e.target.files]))[0];if(!$('mlP'))return;$('dlg')._lote=p?.rows?(mot?motPlanilha:motFrotaPlanilha)(p.rows):{itens:[],vistos:[],erros:['não consegui ler o arquivo']};pinta();};}
+const motLoteDlg=()=>motImpDlg('motoristas'),motFrotaLoteDlg=()=>motImpDlg('frota');
+
+/* ---------- integração externa: Google Sheets e API do ERP (3.11.5, script @40) ---------- */
+const MOT_FONTE={planilha:'Planilha local',sheets:'Google Sheets',api:'API / Data Lake ERP'},motSyncAlvos=()=>[...(motAdm()?[['motoristas','Motoristas']]:[]),...(can('base')||motAdm()?[['frota','Frota']]:[])];
+const motSyncAlvo=()=>{const A=motSyncAlvos().map(a=>a[0]);return A.includes(MOT.sync?.alvo)?MOT.sync.alvo:A[0];};
+function motSyncView(){const A=motSyncAlvos();if(!A.length)return'';const Y=MOT.sync||{},alvo=motSyncAlvo(),c=Y.cfg?.[alvo]||{},tipo=Y.tipo||c.tipo||'planilha',P=alvo==='motoristas'?'ERP_MOT':'ERP_FROTA',R=Y.R?.alvo===alvo?Y.R:null;
+ const corpo=!Y.cfg?`<p class="muted small" role="status">${Y.err?'⚠ '+esc(Y.err):'Lendo a configuração…'}</p>`:`<div class="grid2"><label class="field"><span>O que sincronizar</span><select id="msA" data-mot="sync" data-k="alvo">${A.map(([k,l])=>motOpt(k,l,alvo)).join('')}</select></label><label class="field"><span>Fonte</span><select id="msT" data-mot="sync" data-k="tipo">${Object.entries(MOT_FONTE).map(([k,l])=>motOpt(k,l,tipo)).join('')}</select></label></div>
+  ${tipo==='sheets'?`<label class="field"><span>Link ou ID da planilha do Google</span><input id="msS" autocomplete="off" value="${esc(c.sheetsId||'')}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><label class="field"><span>Aba (vazio = a primeira)</span><input id="msB" maxlength="80" autocomplete="off" value="${esc(c.aba||'')}"></label><p class="muted small">Compartilhe a planilha com a conta dona do script (leitor basta). Na 1ª vez, o dono autoriza a leitura de planilhas no editor do Apps Script.</p>`
+   :tipo==='api'?`<div class="note ${Y.api?.[alvo]?'info':'warn'}">${Y.api?.[alvo]?'✓ O servidor já tem o endereço do ERP ('+P+'_URL).':'O servidor ainda não tem o endereço do ERP.'} A TI cadastra em Apps Script → Configurações do projeto → <b>Propriedades do script</b>: <code>${P}_URL</code> (https, devolve JSON) e <code>${P}_TOKEN</code>. O token vai como <i>Authorization: Bearer</i>, ou no cabeçalho escrito em <code>ERP_AUTH_HEADER</code>.</div>`
+   :`<p class="small">Use <b>📄 Importar planilha</b> em ${alvo==='motoristas'?'Motoristas':'Frota'}, acima. Aqui você liga uma fonte que o servidor lê sozinho quando alguém clica em sincronizar.</p>`}
+  ${tipo!=='planilha'?`<label class="check"><input type="checkbox" id="msE" ${c.espelhar?'checked':''}> Espelhar base (inativar o que veio da integração e sumiu da fonte — cadastros manuais ficam intactos)</label>`:''}
+  <div class="actions motsa"><button data-act="motSyncSave">Salvar configuração</button><button data-act="motSyncSim" ${tipo==='planilha'?'disabled':''}>🔍 Simular (ver prévia)</button><button class="primary" data-act="motSyncGo" ${tipo==='planilha'?'disabled':''}>🔄 Sincronizar agora</button></div>
+  <div id="msR" role="status">${R?`<p class="small"><b>${R.simulado?'Prévia: nada foi gravado':'✓ Sincronizado'}</b> · ${esc(fmtDT(R.at))}</p>${motDifHtml(R,R.erros||[],R.ignoradas||0,!R.simulado)}`:c.ultAt?`<p class="muted small">Última carga: ${esc(fmtDT(c.ultAt))} · ${esc(c.ultResumo)}</p>`:'<p class="muted small">Nenhuma carga feita ainda.</p>'}</div>`;
+ return `<details class="sec motint" id="motInt" ${Y.on?'open':''}><summary>🔗 Integração externa (Google Sheets / ERP)</summary>${corpo}</details>`;}
+document.addEventListener('toggle',e=>{if(e.target.id!=='motInt')return;MOT.sync={...MOT.sync,on:e.target.open,err:e.target.open?MOT.sync?.err:''};if(e.target.open&&!MOT.sync.cfg&&!MOT.sync.err)motSyncAbre();},true);
+const motSyncAbre=()=>motSyncLer().catch(e=>{MOT.sync={...MOT.sync,err:e.message};}).finally(()=>{if(MOD==='mot')renderTab();});
+const motSyncTela=()=>({tipo:$('msT').value,sheetsId:motSheetId($('msS')?.value),aba:motS($('msB')?.value),espelhar:!!$('msE')?.checked});
+/* simular e sincronizar usam o que está salvo no servidor: tela diferente do salvo para antes */
+function motSyncSalvo(){const c=MOT.sync?.cfg?.[motSyncAlvo()]||{},t=motSyncTela();if(t.tipo===c.tipo&&t.espelhar===!!c.espelhar&&(t.tipo!=='sheets'||t.sheetsId===c.sheetsId&&t.aba===c.aba))return true;toast('Você mudou a configuração: clique em “Salvar configuração” antes.','warn',7000);return false;}
+async function motSyncRoda(simular){const alvo=motSyncAlvo(),j=await motSyncPede({acao:'mot-sync-run',alvo,simular});MOT.sync.R={...j,alvo,at:nowIso()};if(!simular){if(alvo==='motoristas')await motCadLer();else await motParte('frota',true);await motSyncLer();}return j;}
+async function motSyncGo(){if(!motSyncSalvo()||!syncWriteGuard('Sincronizar com a integração'))return;const p=await motFaz(()=>motSyncRoda(true));if(!p)return;if(!(p.novos+p.atualizados+p.inativar)){toast('Nada a mudar: a fonte já bate com o cadastro.','ok',7000);return;}
+ if(!confirm('Gravar agora?\n\n'+motPl(p.novos,'novo','novos')+' · '+motPl(p.atualizados,'atualizado','atualizados')+' · '+motPl(p.inativar,'inativado','inativados')+' · '+motPl(p.preservados,'manual preservado','manuais preservados')+' · '+motPl(p.ignoradas,'linha ignorada','linhas ignoradas')))return;return motFaz(()=>motSyncRoda(false),'✓ Sincronizado. Cadastros manuais ficaram como estavam.');}
 function motVeicDlg(p){const v=(p&&MOT.frota.doc?.f?.[p])||{pre:'',modelo:'',cap:null,st:'ativo',hod:{}};
- dialog(p?'Veículo '+p:'Novo veículo',`<div class="grid2"><label class="field"><span>${p?'Prefixo':'Prefixo (vários: separe por vírgula)'} *</span><input id="mvP" value="${esc(v.pre)}" ${p?'readonly':''} maxlength="400"></label><label class="field"><span>Modelo</span><input id="mvM" maxlength="60" value="${esc(v.modelo||'')}"></label><label class="field"><span>Lugares</span><input id="mvC" type="number" min="1" max="99" value="${v.cap||''}"></label><label class="field"><span>Hodômetro (km)</span><input id="mvH" inputmode="numeric" value="${v.hod?.km??''}"></label><label class="field"><span>Situação</span><select id="mvS">${motOpt('ativo','Ativo',v.st)}${motOpt('manutencao','Em manutenção',v.st)}${motOpt('inativo','Inativo (sai do app)',v.st)}</select></label></div>`,
+ dialog(p?'Veículo '+p:'Novo veículo',`<div class="grid2"><label class="field"><span>${p?'Prefixo':'Prefixo (vários: separe por vírgula)'} *</span><input id="mvP" value="${esc(v.pre)}" ${p?'readonly':''} maxlength="400"></label><label class="field"><span>Modelo</span><input id="mvM" maxlength="60" value="${esc(v.modelo||'')}"></label><label class="field"><span>Lugares</span><input id="mvC" type="number" min="1" max="99" value="${v.cap||''}"></label><label class="field"><span>Hodômetro (km)</span><input id="mvH" inputmode="numeric" value="${v.hod?.km??''}"></label><label class="field"><span>Situação</span><select id="mvS">${motOpt('ativo','Ativo',v.st)}${motOpt('manutencao','Em manutenção',v.st)}${motOpt('inativo','Inativo (sai do app)',v.st)}</select></label></div>${p?motOrigP(v):''}`,
   [['Cancelar',null],['Salvar',()=>{const L=[...new Set($('mvP').value.split(/[,;\s]+/).map(motPre).filter(Boolean))],h=$('mvH').value.replace(/[.\s]/g,''),cap=motN($('mvC').value);if(!L.length){toast('Informe o prefixo.','warn');return false;}if(h&&!/^\d{1,7}$/.test(h)){toast('Hodômetro: só números, em km.','warn');return false;}if(!p&&L.some(x=>motTem(MOT.frota.doc.f,x))){toast('Já existe veículo com esse prefixo.','warn');return false;}
-   const o={modelo:motS($('mvM').value,60),cap:cap>0?Math.min(99,cap):null,st:$('mvS').value};motFaz(()=>motMuda(['frota'],M=>{for(const x of L){const y=M.frota.f[x]||(M.frota.f[x]={pre:x,hod:{},alertas:[]});Object.assign(y,o);if(h&&+h!==y.hod?.km){y.hod={km:+h,at:nowIso(),pdm:'',by:AUTH.nome||''};delete y.hp;}}},'veículo '+L.join(', ')),'✓ Frota salva. Gere o pacote para o app receber.');}]]);}
+   const o={modelo:motS($('mvM').value,60),cap:cap>0?Math.min(99,cap):null,st:$('mvS').value,origem:'manual'};motFaz(()=>motMuda(['frota'],M=>{for(const x of L){const y=M.frota.f[x]||(M.frota.f[x]={pre:x,hod:{},alertas:[]});Object.assign(y,o);delete y.fora;if(h&&+h!==y.hod?.km){y.hod={km:+h,at:nowIso(),pdm:'',by:AUTH.nome||''};delete y.hp;}}},'veículo '+L.join(', ')),'✓ Frota salva. Gere o pacote para o app receber.');}]]);}
 function motTratDlg(pre,id){const a=MOT.frota.doc?.f?.[pre]?.alertas?.find(x=>x.id===id);if(!a)return;dialog('Tratar · '+pre+' · '+motCkNm(a.item),`<p>${esc(a.obs||'Sem observação')}</p><label class="field"><span>Situação</span><select id="mtS">${motOpt('aberto','Aberto',a.st)}${motOpt('em_reparo','Em reparo',a.st)}${motOpt('resolvido','Resolvido (sai da lista)',a.st==='em_reparo'?'resolvido':a.st)}</select></label><label class="field"><span>O que foi feito *</span><input id="mtN" maxlength="200" value="${esc(a.trat?.nota||'')}"></label>`,
   [['Cancelar',null],['Salvar',()=>{const st=$('mtS').value,nota=motS($('mtN').value,200);if(nota.length<3){toast('Escreva o que foi feito.','warn');return false;}motFaz(()=>motMuda(['frota'],M=>{const x=M.frota.f[pre]?.alertas?.find(y=>y.id===id);if(x){x.st=st;x.trat={at:nowIso(),by:AUTH.nome||'',nota};}},'alerta do veículo '+pre+': '+st),'✓ Tratativa registrada.');}]]);}
 async function motFotoDlg(id,k){const j=await livePost({acao:'mot-foto',id,k:+k}).catch(e=>({erro:e.message}));if(!j?.ok||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(j.url||'')){toast('Não consegui abrir a foto'+(j?.erro?': '+j.erro:'.'),'bad');return;}dialog('Foto do checklist',`<img src="${j.url}" alt="Foto enviada pelo motorista" style="max-width:100%;display:block;margin:auto">`);}
@@ -7682,7 +7795,7 @@ async function motFotoDlg(id,k){const j=await livePost({acao:'mot-foto',id,k:+k}
 const MOT_ACT={motAba:el=>motAba(el.dataset.v),motRetry:()=>{MOT.err='';renderTab();},motBuscar:()=>motCaixa(true),motAbrir:el=>motAbrir(el.dataset.id),motCorr:el=>motCorr(el.dataset.id),motDiaDlg:el=>motDiaDlg(el.dataset.d),
  motGerar:async()=>{showProgress('Montando o pacote do motorista…');try{const r=await motPacoteGerar({prog:showProgress});toast('✓ Pacote gravado: '+motPl(r.rel.nL,'linha','linhas')+', '+motPl(r.rel.nT,'viagem','viagens')+', '+nf(r.rel.bytes/1e6,2)+' MB. Os aparelhos baixam sozinhos.','ok',10000);}catch(e){dialog('Pacote do motorista não gerado',`<p>${esc(e.message)}</p><p class="small muted">${/^Pacote recusado/.test(e.message)?'Nada foi gravado. O pacote é público para quem tem o aparelho: por isso não pode levar nome, matrícula, e-mail nem chave. Corrija o texto apontado e gere de novo.':/^Pacote grande/.test(e.message)?'Nada foi gravado e o pacote anterior continua valendo. Não é problema de nome nem de número de pessoa: em “Linhas liberadas”, desligue uma frente ou algumas linhas e gere de novo.':'Não há texto para corrigir: a falha foi na gravação ou na conexão, e o pacote anterior continua valendo. Se a tela pedir, reconecte ou entre de novo; depois espere um minuto e gere outra vez.'}</p>`);}finally{hideProgress();if(MOD==='mot')renderTab();}},
  motCopy:async()=>{toast(await copyText(motCode())?'Código copiado.':'Selecione o código e copie.','ok');},motCerca:el=>motCercaLeva(el.dataset.id),motCercaDel:el=>motCat('cerca tirada do app do motorista',M=>{M.cercas=(M.cercas||[]).filter(c=>c.id!==el.dataset.id);}),
- motCadDlg:el=>motCadDlg(el.dataset.id),motLote:()=>motLoteDlg(),motPins:()=>motPinsGo(qsa('#motCadT [data-mc]:checked').map(x=>x.dataset.mc)),motLibera:el=>motFaz(()=>motCadGravar({liberar:[el.dataset.id]}),'✓ Desbloqueado. O PIN continua o mesmo.'),
+ motCadDlg:el=>motCadDlg(el.dataset.id),motLote:()=>motLoteDlg(),motFrotaLote:()=>motFrotaLoteDlg(),motSyncSave:()=>motFaz(async()=>{const cfg=motSyncTela();await motSyncPede({acao:'mot-sync-cfg',modo:'gravar',alvo:motSyncAlvo(),cfg});MOT.sync.tipo='';MOT.sync.R=null;await motSyncLer();},'✓ Configuração salva.'),motSyncSim:()=>motSyncSalvo()?motFaz(()=>motSyncRoda(true)):null,motSyncGo:()=>motSyncGo(),motPins:()=>motPinsGo(qsa('#motCadT [data-mc]:checked').map(x=>x.dataset.mc)),motLibera:el=>motFaz(()=>motCadGravar({liberar:[el.dataset.id]}),'✓ Desbloqueado. O PIN continua o mesmo.'),
  motSolta:el=>{if(!confirm('Desligar este aparelho? Ele precisa entrar de novo com matrícula e PIN.'))return;$('dlg').close();return motFaz(()=>motCadGravar({soltar:[{mat:el.dataset.id,ap:el.dataset.ap}]}),'✓ Aparelho desligado.');},motFreio:()=>motFaz(()=>motCadGravar({freio:false}),'✓ Entrada de aparelho novo liberada.'),
  motVeicDlg:el=>motVeicDlg(el.dataset.id),motTrat:el=>motTratDlg(el.dataset.v,el.dataset.id),motFoto:el=>motFotoDlg(el.dataset.id,el.dataset.k),
  motHodOk:el=>{const p=el.dataset.id,h=MOT.frota.doc?.f?.[p]?.hp;if(!h||!confirm('Validar '+h.km+' km no veículo '+p+'?\nMotivo da pendência: '+h.por))return;return motFaz(()=>motMuda(['frota'],M=>{const v=M.frota.f[p];if(v?.hp){v.hod={km:v.hp.km,at:v.hp.at,pdm:v.hp.pdm,by:AUTH.nome||''};delete v.hp;}},'hodômetro do veículo '+p),'✓ Hodômetro validado.');}};
@@ -10337,14 +10450,19 @@ const HELP=[
 <li>Trecho travado (campo ou manual) na janela da viagem vale mais que o rotograma: veja “Horários dos pontos no material”.</li>
 <li>Viagem em “⚙ Horários do sistema” (Traçados) não recebe os horários dos pontos do rotograma.</li></ul>`},
 /* ---------------- Motorista (3.11.0) ---------------- */
-{id:'m-frota',m:'mot',t:'Motoristas & Frota: cadastro, PIN, veículos e pacote do app',k:'motorista frota pin cadastro matricula aparelho veiculo prefixo hodometro alerta pacote codigo rsm1 qr liberar linha planilha desbloquear',at:['h:motoristas','h:frota','h:app do motorista','h:linhas liberadas','h:cercas levadas ao motorista','h:dicas de ponto'],go:{mod:'mot',view:'frota'},b:`
+{id:'m-frota',m:'mot',t:'Motoristas & Frota: cadastro, PIN, veículos e pacote do app',k:'motorista frota pin cadastro matricula aparelho veiculo prefixo hodometro alerta pacote codigo rsm1 qr liberar linha planilha desbloquear importar modelo csv chapa espelhar manual integracao google sheets erp api data lake sincronizar simular embarque',at:['h:motoristas','h:frota','h:app do motorista','h:linhas liberadas','h:cercas levadas ao motorista','h:dicas de ponto'],go:{mod:'mot',view:'frota'},b:`
 <p>A aba <b>Motorista</b> só aparece para quem entrou com o Google e tem a permissão <b>mot</b> (Configurações → Equipe). O cadastro de motoristas e os PINs são só do <b>administrador</b>.</p>
 <ol><li><b>Ligue</b> o app do motorista nesta unidade e marque as <b>linhas liberadas</b>: pela frente inteira ou linha por linha. Escolha o tipo de linha que sai no PDM (Urbana, Fretamento ou Especial).</li>
 <li>Cadastre os <b>veículos</b> (prefixo, lugares e hodômetro).</li>
-<li>Cadastre os <b>motoristas</b>, um a um ou por planilha com Matrícula, Nome e Frente. Marque quem está sem PIN e clique em <b>🔑 Gerar PIN dos marcados</b>. O PIN provisório aparece <b>uma vez só</b>: imprima a folha e entregue em mãos. No primeiro acesso o app pede a troca.</li>
+<li>Cadastre os <b>motoristas</b>, um a um ou por planilha. Marque quem está sem PIN e clique em <b>🔑 Gerar PIN dos marcados</b>. O PIN provisório aparece <b>uma vez só</b>: imprima a folha e entregue em mãos. No primeiro acesso o app pede a troca.</li>
 <li>Clique em <b>Gerar pacote</b>. Ele leva linhas, horários, pontos, cercas, dicas e veículos. Não leva nome, matrícula nem telefone: se achar um dado desses num texto da Base, o Estúdio <b>recusa</b> o pacote e diz qual é. Número de casa ou de rodovia igual à matrícula de alguém não conta. As fotos dos pontos têm limite de 12 MB na unidade (cada foto conta uma vez, mesmo em várias linhas) e de 1,5 MB por linha; se passar, a janela fala em pacote grande demais. As instruções de voz levam o nome da rua onde o caminho do roteador confere com o traçado da linha; no trecho que não confere, vai só a curva. Se a falha for do servidor ou da internet, a janela diz isso, e o pacote anterior continua valendo.</li>
 <li>Passe ao motorista o <b>código da unidade</b> (RSM1) ou o QR. Ele só tem o endereço do servidor, sem segredo.</li></ol>
-<ul><li><b>PIN errado várias vezes</b> trava a matrícula: use <b>Desbloquear</b>. Bloquear, inativar ou gerar outro PIN derruba os aparelhos na hora.</li>
+<ul><li><b>Importar planilha</b> (motoristas e frota): baixe o <b>Modelo (.csv)</b> ou use a planilha do RH ou da manutenção; nomes de coluna como Chapa, Colaborador, Carro ou Odômetro são entendidos. A prévia mostra novos, atualizados, a inativar, manuais preservados e linhas ignoradas antes de gravar.</li>
+<li><b>Manual × Integração</b>: o que uma pessoa cadastrou ou editou aqui leva o selo <b>Manual</b>, e nenhuma carga altera nem inativa. O que veio de planilha, Google Sheets ou ERP leva o selo <b>Integração</b>; ao editar e salvar, vira Manual.</li>
+<li><b>Espelhar base</b> (desmarcado por padrão) inativa o que veio da integração e não está mais no arquivo. Motorista inativado perde o acesso na hora. Na frota, os alertas abertos ficam e o hodômetro nunca volta para um valor menor.</li>
+<li><b>🔗 Integração externa</b>: escolha Google Sheets ou API do ERP, salve, clique em <b>Simular</b> e só depois em <b>Sincronizar agora</b>. O endereço e o token do ERP ficam só nas Propriedades do script e nunca aparecem aqui.</li>
+<li><b>Embarque do cenário atual</b>, ao lado de Gerar pacote, mostra os minutos por ponto do cenário aberto. Ele muda os horários estimados: confira antes de gerar.</li>
+<li><b>PIN errado várias vezes</b> trava a matrícula: use <b>Desbloquear</b>. Bloquear, inativar ou gerar outro PIN derruba os aparelhos na hora.</li>
 <li><b>Alertas da frota</b>: cada item “Não satisfatório” do checklist abre um alerta no veículo. O mesmo item repetido não abre outro. Clique em <b>Tratar</b> e escreva o que foi feito.</li>
 <li><b>Hodômetro a validar</b>: leitura menor que a anterior ou com salto grande não entra sozinha. Confira e clique em Validar.</li>
 <li><b>Cercas</b>: em Planejamento → Cercas, <b>🚌 Levar ao motorista</b> copia a cerca. Mudou a cerca lá? Leve de novo.</li>
@@ -12557,7 +12675,7 @@ const MOT_MIN = '1.0.0', MOT_TK_MS = 16 * 3600e3, MOT_EXTRA_MS = 7 * 864e5, MOT_
 const MOT_ID_ = /^20\\d\\d(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])-([01]\\d|2[0-3])[0-5]\\d-[A-Za-z0-9]{6,24}$/, MOT_ARQ_ = /^(20\\d\\d(?:0[1-9]|1[0-2])\\d\\d-\\d{4}-[A-Za-z0-9]{6,24}(?:~[2-9])?)$/;
 const MOT_PARES_ = { operacao: ['abertura', 'viagem', 'fechamento'], treino: ['treino'] };
 const MOT_ACOES_ = { 'mot-auth': motAuth_, 'mot-pin': motPin_, 'mot-pacote': motPacote_, 'mot-fotos': motFotos_, 'mot-enviar': motEnviar_, 'mot-sair': motSair_ };
-const MOT_ESTUDIO_ = { 'mot-pacote-gravar': motPacoteGravar_, 'mot-pacote-ler': motPacoteLer_, 'mot-caixa': motCaixa_, 'mot-feito': motFeito_, 'mot-arquivo': motArquivo_, 'mot-foto': motFoto_ }, MOT_ADMIN_ = { 'mot-cad-ler': motCadLer_, 'mot-cad-gravar': motCadGravar_, 'mot-cad-pin': motCadPin_ };
+const MOT_ESTUDIO_ = { 'mot-pacote-gravar': motPacoteGravar_, 'mot-pacote-ler': motPacoteLer_, 'mot-caixa': motCaixa_, 'mot-feito': motFeito_, 'mot-arquivo': motArquivo_, 'mot-foto': motFoto_, 'mot-sync-cfg': motSyncCfg_, 'mot-sync-run': motSyncRun_ }, MOT_ADMIN_ = { 'mot-cad-ler': motCadLer_, 'mot-cad-gravar': motCadGravar_, 'mot-cad-pin': motCadPin_ };
 const MOT_ERRO_ = 'Matrícula ou PIN não confere.';
 function tem_(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
 function motDespacho_(d) {   // null = não é do motorista
@@ -12774,11 +12892,12 @@ function motHist_(u, a, n) { histAdd_({ at: new Date().toISOString(), by: u.nome
 function motCadLer_() {   // nunca salt nem h
   const o = motCadLe_(), m = {}, agora = Date.now();
   Object.keys(o.m).forEach(function (k) { const x = o.m[k], f = x.falha || {}, ns = [f].concat(Object.keys(f.ap || {}).map(function (a) { return f.ap[a]; })), n = Math.max.apply(null, ns.map(function (q) { return +q.n || 0; }));
-    m[k] = { nome: x.nome || '', st: x.st, frente: x.frente || '', temPin: !!(x.pin && x.pin.h), trocar: !!(x.pin && x.pin.trocar), pinAt: (x.pin && x.pin.at) || '', falhas: n, preso: n >= 10, espera: ns.some(function (q) { return +q.ate > agora; }), aps: (x.aps || []).map(function (a) { return { id: a.id, nome: a.nome, em: a.em, ult: a.ult }; }), criado: x.criado || {} }; });
+    m[k] = { nome: x.nome || '', st: x.st, frente: x.frente || '', temPin: !!(x.pin && x.pin.h), trocar: !!(x.pin && x.pin.trocar), pinAt: (x.pin && x.pin.at) || '', falhas: n, preso: n >= 10, espera: ns.some(function (q) { return +q.ate > agora; }), aps: (x.aps || []).map(function (a) { return { id: a.id, nome: a.nome, em: a.em, ult: a.ult }; }), criado: x.criado || {}, origem: x.origem === 'sync' ? 'sync' : 'manual', extId: x.extId || '', syncAt: x.syncAt || '' }; });
   return json_({ ok: true, rev: +o.rev || 0, m: m, freio: (o.freio && o.freio.on) || '' });
 }
 /* {itens:[{mat,nome,st,frente}], liberar:[mat], soltar:[{mat,ap}], freio:false} — só acrescenta e altera; motorista nunca é apagado (fica inativo) */
 function motCadGravar_(d, u) {
+  if (d.origem === 'sync') return motCadSync_(d, u);   // 3.11.5: carga por arquivo não passa por cima de cadastro feito à mão
   const A = props_(), L = Array.isArray(d.itens) ? d.itens.slice(0, 1000) : [], lib = (Array.isArray(d.liberar) ? d.liberar : []).map(motMat_).filter(String), sol = Array.isArray(d.soltar) ? d.soltar : [], agora = new Date().toISOString(); let n = 0, falta = '';
   L.forEach(function (i) { if (!motMat_(i && i.mat) || !txt80_(i.nome)) falta = falta || String((i && i.mat) || '(vazia)').slice(0, 30); }); if (falta) return json_({ ok: false, erro: 'matrícula ou nome inválido: ' + falta + ' — nada foi gravado' });
   const c = CacheService.getScriptCache(), o = motCadMuda_(A, u.email, function (o) {
@@ -12786,7 +12905,7 @@ function motCadGravar_(d, u) {
     L.forEach(function (i) {
       const k = motMat_(i.mat), y = tem_(o.m, k) ? o.m[k] : (o.m[k] = { nome: '', st: 'ativo', frente: '', pin: null, tv: 0, falha: { n: 0, ate: 0, ap: {} }, aps: [], criado: { at: agora, by: u.email } }), st = ['ativo', 'bloqueado', 'inativo'].indexOf(i.st) >= 0 ? i.st : y.st;
       if (st !== y.st) y.tv = (+y.tv || 0) + 1;   // bloquear, inativar ou reativar derruba os aparelhos
-      y.nome = txt80_(i.nome); y.frente = txt80_(i.frente === undefined ? y.frente : i.frente); y.st = st; n++;
+      y.nome = txt80_(i.nome); y.frente = txt80_(i.frente === undefined ? y.frente : i.frente); y.st = st; y.origem = 'manual'; delete y.fora; n++;   // editado por uma pessoa: a integração não mexe mais
     });
     lib.forEach(function (k) { if (!tem_(o.m, k)) return; const y = o.m[k]; Object.keys((y.falha && y.falha.ap) || {}).concat((y.aps || []).map(function (a) { return a.id; })).forEach(function (a) { c.remove('MF:' + k + ':' + a); }); c.remove('MF:' + k); y.falha = { n: 0, ate: 0, ap: {} }; n++; });
     sol.forEach(function (s) { const k = motMat_(s && s.mat); if (!tem_(o.m, k)) return; o.m[k].aps = (o.m[k].aps || []).filter(function (a) { return a.id !== s.ap; }); n++; });
@@ -12796,6 +12915,151 @@ function motCadGravar_(d, u) {
   if (!o) return motOcupado_();
   if (n) motHist_(u, 'cadastro', L.length + ' alterado(s) · ' + lib.length + ' desbloqueado(s) · ' + sol.length + ' aparelho(s) desligado(s)' + (d.freio === false ? ' · entrada de aparelho novo liberada' : ''));
   return json_({ ok: true, n: n, rev: o.rev });
+}
+/* ===== 3.11.5 @40 — INTEGRAÇÃO DE MOTORISTAS E FROTA (planilha local, Google Sheets e API do ERP) =====
+   Só login Google + permissão Motorista (motEstudio_); motoristas = ADMIN; frota: lê quem tem Motorista, grava e executa ADMIN ou Base.
+   A configuração (Propriedade MOT_SYNC_CFG) não tem segredo. ERP_MOT_URL, ERP_FROTA_URL, ERP_MOT_TOKEN, ERP_FROTA_TOKEN e ERP_AUTH_HEADER ficam só nas
+   Propriedades do script: nenhuma resposta, erro ou histórico leva o valor deles. */
+const MOT_ERP_ = { motoristas: ['ERP_MOT_URL', 'ERP_MOT_TOKEN'], frota: ['ERP_FROTA_URL', 'ERP_FROTA_TOKEN'] };
+/* INTEG-INI (3.11.5): trecho IGUAL em src/js/58c_mot_dados.js e src/gas/portal.gs (v3115.test.js confere): a prévia do Estúdio e a gravação do servidor seguem a mesma regra.
+   Registro sem origem 'sync' (feito à mão, ou de antes da 3.11.5) é de uma pessoa: nenhuma carga altera nem inativa. */
+const INTEG_COL_ = {
+  motoristas: { mat: ['matricula', 'mat', 're', 'chapa', 'registro', 'codigo'], nome: ['nome', 'motorista', 'condutor', 'colaborador', 'funcionario'], frente: ['frente', 'cliente', 'contrato'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] },
+  frota: { pre: ['prefixo', 'carro', 'veiculo', 'frota', 'numero', 'num'], modelo: ['modelo', 'descricao', 'carroceria'], cap: ['lugares', 'capacidade', 'cap', 'assentos'], km: ['hodometro', 'km', 'odometro'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] }
+};
+const INTEG_ST_ = { motoristas: [[/^(inativ|demitid|desligad)/, 'inativo'], [/^(bloque|afastad)/, 'bloqueado'], [/^ativ/, 'ativo']], frota: [[/^(inativ|baixad)/, 'inativo'], [/manut|oficina/, 'manutencao'], [/^ativ/, 'ativo']] }, INTEG_MAX_ = 5000;
+function integTx_(v, n) { return (v === null || v === undefined || typeof v === 'object' ? '' : String(v)).replace(/\\s+/g, ' ').replace(/[<>]/g, '').trim().slice(0, n); }
+function integNm_(v) { return integTx_(v, 200).replace(/([a-z])([A-Z])/g, '$1 $2').normalize('NFD').replace(/[^ -~]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+/* 123.456, 123,456 e 123456 = cento e vinte e três mil; 1.234,5 e 1234.5 têm decimal. null = inválido */
+function integKm_(v) {
+  if (typeof v === 'number') return v > 0 && v < 1e7 ? Math.round(v) : null;
+  const s = integTx_(v, 30).replace(/\\s|km/gi, ''), i = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')); if (!/^\\d[\\d.,]*$/.test(s)) return null;
+  const n = i < 0 || /^\\d{1,3}([.,]\\d{3})+$/.test(s) ? +s.replace(/[.,]/g, '') : +(s.slice(0, i).replace(/[.,]/g, '') + '.' + s.slice(i + 1)); return n > 0 && n < 1e7 ? Math.round(n) : null;
+}
+/* T = [cabeçalho, linhas…]. vistos = chave que está no arquivo mas ficou de fora por outro erro: o espelho não pode inativar quem está no arquivo */
+function integLe_(alvo, T, frenteDe) {
+  const mot = alvo === 'motoristas', H = (T[0] || []).map(integNm_), C = {}, itens = [], erros = [], vistos = [], ja = {}, W = INTEG_COL_[alvo];
+  Object.keys(W).forEach(function (k) { let c = -1; W[k].forEach(function (w) { if (c < 0) c = H.indexOf(w); }); if (k !== 'extId') W[k].forEach(function (w) { if (c < 0) c = H.findIndex(function (h) { return h.indexOf(w + ' ') === 0; }); }); if (c >= 0) C[k] = c; });
+  if (mot ? C.mat === undefined || C.nome === undefined : C.pre === undefined) return { itens: itens, vistos: vistos, erros: [mot ? 'a planilha precisa das colunas Matrícula e Nome' : 'a planilha precisa da coluna Prefixo'] };
+  if (T.length - 1 > INTEG_MAX_) return { itens: itens, vistos: vistos, erros: ['mais de ' + INTEG_MAX_ + ' linhas: divida o arquivo'] };
+  T.slice(1).forEach(function (r, n) {
+    const bruto = function (k) { return C[k] === undefined || !r ? '' : r[C[k]]; }, cel = function (k, t) { return integTx_(bruto(k), t); }, fora = function (m) { erros.push('linha ' + (n + 2) + ': ' + m); }, i = {};
+    const k = mot ? cel('mat', 21).replace(/\\s+/g, '') : cel('pre', 40).replace(/[^\\w-]/g, '').slice(0, 20), nome = cel('nome', 80), ft = cel('frente', 80), sit = cel('st', 40), ext = cel('extId', 60);
+    if (!k && !nome) { if (!mot && (r || []).some(function (x) { return integTx_(x, 9); })) fora('sem prefixo'); return; }
+    if (mot && (!/^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$/.test(k) || !nome)) { vistos.push(k); return fora('matrícula ou nome inválido'); }
+    if (Object.prototype.hasOwnProperty.call(ja, k)) return fora((mot ? 'matrícula ' : 'prefixo ') + k + ' repetid' + (mot ? 'a' : 'o')); ja[k] = 1; vistos.push(k);
+    i[mot ? 'mat' : 'pre'] = k;
+    if (mot) { const fr = ft ? frenteDe(ft) : ''; if (ft && !fr) return fora('frente “' + ft + '” não existe na Base'); i.nome = nome; if (C.frente !== undefined) i.frente = fr; }
+    else {
+      const m = cel('modelo', 60), c = cel('cap', 10), km = cel('km', 30); if (m) i.modelo = m;
+      if (c) { i.cap = parseInt(c, 10); if (!(i.cap > 0 && i.cap < 100)) return fora('lugares inválido (' + c + ')'); }
+      if (km && km !== '0') { i.km = integKm_(bruto('km')); if (i.km === null) return fora('hodômetro inválido (' + km + ')'); }
+    }
+    if (sit) { const s = integNm_(sit), x = INTEG_ST_[alvo].filter(function (q) { return q[0].test(s); })[0]; if (!x) return fora('situação “' + sit + '” desconhecida'); i.st = x[1]; }
+    if (ext) i.extId = ext;
+    itens.push(i);
+  });
+  return { itens: itens, erros: erros, vistos: vistos };
+}
+/* põe a lista em cima dos registros M (muda M; para a prévia, passe uma cópia) e devolve a contagem */
+function integAplica_(alvo, M, L, espelhar, vistos, agora, por) {
+  const mot = alvo === 'motoristas', R = { novos: 0, atualizados: 0, iguais: 0, inativar: 0, preservados: 0, amostra: [] }, vis = {}, tem = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  const nota = function (a, k, y) { if (R.amostra.length < 60) R.amostra.push({ a: a, k: k, n: (mot ? y.nome : y.modelo) || '', st: y.st }); };
+  (vistos || []).forEach(function (k) { vis[k] = 1; });
+  L.forEach(function (i) {
+    const k = mot ? i.mat : i.pre, novo = !tem(M, k); vis[k] = 1;
+    if (!novo && M[k].origem !== 'sync') { R.preservados++; return nota('manual', k, M[k]); }
+    const y = !novo ? M[k] : mot ? { nome: '', st: 'ativo', frente: '', pin: null, tv: 0, falha: { n: 0, ate: 0, ap: {} }, aps: [], criado: { at: agora, by: por }, origem: 'sync' } : { pre: k, st: 'ativo', hod: {}, alertas: [], origem: 'sync' };
+    const antes = JSON.stringify(y), st = i.st || y.fora || y.st; delete y.fora;
+    ['nome', 'frente', 'modelo', 'cap', 'extId'].forEach(function (c) { if (i[c] !== undefined) y[c] = i[c]; });
+    if (mot && st !== y.st) { y.tv = (+y.tv || 0) + 1; if (st === 'inativo') y.aps = []; }   // a mudança de situação derruba os aparelhos
+    y.st = st;
+    if (i.km !== undefined && !(+(y.hod || {}).km >= i.km)) { y.hod = { km: i.km, at: agora, pdm: '', by: 'integração' }; if (y.hp && y.hp.km <= i.km) delete y.hp; }   // o hodômetro nunca volta; alertas do checklist nem são tocados
+    if (!novo && JSON.stringify(y) === antes) { R.iguais++; return; }
+    y.syncAt = agora; M[k] = y; R[novo ? 'novos' : 'atualizados']++; nota(novo ? 'novo' : 'atualizado', k, y);
+  });
+  if (espelhar) Object.keys(M).forEach(function (k) {
+    const y = M[k]; if (tem(vis, k) || y.st === 'inativo') return; if (y.origem !== 'sync') { R.preservados++; return; }
+    if (mot) { y.tv = (+y.tv || 0) + 1; y.aps = []; } y.fora = y.st; y.st = 'inativo'; y.syncAt = agora; R.inativar++; nota('inativar', k, y);   // fora = a situação que volta se o registro reaparecer no arquivo
+  });
+  return R;
+}
+/* INTEG-FIM */
+function motSyncPode_(u, alvo, grava) { const P = permDe_(u); return alvo === 'motoristas' ? !!P.admin : alvo === 'frota' && (grava ? !!(P.admin || P.base) : !!P.mot); }
+function motSyncLe_(A) { try { return JSON.parse(A.MOT_SYNC_CFG || '{}') || {}; } catch (x) { return {}; } }
+/* relê sob a trava: a configuração de um alvo nunca apaga a do outro */
+function motSyncPoe_(alvo, o) {
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(15000)) return false;
+  try { const C = motSyncLe_(props_()); C[alvo] = Object.assign({}, C[alvo], o); PropertiesService.getScriptProperties().setProperty('MOT_SYNC_CFG', JSON.stringify(C)); return true; } finally { lk.releaseLock(); }
+}
+function motSyncCfg_(d, u) {
+  const grava = d.modo === 'gravar', alvo = String(d.alvo || ''); if ((alvo || grava) && !motSyncPode_(u, alvo, grava)) return negado_('a integração de ' + (alvo === 'frota' ? 'frota' : 'motoristas'));
+  if (grava) {
+    const c = d.cfg || {}, tipo = ['planilha', 'sheets', 'api'].indexOf(c.tipo) >= 0 ? c.tipo : '', q = /\\/spreadsheets\\/d\\/([\\w-]+)/.exec(String(c.sheetsId || '')), id = q ? q[1] : String(c.sheetsId || '').trim();
+    if (!tipo) return json_({ ok: false, erro: 'escolha a fonte: planilha local, Google Sheets ou API' });
+    if (id && !/^[\\w-]{20,100}$/.test(id) || (tipo === 'sheets' && !id)) return json_({ ok: false, erro: 'cole o link ou o ID da planilha do Google' });
+    if (!motSyncPoe_(alvo, { tipo: tipo, sheetsId: id, aba: txt80_(c.aba), espelhar: c.espelhar === true })) return motOcupado_();
+    motHist_(u, 'integração configurada', alvo + ': ' + tipo + (c.espelhar === true ? ' · espelhar' : ''));
+  }
+  const A = props_(), C = motSyncLe_(A), o = {};
+  ['motoristas', 'frota'].forEach(function (k) { if (!motSyncPode_(u, k, false)) return; const x = C[k] || {}; o[k] = { tipo: x.tipo || 'planilha', sheetsId: x.sheetsId || '', aba: x.aba || '', espelhar: !!x.espelhar, ultAt: x.ultAt || '', ultResumo: x.ultResumo || '' }; });
+  return json_({ ok: true, cfg: o, apiPronta: { motoristas: !!A.ERP_MOT_URL, frota: !!A.ERP_FROTA_URL } });
+}
+/* conectores: devolvem [cabeçalho, linhas…] ou param com um erro que se pode mostrar */
+function motSyncSheets_(c) {
+  let p = null; try { p = SpreadsheetApp.openById(c.sheetsId); } catch (x) {
+    throw new Error(/auth\\/spreadsheets/.test(x.message) ? 'o Apps Script ainda não tem a permissão de ler planilhas do Google: o dono do script precisa autorizar uma vez no editor' : 'não consegui abrir a planilha: compartilhe com a conta dona do script (leitor basta) e confira o link');
+  }
+  const f = c.aba ? p.getSheetByName(c.aba) : p.getSheets()[0]; if (!f) throw new Error('a aba “' + c.aba + '” não existe na planilha');
+  return f.getDataRange().getDisplayValues();   // o texto que a pessoa vê: a matrícula não perde o zero à esquerda
+}
+function motSyncApi_(A, alvo) {
+  const url = A[MOT_ERP_[alvo][0]] || '', tk = A[MOT_ERP_[alvo][1]] || '', h = { Accept: 'application/json' }; if (!url) throw new Error('a TI ainda não cadastrou ' + MOT_ERP_[alvo][0] + ' nas Propriedades do script');
+  if (!/^https:\\/\\//i.test(url)) throw new Error('o endereço em ' + MOT_ERP_[alvo][0] + ' precisa começar com https://');
+  if (tk) { if (A.ERP_AUTH_HEADER) h[A.ERP_AUTH_HEADER] = tk; else h.Authorization = 'Bearer ' + tk; }
+  let r = null; try { r = UrlFetchApp.fetch(url, { method: 'get', headers: h, muteHttpExceptions: true, followRedirects: false }); } catch (x) { throw new Error('o ERP não respondeu (falha de rede ou endereço errado)'); }   // o texto do Google traz o endereço: não repassa. Sem seguir desvio, o token não vai para outro site
+  const cod = r.getResponseCode(); if (cod < 200 || cod > 299) throw new Error('o ERP respondeu com erro ' + cod + (cod === 401 || cod === 403 ? ': confira o token' : ''));
+  let j = null; try { j = JSON.parse(r.getContentText()); } catch (x) { throw new Error('o ERP não devolveu JSON'); }
+  const L = Array.isArray(j) ? j : j && [j.dados, j.items, j.rows, j.data].filter(Array.isArray)[0]; if (!L) throw new Error('o JSON do ERP precisa ser uma lista, ou ter dados, items, rows ou data com a lista');
+  if (!L.length || Array.isArray(L[0])) return L;
+  const H = []; L.forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (H.indexOf(k) < 0) H.push(k); }); });
+  return [H].concat(L.map(function (o) { return H.map(function (k) { return o ? o[k] : ''; }); }));
+}
+/* frota.json pelo servidor: mesma trava, cópia do dia e revisão do partes-gravar. null = ocupado; fn devolve false = nada a gravar */
+function motFrotaLe_() { let o = null; try { o = JSON.parse(ptTxt_('frota') || '{"kind":"rota-studio-frota","v":1,"f":{}}'); } catch (x) {} if (!o || !o.f || typeof o.f !== 'object') throw new Error('a frota está ilegível — avise o administrador'); return o; }
+function motFrotaMuda_(by, fn) {
+  const lk = LockService.getScriptLock(); if (!lk.tryLock(15000)) return null;
+  try {
+    const o = motFrotaLe_(); if (fn(o) === false) return o; const t = JSON.stringify(o), i = ptInfo_('frota') || {}; if (bytes_(t) > PT_MAX) throw new Error('a frota passou de 9 MB — nada foi gravado');
+    ptDia_('frota'); ptGrava_('frota', t); ptSet_('frota', { rev: (+i.rev || 0) + 1, at: new Date().toISOString(), by: txt80_(by).slice(0, 60), kb: Math.round(bytes_(t) / 1024) }); return o;
+  } finally { lk.releaseLock(); }
+}
+function motSyncTxt_(R) { return R.novos + ' novo(s) · ' + R.atualizados + ' atualizado(s) · ' + R.inativar + ' inativado(s) · ' + R.preservados + ' manual(is) preservado(s)'; }
+/* sem simular:false explícito é sempre prévia */
+function motSyncRun_(d, u) {
+  const alvo = String(d.alvo || ''), sim = d.simular !== false, mot = alvo === 'motoristas'; if (!motSyncPode_(u, alvo, true)) return negado_('sincronizar ' + (alvo === 'frota' ? 'a frota' : 'os motoristas'));
+  const A = props_(), c = motSyncLe_(A)[alvo] || {}, agora = new Date().toISOString(); let R = null;
+  if (!mot && fmt_(A) !== 2) return json_({ ok: false, erro: 'a base ainda não foi dividida' });
+  try {
+    if (c.tipo !== 'sheets' && c.tipo !== 'api') return json_({ ok: false, erro: 'a fonte salva é a planilha local: use “Importar planilha”' });
+    const T = c.tipo === 'api' ? motSyncApi_(A, alvo) : motSyncSheets_(c), F = {};
+    if (mot) { const fr = (JSON.parse(ptTxt_('catalogo') || '{}').cat || {}).frentes || {}; Object.keys(fr).forEach(function (k) { F[integNm_(k)] = k; F[integNm_((fr[k] || {}).name || k)] = k; }); }
+    const P = integLe_(alvo, T, function (n) { const k = integNm_(n); return tem_(F, k) ? F[k] : ''; }); if (!P.itens.length) return json_({ ok: false, erro: 'nenhuma linha válida na fonte — nada foi gravado', erros: P.erros.slice(0, 100) });
+    const poe = function (o) { R = integAplica_(alvo, mot ? o.m : o.f, P.itens, !!c.espelhar, P.vistos, agora, u.email); return R.novos + R.atualizados + R.inativar > 0; };
+    if (sim) poe(mot ? motCadLe_() : motFrotaLe_());
+    else if (!(mot ? motCadMuda_(A, u.email, function (o) { motPastas_(); return poe(o); }) : motFrotaMuda_(u.nome, poe))) return motOcupado_();
+    if (!sim) { motSyncPoe_(alvo, { ultAt: agora, ultResumo: motSyncTxt_(R) }); motHist_(u, 'sincronizou ' + alvo + ' (' + c.tipo + ')', motSyncTxt_(R)); }
+    return json_(Object.assign({ ok: true, simulado: sim, erros: P.erros.slice(0, 100), ignoradas: P.erros.length }, R));
+  } catch (x) { return json_({ ok: false, erro: x.message }); }
+}
+/* carga da planilha local (o Estúdio leu o arquivo): mesma regra; nada inválido passa e, com espelho, a lista tem de vir inteira */
+function motCadSync_(d, u) {
+  const A = props_(), L = Array.isArray(d.itens) ? d.itens : [], agora = new Date().toISOString(); let R = null; if (!L.length || L.length > INTEG_MAX_) return json_({ ok: false, erro: L.length ? 'mais de ' + INTEG_MAX_ + ' linhas — nada foi gravado' : 'nenhum motorista na lista' });
+  const I = L.map(function (i) { i = i || {}; const o = { mat: motMat_(i.mat), nome: txt80_(i.nome) }; if (i.frente !== undefined) o.frente = txt80_(i.frente); if (['ativo', 'bloqueado', 'inativo'].indexOf(i.st) >= 0) o.st = i.st; if (i.extId) o.extId = txt80_(i.extId); return o; });
+  const ruim = I.filter(function (i) { return !i.mat || !i.nome; }).length; if (ruim) return json_({ ok: false, erro: ruim + ' linha(s) com matrícula ou nome inválido — nada foi gravado' });
+  const o = motCadMuda_(A, u.email, function (o) { motPastas_(); R = integAplica_('motoristas', o.m, I, d.espelhar === true, (Array.isArray(d.vistos) ? d.vistos : []).map(motMat_).filter(String), agora, u.email); return R.novos + R.atualizados + R.inativar > 0; }); if (!o) return motOcupado_();
+  motSyncPoe_('motoristas', { ultAt: agora, ultResumo: motSyncTxt_(R) }); motHist_(u, 'importou planilha de motoristas', motSyncTxt_(R));
+  return json_(Object.assign({ ok: true, n: R.novos + R.atualizados + R.inativar, rev: o.rev }, R));
 }
 /* PIN provisório: devolvido UMA vez, nunca gravado aberto nem em histórico */
 function motCadPin_(d, u) {
