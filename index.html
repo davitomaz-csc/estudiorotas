@@ -1198,7 +1198,7 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.1';
+const APP_VERSION='3.11.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1500,7 +1500,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.1';
+const APP_VERSION='3.11.2';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7378,7 +7378,7 @@ async function motPacAtual(){const o={sig:new Map(),fv:new Map()},j=await livePo
 async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de motorista');const rede=!o.semRede,prog=o.prog||(()=>{}),Ls=motLinhas(),PL=Ls.map(pubLine);
  await motParte('frota').catch(()=>null);if(rede&&paxCan()&&!PAX.doc)await paxLoad();
  const ant=rede?await motPacAtual():{sig:new Map(),fv:new Map()},rel={bytes:0,nL:0,nT:0,nP:0,valhalla:0,geom:0,reuso:0,fotos:0,fotosBytes:0,semTracado:[],avisos:[]};
- prog('Vistorias e fotos dos pontos…');const VI=await portalVist(PL),P={},F={};
+ prog('Vistorias e fotos dos pontos…');const VI=await portalVist(PL),P={},F={},U={};/* U = cada foto uma vez: é ela que o teto de 12 MB da unidade conta; a cópia em cada linha que passa pelo ponto fica no teto de 1,5 MB da linha */
  const pt=r=>{const id=r.pid||'t_'+gHash(norm(r.n)+'|'+(+r.lat).toFixed(5)+'|'+(+r.lon).toFixed(5));if(!P[id]){const v=VI[r.pid],d=motS(CAT.mot?.dicas?.[r.pid],120),n=r.b&&!norm(r.n).includes(norm(r.b))?r.n+' – '+r.b:r.n;
   P[id]={n,...(r.r?{r:r.r}:{}),ll:[+(+r.lat).toFixed(6),+(+r.lon).toFixed(6)],...(r.k==='t'?{t:1}:{}),...(v?{s:v.cls,asp:v.asp.map(String),rest:v.rest.map(String)}:{}),...(d?{dica:d}:{}),...(v?.phs?.[0]?{f:1}:{})};}return id;};
  let vivo=rede;const nT=Ls.reduce((a,l)=>a+l.trips.length,0),cercas=(CAT.mot?.cercas||[]).filter(c=>Array.isArray(c.ring)&&c.ring.length>2),L=[];let i=0;
@@ -7391,8 +7391,8 @@ async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de
     oc:(v.idle||[]).filter(x=>x?.line).map(x=>({k:x.k==='idleBack'?'idleBack':'idleOut',line:encodePoly(rdp(decodePoly(x.line),3))})),sig,src,man,cer:cercas.filter(c=>!c.linhas?.length||c.linhas.includes(ln.key)).map(c=>c.id),
     x:(b.xs||[]).map(x=>({k:x.key,n:x.name,v:x.vig,d:x.m||{},line:x.l||'',S:b.rows.filter(r=>r.xt?.[x.key]&&r.xt[x.key]!=='—').map(r=>({p:pt(r),t:r.xt[x.key]}))}))});}
   if(!T.length)continue;
-  for(const x of T)for(const s of[...x.S,...x.x.flatMap(e=>e.S)]){const d=VI[s.p]?.phs?.[0];if(d)f[s.p]=d;}
-  const fv=Object.keys(f).length?gHash(JSON.stringify(f)):'';if(fv){F[ln.key]=JSON.stringify({v:1,linha:ln.key,rev:fv,f});rel.fotos+=Object.keys(f).length;}
+  for(const x of T)for(const s of[...x.S,...x.x.flatMap(e=>e.S)]){const d=VI[s.p]?.phs?.[0];if(d)f[s.p]=U[s.p]=d;}
+  const fv=Object.keys(f).length?gHash(JSON.stringify(f)):'';if(fv){F[ln.key]=JSON.stringify({v:1,linha:ln.key,rev:fv,f});}
   L.push({k:ln.key,fr:frenteKey(ln.client),cod:ln.code||PL[q].name||'',bairros:(PL[q].bairros||[]).join(' · '),ver:PL[q].ver,tl:motTipo(ln),...(fv?{fv}:{}),T});rel.nT+=T.length;}
  const c=pubCfg(),C=motCfg(),fr=Object.values(MOT.frota.doc?.f||{}).filter(x=>x.st!=='inativo').sort((a,b)=>String(a.pre).localeCompare(String(b.pre),'pt',{numeric:true}));
  /* shortcut: fuso fixo de Brasília, trocar quando houver unidade fora dele */
@@ -7401,7 +7401,7 @@ async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de
   ck:motCk(),P,L,cercas:cercas.map(x=>({id:x.id,nome:x.nome||'Cerca',tipo:x.tipo==='ponto'?'ponto':'area',ring:x.ring.map(p=>[+(+p[0]).toFixed(6),+(+p[1]).toFixed(6)])}))};
  /* rev = conteúdo: gerar de novo sem mudança não faz ninguém baixar outra vez */
  const{at,rev,...cont}=pacote;pacote.rev=(await ptSha(motCanon(cont))).slice(0,20);
- const bytes=t=>new TextEncoder().encode(t).length;rel.bytes=bytes(JSON.stringify(pacote));rel.nL=L.length;rel.nP=Object.keys(P).length;const fb=Object.values(F).map(bytes);rel.fotosBytes=fb.reduce((a,b)=>a+b,0);rel.fotosMax=Math.max(0,...fb);
+ const bytes=t=>new TextEncoder().encode(t).length;rel.bytes=bytes(JSON.stringify(pacote));rel.nL=L.length;rel.nP=Object.keys(P).length;const u=Object.values(U);rel.fotos=u.length;rel.fotosBytes=u.reduce((a,d)=>a+d.length,0);rel.fotosMax=Math.max(0,...Object.values(F).map(bytes));
  if(rel.bytes>.8*MOT_PAC_MAX)rel.avisos.push('o pacote usa '+Math.round(rel.bytes/MOT_PAC_MAX*100)+'% do teto de 3 MB');if(rel.fotosMax>.8*MOT_FLIN_MAX)rel.avisos.push('há linha com fotos perto do teto de 1,5 MB');if(rel.fotosBytes>.8*MOT_FTOT_MAX)rel.avisos.push('as fotos usam '+Math.round(rel.fotosBytes/MOT_FTOT_MAX*100)+'% do teto de 12 MB');
  if(rel.semTracado.length)rel.avisos.push(motPl(rel.semTracado.length,'viagem','viagens')+' sem traçado: o app mostra só os pontos');
  return{pacote,fotos:F,novas:Object.keys(F).filter(k=>ant.fv.get(k)!==JSON.parse(F[k]).rev),rel};}
@@ -7432,9 +7432,10 @@ function motTrava(r){const p=r.pacote,bad=motFora(p,MOT_SC,'pacote',[]).slice(0,
  for(const[k,j]of Object.entries(r.fotos)){const o=JSON.parse(j);if(Object.keys(o).some(x=>!['v','linha','rev','f'].includes(x))||Object.values(o.f).some(d=>!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d)))bad.push('foto inválida em '+k);}
  return[...new Set(bad)];}
 /* gera, confere e grava. Fotos que não cabem no mesmo pedido vão antes do pacote, e só depois de o servidor aceitar o conteúdo: recusa nunca deixa metade gravada */
+const motTam=x=>/ MB\b/.test(x); /* motivo de tamanho, do Estúdio ou do servidor: não é dado pessoal */
 async function motPacoteGerar(o={}){if(!syncWriteGuard('Pacote do motorista'))throw new Error('a Base está travada até ressincronizar');
- const r=await motPacote(o),bad=motTrava(r);if(bad.length)throw new Error('Pacote recusado (Zero-Data): '+bad.slice(0,6).join(' · '));
- const envia=async b=>{const j=await livePost({acao:'mot-pacote-gravar',...b});if(!j?.ok)throw new Error(j?.recusado?'Pacote recusado pelo servidor: '+j.erro:'o servidor não gravou o pacote'+(j?.erro?' ('+j.erro+')':''));return j;};
+ const r=await motPacote(o),bad=motTrava(r);if(bad.length)throw new Error((bad.every(motTam)?'Pacote grande demais: ':'Pacote recusado (Zero-Data): ')+bad.slice(0,6).join(' · '));
+ const envia=async b=>{const j=await livePost({acao:'mot-pacote-gravar',...b});if(!j?.ok)throw new Error(j?.recusado?(motTam(j.erro)?'Pacote grande demais: ':'Pacote recusado pelo servidor: ')+j.erro:'o servidor não gravou o pacote'+(j?.erro?' ('+j.erro+')':''));return j;};
  const pac=JSON.stringify(r.pacote),lotes=[{}];let t=pac.length;for(const k of r.novas){const n=r.fotos[k].length;if(t+n>6e6){lotes.push({});t=0;}lotes.at(-1)[k]=r.fotos[k];t+=n;}
  if(lotes.length>1){await envia({pacote:pac,conferir:true});for(const[i,l]of lotes.slice(1).entries()){o.prog?.('Enviando fotos '+(i+1)+' de '+(lotes.length-1)+'…');await envia({fotos:l});}}
  const j=await envia({pacote:pac,fotos:lotes[0]});MOT.rel=r.rel;MOT.ver={...(MOT.ver||{}),pac:{rev:j.rev,at:nowIso(),by:userName()||'',kb:Math.round(r.rel.bytes/1024),nL:r.rel.nL}};return{rev:j.rev,rel:r.rel};}
@@ -7666,7 +7667,7 @@ function motTratDlg(pre,id){const a=MOT.frota.doc?.f?.[pre]?.alertas?.find(x=>x.
 async function motFotoDlg(id,k){const j=await livePost({acao:'mot-foto',id,k:+k}).catch(e=>({erro:e.message}));if(!j?.ok||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(j.url||'')){toast('Não consegui abrir a foto'+(j?.erro?': '+j.erro:'.'),'bad');return;}dialog('Foto do checklist',`<img src="${j.url}" alt="Foto enviada pelo motorista" style="max-width:100%;display:block;margin:auto">`);}
 
 const MOT_ACT={motAba:el=>motAba(el.dataset.v),motRetry:()=>{MOT.err='';renderTab();},motBuscar:()=>motCaixa(true),motAbrir:el=>motAbrir(el.dataset.id),motCorr:el=>motCorr(el.dataset.id),motDiaDlg:el=>motDiaDlg(el.dataset.d),
- motGerar:async()=>{showProgress('Montando o pacote do motorista…');try{const r=await motPacoteGerar({prog:showProgress});toast('✓ Pacote gravado: '+motPl(r.rel.nL,'linha','linhas')+', '+motPl(r.rel.nT,'viagem','viagens')+', '+nf(r.rel.bytes/1e6,2)+' MB. Os aparelhos baixam sozinhos.','ok',10000);}catch(e){dialog('Pacote do motorista não gerado',`<p>${esc(e.message)}</p><p class="small muted">${/^Pacote recusado/.test(e.message)?'Nada foi gravado. O pacote é público para quem tem o aparelho: por isso não pode levar nome, matrícula, e-mail nem chave. Corrija o texto apontado e gere de novo.':'Não há texto para corrigir: a falha foi na gravação ou na conexão, e o pacote anterior continua valendo. Se a tela pedir, reconecte ou entre de novo; depois espere um minuto e gere outra vez.'}</p>`);}finally{hideProgress();if(MOD==='mot')renderTab();}},
+ motGerar:async()=>{showProgress('Montando o pacote do motorista…');try{const r=await motPacoteGerar({prog:showProgress});toast('✓ Pacote gravado: '+motPl(r.rel.nL,'linha','linhas')+', '+motPl(r.rel.nT,'viagem','viagens')+', '+nf(r.rel.bytes/1e6,2)+' MB. Os aparelhos baixam sozinhos.','ok',10000);}catch(e){dialog('Pacote do motorista não gerado',`<p>${esc(e.message)}</p><p class="small muted">${/^Pacote recusado/.test(e.message)?'Nada foi gravado. O pacote é público para quem tem o aparelho: por isso não pode levar nome, matrícula, e-mail nem chave. Corrija o texto apontado e gere de novo.':/^Pacote grande/.test(e.message)?'Nada foi gravado e o pacote anterior continua valendo. Não é problema de nome nem de número de pessoa: em “Linhas liberadas”, desligue uma frente ou algumas linhas e gere de novo.':'Não há texto para corrigir: a falha foi na gravação ou na conexão, e o pacote anterior continua valendo. Se a tela pedir, reconecte ou entre de novo; depois espere um minuto e gere outra vez.'}</p>`);}finally{hideProgress();if(MOD==='mot')renderTab();}},
  motCopy:async()=>{toast(await copyText(motCode())?'Código copiado.':'Selecione o código e copie.','ok');},motCerca:el=>motCercaLeva(el.dataset.id),motCercaDel:el=>motCat('cerca tirada do app do motorista',M=>{M.cercas=(M.cercas||[]).filter(c=>c.id!==el.dataset.id);}),
  motCadDlg:el=>motCadDlg(el.dataset.id),motLote:()=>motLoteDlg(),motPins:()=>motPinsGo(qsa('#motCadT [data-mc]:checked').map(x=>x.dataset.mc)),motLibera:el=>motFaz(()=>motCadGravar({liberar:[el.dataset.id]}),'✓ Desbloqueado. O PIN continua o mesmo.'),
  motSolta:el=>{if(!confirm('Desligar este aparelho? Ele precisa entrar de novo com matrícula e PIN.'))return;$('dlg').close();return motFaz(()=>motCadGravar({soltar:[{mat:el.dataset.id,ap:el.dataset.ap}]}),'✓ Aparelho desligado.');},motFreio:()=>motFaz(()=>motCadGravar({freio:false}),'✓ Entrada de aparelho novo liberada.'),
@@ -10328,7 +10329,7 @@ const HELP=[
 <ol><li><b>Ligue</b> o app do motorista nesta unidade e marque as <b>linhas liberadas</b>: pela frente inteira ou linha por linha. Escolha o tipo de linha que sai no PDM (Urbana, Fretamento ou Especial).</li>
 <li>Cadastre os <b>veículos</b> (prefixo, lugares e hodômetro).</li>
 <li>Cadastre os <b>motoristas</b>, um a um ou por planilha com Matrícula, Nome e Frente. Marque quem está sem PIN e clique em <b>🔑 Gerar PIN dos marcados</b>. O PIN provisório aparece <b>uma vez só</b>: imprima a folha e entregue em mãos. No primeiro acesso o app pede a troca.</li>
-<li>Clique em <b>Gerar pacote</b>. Ele leva linhas, horários, pontos, cercas, dicas e veículos. Não leva nome, matrícula nem telefone: se achar um dado desses num texto da Base, o Estúdio <b>recusa</b> o pacote e diz qual é. Número de casa ou de rodovia igual à matrícula de alguém não conta. Se a falha for do servidor ou da internet, a janela diz isso, e o pacote anterior continua valendo.</li>
+<li>Clique em <b>Gerar pacote</b>. Ele leva linhas, horários, pontos, cercas, dicas e veículos. Não leva nome, matrícula nem telefone: se achar um dado desses num texto da Base, o Estúdio <b>recusa</b> o pacote e diz qual é. Número de casa ou de rodovia igual à matrícula de alguém não conta. As fotos dos pontos têm limite de 12 MB na unidade (cada foto conta uma vez, mesmo em várias linhas) e de 1,5 MB por linha; se passar, a janela fala em pacote grande demais. Se a falha for do servidor ou da internet, a janela diz isso, e o pacote anterior continua valendo.</li>
 <li>Passe ao motorista o <b>código da unidade</b> (RSM1) ou o QR. Ele só tem o endereço do servidor, sem segredo.</li></ol>
 <ul><li><b>PIN errado várias vezes</b> trava a matrícula: use <b>Desbloquear</b>. Bloquear, inativar ou gerar outro PIN derruba os aparelhos na hora.</li>
 <li><b>Alertas da frota</b>: cada item “Não satisfatório” do checklist abre um alerta no veículo. O mesmo item repetido não abre outro. Clique em <b>Tratar</b> e escreva o que foi feito.</li>
