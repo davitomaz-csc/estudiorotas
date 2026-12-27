@@ -1198,7 +1198,7 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.2';
+const APP_VERSION='3.11.3';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1500,7 +1500,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.2';
+const APP_VERSION='3.11.3';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7356,18 +7356,31 @@ function motManGeom(g){const G=lineGeo(g),n=G.c.length,out=[];if(n<2)return[];
   let v=(Math.atan2(c[0]-b[0],c[1]-b[1])-Math.atan2(b[0]-a[0],b[1]-a[1]))*180/Math.PI;v=((v+540)%360)-180;if(Math.abs(v)<25)continue;
   const u=out.at(-1);if(u&&s-u.s<30){if(Math.abs(v)>Math.abs(u.v)){u.v=v;u.s=s;}}else out.push({s,v});}
  return[...out.map(({s,v})=>{const a=Math.abs(v),l=v>0?'dir':'esq';return{k:a>160?'retorno':a>120?'forte_'+l:a>60?l:'leve_'+l,m:motKm(s)};}),{k:'chegada',m:motKm(G.L)}];}
-/* nome da rua pelo traçado JÁ APROVADO (trace_route, ônibus): o traçado manda — resultado com mais de 3% de KM ou a mais de 40 m é descartado (null) */
+/* nome da rua pelo traçado JÁ APROVADO, trecho a trecho: o traçado manda. A resposta do roteador é casada com ele andando para a frente (passar duas vezes no mesmo lugar não confunde).
+   A manobra vale se os dois caminhos andam juntos de 90 m antes a 90 m depois e se o traçado vira para o mesmo lado; no resto fica a curva do próprio traçado. R = pontos do roteador, M = [{k,i,rua,sai}]; null = nada aproveitado */
+const motRumo=(G,a,b)=>{const p=XY(...geoAt(G,a)),q=XY(...geoAt(G,b));return Math.atan2(q[0]-p[0],q[1]-p[1])*180/Math.PI;},motGira=(a,b)=>((b-a+540)%360+360)%360-180;
+function motVira(G,s,k){if(k==='retorno'){if(s<20)return false;const a=motRumo(G,s-40,s-10);for(let e=10;e<=120&&s+e<G.L;e+=10)if(Math.abs(motGira(a,motRumo(G,s+e,s+e+30)))>=140)return true;return false;}
+ const l=/^(?:forte_)?(esq|dir)$/.exec(k)?.[1];if(!l)return true;for(let e=-40;e<=40;e+=5){const t=s+e;if(t<=0||t>=G.L)continue;const v=motGira(motRumo(G,t-25,t),motRumo(G,t,t+25));if(l==='dir'?v>=25:v<=-25)return true;}return false;}
+function motManJunta(g,R,M){const G=lineGeo(g),Q=lineGeo(R),PERTO=40,ABRE=20;if(!G.L||!Q.L)return null;
+ const casa=(d,de,ate)=>{de=Math.max(0,de);const P=lineSlice(G,de,Math.min(G.L,ate)),p=P.length>1?projectOnLine(A2P(geoAt(Q,d)),P):null;return p&&p.d<=PERTO?{d,s:de+p.s,off:p.d}:null;};
+ /* solto = [de, até, rua?] do traçado sem o roteador por perto (ou com manobra recusada) */
+ const D=[...Q.cum],A=new Map(),solto=[],out=[];for(let d=0;d<Q.L;d+=20)D.push(d);D.sort((a,b)=>a-b);
+ let u={d:0,s:0};for(const d of D){const c=casa(d,u.s,u.s+(d-u.d)*1.3+60);if(!c)continue;if(c.d-u.d>45||c.s-u.s>c.d-u.d+45)solto.push([u.s,c.s]);A.set(d,u=c);}if(G.L-u.s>45)solto.push([u.s,G.L]);
+ const X=M.map(x=>{const d=Q.cum[Math.min(x.i,Q.cum.length-1)];return{...x,d,a:A.get(d)};});
+ /* o roteador passa uns metros da esquina ou da parada e volta: o “retorno” e as curvas coladas nele são uma coisa só, que o ônibus não faz */
+ for(const r of X)if(r.k==='retorno'&&r.a&&!motVira(G,r.a.s,'retorno'))for(const x of X)if(Math.abs(x.d-r.d)<=30)x.falso=true;
+ for(const x of X){const a=x.a;if(!a||(x.k==='frente'&&!x.rua))continue;
+  const junto=[-90,-60,-30,30,60,90].every(e=>{if(x.d+e<0||x.d+e>Q.L)return true;const c=casa(x.d+e,a.s+Math.min(0,e*1.3)-20,a.s+Math.max(0,e*1.3)+20);return c&&c.off-a.off<=ABRE;});
+  if(junto&&!x.falso&&motVira(G,a.s,x.k))out.push({s:a.s,k:x.k,rua:x.rua,sai:x.k==='rot'?x.sai:0});else solto.push([a.s-60,a.s+60,junto&&x.falso?x.rua:'']);}
+ if(!out.length)return null;const vh=out.slice();
+ for(const c of motManGeom(g)){const s=c.m*1000,z=solto.filter(([a,b])=>s>=a-30&&s<=b+30);if(c.k==='chegada'||!z.length||vh.some(o=>Math.abs(o.s-s)<40))continue;out.push({s,k:c.k,rua:z.findLast(x=>x[2]&&Math.abs((x[0]+x[1])/2-s)<40)?.[2]});}
+ return[...out.sort((a,b)=>a.s-b.s).map(o=>({k:o.k,m:motKm(o.s),...(o.rua?{rua:o.rua}:{}),...(o.sai?{sai:o.sai}:{})})),{k:'chegada',m:motKm(G.L)}];}
 async function motManVh(g,pos){const G=lineGeo(g),n=G.c.length,cuts=pos.filter(s=>s>30&&s<G.L-30).sort((a,b)=>a-b),shape=[];if(n<2)return null;let k=0;
  G.c.forEach(([lat,lon],i)=>{while(i&&k<cuts.length&&cuts[k]<G.cum[i]){const q=geoAt(G,cuts[k++]);shape.push({lat:q[0],lon:q[1],type:'break'});}shape.push({lat,lon,type:!i||i===n-1?'break':'via'});});
  const j=await vhFetch('/trace_route',{shape,costing:'bus',shape_match:'walk_or_snap',language:'pt-BR',units:'kilometers'}),R=[],M=[];
- for(const l of j?.trip?.legs||[]){const b=R.length;for(const x of l.maneuvers||[])if(MOT_VH[x.type])M.push({k:MOT_VH[x.type],i:b+(x.begin_shape_index||0),rua:motS((x.street_names||[])[0],60),sai:x.roundabout_exit_count||0});R.push(...decodePoly(l.shape||''));}
- if(R.length<2)return null;const Q=lineGeo(R);if(Math.abs(Q.L-G.L)>0.03*G.L)return null;
- const longe=(A,B)=>{for(let s=0;s<=A.L;s+=20)if(projectOnLine(A2P(geoAt(A,s)),B.c).d>40)return true;return false;};if(longe(Q,G)||longe(G,Q))return null;
- /* posição de cada manobra no traçado aprovado: proporcional ao KM e ajustada na vizinhança (linha que passa duas vezes no mesmo lugar não pula de volta) */
- const w=Math.max(80,0.03*G.L);let last=0;const out=[];
- for(const x of M){if(x.k==='frente'&&!x.rua)continue;const s0=Q.cum[Math.min(x.i,Q.cum.length-1)]*G.L/Q.L,a=Math.max(0,s0-w),seg=lineSlice(G,a,Math.min(G.L,s0+w)),p=seg.length>1?projectOnLine(A2P(Q.c[Math.min(x.i,Q.c.length-1)]),seg):null,s=Math.max(last,p?a+p.s:s0);last=s;
-  out.push({k:x.k,m:motKm(s),...(x.rua?{rua:x.rua}:{}),...(x.k==='rot'&&x.sai?{sai:x.sai}:{})});}
- return[...out,{k:'chegada',m:motKm(G.L)}];}
+ /* percurso que o roteador não liga de ponta a ponta volta em pedaços: o 1º em trip, os outros em alternates */
+ for(const v of[j?.trip,...(j?.alternates||[]).map(a=>a.trip)])for(const l of v?.legs||[]){const b=R.length;for(const x of l.maneuvers||[])if(MOT_VH[x.type])M.push({k:MOT_VH[x.type],i:b+(x.begin_shape_index||0),rua:motS((x.street_names||[])[0],60),sai:x.roundabout_exit_count||0});R.push(...decodePoly(l.shape||''));}
+ return R.length<2?null:motManJunta(g,R,M);}
 
 /* ---------- pacote.json (lista fechada de campos; §2.5) ---------- */
 /* metro de cada parada ao longo do traçado; ponto a mais de 150 m da linha (linePos = null) fica no lugar mais perto, sem voltar */
@@ -7385,7 +7398,7 @@ async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de
  for(const[q,ln]of Ls.entries()){const T=[],f={};
   for(const rt of ln.trips){prog('Traçado e manobras '+(++i)+' de '+nT+'…');const b=pubTrip(rt);if(!b)continue;const v=catVerActive(rt),g=tripGeom(v),R=b.rows.filter(r=>!r.xo),pos=motPos(R,g),S=R.map((r,j)=>({p:pt(r),t:r.t||'',m:motKm(pos[j])}));
    if(!b.line)rel.semTracado.push((ln.code||ln.name)+' '+rt.dir+' '+(rt.time||''));
-   const sig=gHash(b.line)+gHash(S.map(x=>x.p+'@'+x.m).join('|'));let man=ant.sig.get(sig),src='valhalla';if(man)rel.reuso++;
+   /* m2 = regra das manobras: mudou a regra, muda a assinatura e nada antigo é reaproveitado */const sig=gHash('m2'+b.line)+gHash(S.map(x=>x.p+'@'+x.m).join('|'));let man=ant.sig.get(sig),src='valhalla';if(man)rel.reuso++;
    else if(b.line){man=null;if(vivo)try{man=await motManVh(g,pos);}catch(e){if(e.noServer)vivo=false;}if(man)rel.valhalla++;else{man=motManGeom(g);src='geom';rel.geom++;}}else{man=[];src='geom';}
    T.push({id:rt.id,dir:rt.dir,dias:[...new Set(rt.days||[])].sort(),t0:S[0]?.t||'',t1:S.at(-1)?.t||'',km:b.line?motKm(lineGeo(g).L):+(v.km||0),...(b.est?{est:1}:{}),sv:motServ(ln),li:R[0].n,lf:R.at(-1).n,S,line:b.line,
     oc:(v.idle||[]).filter(x=>x?.line).map(x=>({k:x.k==='idleBack'?'idleBack':'idleOut',line:encodePoly(rdp(decodePoly(x.line),3))})),sig,src,man,cer:cercas.filter(c=>!c.linhas?.length||c.linhas.includes(ln.key)).map(c=>c.id),
@@ -10329,7 +10342,7 @@ const HELP=[
 <ol><li><b>Ligue</b> o app do motorista nesta unidade e marque as <b>linhas liberadas</b>: pela frente inteira ou linha por linha. Escolha o tipo de linha que sai no PDM (Urbana, Fretamento ou Especial).</li>
 <li>Cadastre os <b>veículos</b> (prefixo, lugares e hodômetro).</li>
 <li>Cadastre os <b>motoristas</b>, um a um ou por planilha com Matrícula, Nome e Frente. Marque quem está sem PIN e clique em <b>🔑 Gerar PIN dos marcados</b>. O PIN provisório aparece <b>uma vez só</b>: imprima a folha e entregue em mãos. No primeiro acesso o app pede a troca.</li>
-<li>Clique em <b>Gerar pacote</b>. Ele leva linhas, horários, pontos, cercas, dicas e veículos. Não leva nome, matrícula nem telefone: se achar um dado desses num texto da Base, o Estúdio <b>recusa</b> o pacote e diz qual é. Número de casa ou de rodovia igual à matrícula de alguém não conta. As fotos dos pontos têm limite de 12 MB na unidade (cada foto conta uma vez, mesmo em várias linhas) e de 1,5 MB por linha; se passar, a janela fala em pacote grande demais. Se a falha for do servidor ou da internet, a janela diz isso, e o pacote anterior continua valendo.</li>
+<li>Clique em <b>Gerar pacote</b>. Ele leva linhas, horários, pontos, cercas, dicas e veículos. Não leva nome, matrícula nem telefone: se achar um dado desses num texto da Base, o Estúdio <b>recusa</b> o pacote e diz qual é. Número de casa ou de rodovia igual à matrícula de alguém não conta. As fotos dos pontos têm limite de 12 MB na unidade (cada foto conta uma vez, mesmo em várias linhas) e de 1,5 MB por linha; se passar, a janela fala em pacote grande demais. As instruções de voz levam o nome da rua onde o caminho do roteador confere com o traçado da linha; no trecho que não confere, vai só a curva. Se a falha for do servidor ou da internet, a janela diz isso, e o pacote anterior continua valendo.</li>
 <li>Passe ao motorista o <b>código da unidade</b> (RSM1) ou o QR. Ele só tem o endereço do servidor, sem segredo.</li></ol>
 <ul><li><b>PIN errado várias vezes</b> trava a matrícula: use <b>Desbloquear</b>. Bloquear, inativar ou gerar outro PIN derruba os aparelhos na hora.</li>
 <li><b>Alertas da frota</b>: cada item “Não satisfatório” do checklist abre um alerta no veículo. O mesmo item repetido não abre outro. Clique em <b>Tratar</b> e escreva o que foi feito.</li>
