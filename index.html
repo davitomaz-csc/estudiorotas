@@ -1200,7 +1200,7 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.5';
+const APP_VERSION='3.11.6';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1502,7 +1502,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.5';
+const APP_VERSION='3.11.6';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7564,7 +7564,8 @@ async function motSyncLer(){const j=await motSyncPede({acao:'mot-sync-cfg',modo:
    Registro sem origem 'sync' (feito à mão, ou de antes da 3.11.5) é de uma pessoa: nenhuma carga altera nem inativa. */
 const INTEG_COL_ = {
   motoristas: { mat: ['matricula', 'mat', 're', 'chapa', 'registro', 'codigo'], nome: ['nome', 'motorista', 'condutor', 'colaborador', 'funcionario'], frente: ['frente', 'cliente', 'contrato'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] },
-  frota: { pre: ['prefixo', 'carro', 'veiculo', 'frota', 'numero', 'num'], modelo: ['modelo', 'descricao', 'carroceria'], cap: ['lugares', 'capacidade', 'cap', 'assentos'], km: ['hodometro', 'km', 'odometro'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] }
+  frota: { pre: ['prefixo', 'carro', 'veiculo', 'frota', 'numero', 'num', 'n ordem', 'no ordem', 'num ordem', 'numero de ordem', 'ordem'], modelo: ['modelo', 'descricao', 'carroceria', 'tipo do chassi', 'tipo chassi', 'chassi'], cap: ['lugares', 'capacidade', 'cap', 'assentos'], km: ['hodometro', 'km', 'odometro'],
+    st: ['situacao', 'status', 'situacao do veiculo', 'status do veiculo', 'situacao da frota', 'status da frota', 'status operacional', 'situacao operacional'], extId: ['ext id', 'extid', 'id externo', 'id'] }
 };
 const INTEG_ST_ = { motoristas: [[/^(inativ|demitid|desligad)/, 'inativo'], [/^(bloque|afastad)/, 'bloqueado'], [/^ativ/, 'ativo']], frota: [[/^(inativ|baixad)/, 'inativo'], [/manut|oficina/, 'manutencao'], [/^ativ/, 'ativo']] }, INTEG_MAX_ = 5000;
 function integTx_(v, n) { return (v === null || v === undefined || typeof v === 'object' ? '' : String(v)).replace(/\s+/g, ' ').replace(/[<>]/g, '').trim().slice(0, n); }
@@ -7578,8 +7579,10 @@ function integKm_(v) {
 /* T = [cabeçalho, linhas…]. vistos = chave que está no arquivo mas ficou de fora por outro erro: o espelho não pode inativar quem está no arquivo */
 function integLe_(alvo, T, frenteDe) {
   const mot = alvo === 'motoristas', H = (T[0] || []).map(integNm_), C = {}, itens = [], erros = [], vistos = [], ja = {}, W = INTEG_COL_[alvo];
-  Object.keys(W).forEach(function (k) { let c = -1; W[k].forEach(function (w) { if (c < 0) c = H.indexOf(w); }); if (k !== 'extId') W[k].forEach(function (w) { if (c < 0) c = H.findIndex(function (h) { return h.indexOf(w + ' ') === 0; }); }); if (c >= 0) C[k] = c; });
-  if (mot ? C.mat === undefined || C.nome === undefined : C.pre === undefined) return { itens: itens, vistos: vistos, erros: [mot ? 'a planilha precisa das colunas Matrícula e Nome' : 'a planilha precisa da coluna Prefixo'] };
+  /* só o nome exato vale para: id; situação da frota (STATUS DOCUMENTAL e STATUS DO CONTROLE são outra coisa); ordem e chassi (Ordem de serviço, Chassi nº) */
+  const exato = function (k, w) { return k === 'extId' || !mot && (k === 'st' || w === 'ordem' || w === 'chassi'); };
+  Object.keys(W).forEach(function (k) { let c = -1; W[k].forEach(function (w) { if (c < 0) c = H.indexOf(w); }); W[k].forEach(function (w) { if (c < 0 && !exato(k, w)) c = H.findIndex(function (h) { return h.indexOf(w + ' ') === 0; }); }); if (c >= 0) C[k] = c; });
+  if (mot ? C.mat === undefined || C.nome === undefined : C.pre === undefined) return { itens: itens, vistos: vistos, erros: [mot ? 'a planilha precisa das colunas Matrícula e Nome' : 'a planilha precisa da coluna Prefixo (ou Nº Ordem, Carro, Veículo)'] };
   if (T.length - 1 > INTEG_MAX_) return { itens: itens, vistos: vistos, erros: ['mais de ' + INTEG_MAX_ + ' linhas: divida o arquivo'] };
   T.slice(1).forEach(function (r, n) {
     const bruto = function (k) { return C[k] === undefined || !r ? '' : r[C[k]]; }, cel = function (k, t) { return integTx_(bruto(k), t); }, fora = function (m) { erros.push('linha ' + (n + 2) + ': ' + m); }, i = {};
@@ -7749,7 +7752,7 @@ async function motPinsGo(mats){if(!mats.length){toast('Marque pelo menos um moto
 const MOT_IMP={motoristas:{t:'📄 Importar motoristas',um:'motorista válido',vs:'motoristas válidos',arq:'modelo-motoristas.csv',modelo:()=>[['Matricula','Nome','Frente','Situacao'],['90001','Fulano de Exemplo',Object.values(CAT.frentes)[0]?.name||'','Ativo'],['90002','Beltrano de Exemplo','','Inativo']],
   p:'Planilha Excel ou CSV com <b>Matrícula</b> (ou Chapa, RE, Registro, Código) e <b>Nome</b> (ou Motorista, Condutor, Colaborador, Funcionário). <b>Frente</b> e <b>Situação</b> são opcionais.',esp:'inativar motoristas de integração ausentes neste arquivo'},
  frota:{t:'📄 Importar frota',um:'veículo válido',vs:'veículos válidos',arq:'modelo-frota.csv',modelo:()=>[['Prefixo','Modelo','Lugares','Hodometro','Situacao'],['90001','Ônibus de Exemplo','46','120500','Ativo'],['90002','Micro de Exemplo','28','','Manutencao']],
-  p:'Planilha Excel ou CSV com <b>Prefixo</b> (ou Carro, Veículo, Frota, Número). <b>Modelo</b>, <b>Lugares</b>, <b>Hodômetro</b> e <b>Situação</b> são opcionais. Alertas abertos ficam, e o hodômetro nunca volta.',esp:'inativar veículos de integração ausentes neste arquivo'}};
+  p:'Planilha Excel ou CSV com <b>Prefixo</b> (ou Nº Ordem, Carro, Veículo, Frota, Número). <b>Modelo</b> (ou Tipo do chassi), <b>Lugares</b>, <b>Hodômetro</b> e <b>Situação</b> são opcionais. Alertas abertos ficam, e o hodômetro nunca volta.',esp:'inativar veículos de integração ausentes neste arquivo'}};
 /* BOM + ponto e vírgula: o Excel brasileiro abre direto em colunas */
 const motCsv=T=>String.fromCharCode(0xFEFF)+T.map(l=>l.map(c=>/[;"]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c).join(';')).join('\r\n')+'\r\n';
 const MOT_AM={novo:['Novo','ok'],atualizado:['Atualizado','info'],inativar:['A inativar','bad'],manual:['Manual, preservado','']};
@@ -10457,10 +10460,10 @@ const HELP=[
 <li>Cadastre os <b>motoristas</b>, um a um ou por planilha. Marque quem está sem PIN e clique em <b>🔑 Gerar PIN dos marcados</b>. O PIN provisório aparece <b>uma vez só</b>: imprima a folha e entregue em mãos. No primeiro acesso o app pede a troca.</li>
 <li>Clique em <b>Gerar pacote</b>. Ele leva linhas, horários, pontos, cercas, dicas e veículos. Não leva nome, matrícula nem telefone: se achar um dado desses num texto da Base, o Estúdio <b>recusa</b> o pacote e diz qual é. Número de casa ou de rodovia igual à matrícula de alguém não conta. As fotos dos pontos têm limite de 12 MB na unidade (cada foto conta uma vez, mesmo em várias linhas) e de 1,5 MB por linha; se passar, a janela fala em pacote grande demais. As instruções de voz levam o nome da rua onde o caminho do roteador confere com o traçado da linha; no trecho que não confere, vai só a curva. Se a falha for do servidor ou da internet, a janela diz isso, e o pacote anterior continua valendo.</li>
 <li>Passe ao motorista o <b>código da unidade</b> (RSM1) ou o QR. Ele só tem o endereço do servidor, sem segredo.</li></ol>
-<ul><li><b>Importar planilha</b> (motoristas e frota): baixe o <b>Modelo (.csv)</b> ou use a planilha do RH ou da manutenção; nomes de coluna como Chapa, Colaborador, Carro ou Odômetro são entendidos. A prévia mostra novos, atualizados, a inativar, manuais preservados e linhas ignoradas antes de gravar.</li>
+<ul><li><b>Importar planilha</b> (motoristas e frota): baixe o <b>Modelo (.csv)</b> ou use a planilha do RH ou da manutenção; nomes de coluna como Chapa, Colaborador, Nº Ordem, Tipo do chassi ou Odômetro são entendidos. Na frota, colunas como Status documental não contam como situação do veículo. A prévia mostra novos, atualizados, a inativar, manuais preservados e linhas ignoradas antes de gravar.</li>
 <li><b>Manual × Integração</b>: o que uma pessoa cadastrou ou editou aqui leva o selo <b>Manual</b>, e nenhuma carga altera nem inativa. O que veio de planilha, Google Sheets ou ERP leva o selo <b>Integração</b>; ao editar e salvar, vira Manual.</li>
 <li><b>Espelhar base</b> (desmarcado por padrão) inativa o que veio da integração e não está mais no arquivo. Motorista inativado perde o acesso na hora. Na frota, os alertas abertos ficam e o hodômetro nunca volta para um valor menor.</li>
-<li><b>🔗 Integração externa</b>: escolha Google Sheets ou API do ERP, salve, clique em <b>Simular</b> e só depois em <b>Sincronizar agora</b>. O endereço e o token do ERP ficam só nas Propriedades do script e nunca aparecem aqui.</li>
+<li><b>🔗 Integração externa</b>: escolha Google Sheets ou API do ERP, salve, clique em <b>Simular</b> e só depois em <b>Sincronizar agora</b>. O nome da aba aceita diferença de maiúscula, acento, hífen e espaço; se ela não existir, o aviso lista as abas. O endereço e o token do ERP ficam só nas Propriedades do script e nunca aparecem aqui.</li>
 <li><b>Embarque do cenário atual</b>, ao lado de Gerar pacote, mostra os minutos por ponto do cenário aberto. Ele muda os horários estimados: confira antes de gerar.</li>
 <li><b>PIN errado várias vezes</b> trava a matrícula: use <b>Desbloquear</b>. Bloquear, inativar ou gerar outro PIN derruba os aparelhos na hora.</li>
 <li><b>Alertas da frota</b>: cada item “Não satisfatório” do checklist abre um alerta no veículo. O mesmo item repetido não abre outro. Clique em <b>Tratar</b> e escreva o que foi feito.</li>
@@ -12925,7 +12928,8 @@ const MOT_ERP_ = { motoristas: ['ERP_MOT_URL', 'ERP_MOT_TOKEN'], frota: ['ERP_FR
    Registro sem origem 'sync' (feito à mão, ou de antes da 3.11.5) é de uma pessoa: nenhuma carga altera nem inativa. */
 const INTEG_COL_ = {
   motoristas: { mat: ['matricula', 'mat', 're', 'chapa', 'registro', 'codigo'], nome: ['nome', 'motorista', 'condutor', 'colaborador', 'funcionario'], frente: ['frente', 'cliente', 'contrato'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] },
-  frota: { pre: ['prefixo', 'carro', 'veiculo', 'frota', 'numero', 'num'], modelo: ['modelo', 'descricao', 'carroceria'], cap: ['lugares', 'capacidade', 'cap', 'assentos'], km: ['hodometro', 'km', 'odometro'], st: ['situacao', 'status'], extId: ['ext id', 'extid', 'id externo', 'id'] }
+  frota: { pre: ['prefixo', 'carro', 'veiculo', 'frota', 'numero', 'num', 'n ordem', 'no ordem', 'num ordem', 'numero de ordem', 'ordem'], modelo: ['modelo', 'descricao', 'carroceria', 'tipo do chassi', 'tipo chassi', 'chassi'], cap: ['lugares', 'capacidade', 'cap', 'assentos'], km: ['hodometro', 'km', 'odometro'],
+    st: ['situacao', 'status', 'situacao do veiculo', 'status do veiculo', 'situacao da frota', 'status da frota', 'status operacional', 'situacao operacional'], extId: ['ext id', 'extid', 'id externo', 'id'] }
 };
 const INTEG_ST_ = { motoristas: [[/^(inativ|demitid|desligad)/, 'inativo'], [/^(bloque|afastad)/, 'bloqueado'], [/^ativ/, 'ativo']], frota: [[/^(inativ|baixad)/, 'inativo'], [/manut|oficina/, 'manutencao'], [/^ativ/, 'ativo']] }, INTEG_MAX_ = 5000;
 function integTx_(v, n) { return (v === null || v === undefined || typeof v === 'object' ? '' : String(v)).replace(/\\s+/g, ' ').replace(/[<>]/g, '').trim().slice(0, n); }
@@ -12939,8 +12943,10 @@ function integKm_(v) {
 /* T = [cabeçalho, linhas…]. vistos = chave que está no arquivo mas ficou de fora por outro erro: o espelho não pode inativar quem está no arquivo */
 function integLe_(alvo, T, frenteDe) {
   const mot = alvo === 'motoristas', H = (T[0] || []).map(integNm_), C = {}, itens = [], erros = [], vistos = [], ja = {}, W = INTEG_COL_[alvo];
-  Object.keys(W).forEach(function (k) { let c = -1; W[k].forEach(function (w) { if (c < 0) c = H.indexOf(w); }); if (k !== 'extId') W[k].forEach(function (w) { if (c < 0) c = H.findIndex(function (h) { return h.indexOf(w + ' ') === 0; }); }); if (c >= 0) C[k] = c; });
-  if (mot ? C.mat === undefined || C.nome === undefined : C.pre === undefined) return { itens: itens, vistos: vistos, erros: [mot ? 'a planilha precisa das colunas Matrícula e Nome' : 'a planilha precisa da coluna Prefixo'] };
+  /* só o nome exato vale para: id; situação da frota (STATUS DOCUMENTAL e STATUS DO CONTROLE são outra coisa); ordem e chassi (Ordem de serviço, Chassi nº) */
+  const exato = function (k, w) { return k === 'extId' || !mot && (k === 'st' || w === 'ordem' || w === 'chassi'); };
+  Object.keys(W).forEach(function (k) { let c = -1; W[k].forEach(function (w) { if (c < 0) c = H.indexOf(w); }); W[k].forEach(function (w) { if (c < 0 && !exato(k, w)) c = H.findIndex(function (h) { return h.indexOf(w + ' ') === 0; }); }); if (c >= 0) C[k] = c; });
+  if (mot ? C.mat === undefined || C.nome === undefined : C.pre === undefined) return { itens: itens, vistos: vistos, erros: [mot ? 'a planilha precisa das colunas Matrícula e Nome' : 'a planilha precisa da coluna Prefixo (ou Nº Ordem, Carro, Veículo)'] };
   if (T.length - 1 > INTEG_MAX_) return { itens: itens, vistos: vistos, erros: ['mais de ' + INTEG_MAX_ + ' linhas: divida o arquivo'] };
   T.slice(1).forEach(function (r, n) {
     const bruto = function (k) { return C[k] === undefined || !r ? '' : r[C[k]]; }, cel = function (k, t) { return integTx_(bruto(k), t); }, fora = function (m) { erros.push('linha ' + (n + 2) + ': ' + m); }, i = {};
@@ -13010,7 +13016,8 @@ function motSyncSheets_(c) {
   let p = null; try { p = SpreadsheetApp.openById(c.sheetsId); } catch (x) {
     throw new Error(/auth\\/spreadsheets/.test(x.message) ? 'o Apps Script ainda não tem a permissão de ler planilhas do Google: o dono do script precisa autorizar uma vez no editor' : 'não consegui abrir a planilha: compartilhe com a conta dona do script (leitor basta) e confira o link');
   }
-  const f = c.aba ? p.getSheetByName(c.aba) : p.getSheets()[0]; if (!f) throw new Error('a aba “' + c.aba + '” não existe na planilha');
+  const S = p.getSheets(), q = integNm_(c.aba), P = S.filter(function (s) { return q && integNm_(s.getName()) === q; });   // sem o nome exato, vale a única aba que só muda em maiúscula, acento, hífen ou espaço
+  const f = c.aba ? p.getSheetByName(c.aba) || (P.length === 1 ? P[0] : null) : S[0]; if (!f) throw new Error('a aba “' + c.aba + '” não existe na planilha. Abas: ' + S.slice(0, 40).map(function (s) { return '“' + s.getName() + '”'; }).join(', '));
   return f.getDataRange().getDisplayValues();   // o texto que a pessoa vê: a matrícula não perde o zero à esquerda
 }
 function motSyncApi_(A, alvo) {
@@ -13044,7 +13051,7 @@ function motSyncRun_(d, u) {
     if (c.tipo !== 'sheets' && c.tipo !== 'api') return json_({ ok: false, erro: 'a fonte salva é a planilha local: use “Importar planilha”' });
     const T = c.tipo === 'api' ? motSyncApi_(A, alvo) : motSyncSheets_(c), F = {};
     if (mot) { const fr = (JSON.parse(ptTxt_('catalogo') || '{}').cat || {}).frentes || {}; Object.keys(fr).forEach(function (k) { F[integNm_(k)] = k; F[integNm_((fr[k] || {}).name || k)] = k; }); }
-    const P = integLe_(alvo, T, function (n) { const k = integNm_(n); return tem_(F, k) ? F[k] : ''; }); if (!P.itens.length) return json_({ ok: false, erro: 'nenhuma linha válida na fonte — nada foi gravado', erros: P.erros.slice(0, 100) });
+    const P = integLe_(alvo, T, function (n) { const k = integNm_(n); return tem_(F, k) ? F[k] : ''; }); if (!P.itens.length) return json_({ ok: false, erro: 'nenhuma linha válida na fonte' + (P.erros.length ? ' (' + P.erros[0] + ')' : '') + ' — nada foi gravado', erros: P.erros.slice(0, 100) });
     const poe = function (o) { R = integAplica_(alvo, mot ? o.m : o.f, P.itens, !!c.espelhar, P.vistos, agora, u.email); return R.novos + R.atualizados + R.inativar > 0; };
     if (sim) poe(mot ? motCadLe_() : motFrotaLe_());
     else if (!(mot ? motCadMuda_(A, u.email, function (o) { motPastas_(); return poe(o); }) : motFrotaMuda_(u.nome, poe))) return motOcupado_();
