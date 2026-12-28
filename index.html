@@ -1118,7 +1118,6 @@ body.sbon{--hdr:calc(52px + var(--sbh,0px))}body.sbon .top{padding-top:var(--sbh
 
 /* 3.11.0 — módulo Motorista */
 body[data-mod="mot"]{--pw:clamp(420px,58vw,900px)}
-.tabs button.motoff{color:var(--muted)}.motw{margin-left:6px;font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:9px;background:var(--soft);border:1px solid var(--line);color:var(--muted)}
 .motflt{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}.motflt .field{margin:0}.motbar{margin-top:8px;align-items:center;gap:10px}
 .motk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));border:1px solid var(--line);border-radius:var(--r2);background:#fff;margin:0 0 12px}.motk div{padding:9px 12px;border-right:1px solid var(--line)}.motk div:last-child{border-right:0}.motk b{display:block;font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}.motk b small{font-size:12px;font-weight:600;color:var(--muted)}.motk span{font-size:11.5px;color:var(--muted)}.motk .bad b{color:#b91c1c}
 .motd h3{display:flex;align-items:center;gap:8px}.motd h3 button{margin-left:auto}
@@ -1129,6 +1128,11 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 .motorg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:9px;border:1px solid var(--line);background:#eaf2fb;color:#1f4e79;font-size:10.5px;font-weight:600;line-height:16px;white-space:nowrap}.motorg.man{background:var(--soft);color:var(--muted)}
 .motdw{align-self:center;font-size:12.5px;color:var(--muted)}.motdw b{color:var(--ink);white-space:nowrap}.motint>summary{cursor:pointer;font-weight:700}.motint[open]>summary{margin-bottom:12px}.motint code{font-size:11.5px;overflow-wrap:anywhere}.motsa{grid-template-columns:repeat(3,minmax(0,1fr))}.motdif{margin-top:10px}.motam{max-height:200px;margin-bottom:10px}
 .motpin{font:700 17px/1 Consolas,monospace;letter-spacing:3px}.motprev{width:100%;height:56vh;border:1px solid var(--line);border-radius:var(--r2);background:#d9dde3}
+/* 3.12.0 — Sincronização, Telemetria e Calibrador */
+.motsyg{gap:12px;align-items:start;margin-bottom:12px}.motsy{margin:0;min-width:0}.motsy h3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.motsl{margin:0 0 8px;display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;font-size:13px}.motsl dt{color:var(--muted)}.motsl dd{margin:0;overflow-wrap:break-word}.motsy .note{overflow-wrap:anywhere}.motsy details.adv{margin-top:10px}
+.motleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;color:var(--muted)}.motleg span{display:inline-flex;align-items:center;gap:6px}.motleg i{width:20px;height:4px;border-radius:2px}.motleg i.pt{width:11px;height:11px;border-radius:50%}.motleg i.lc{height:0;border-top:3px dashed #334155;border-radius:0}
+#motPar .motflt{margin-bottom:8px}#motPar .fence{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}#motPar .fence .check{margin:0}#motPar .row{gap:8px;margin-top:8px}#motPar .row input{flex:1;min-width:0}
+@media(max-width:1200px){.motsyg{grid-template-columns:1fr}}
 @media(max-width:1100px){.motapp{grid-template-columns:1fr}}
 /* ---- 3.5.0 · passageiros vigentes: ocupação por viagem e tela Base → Passageiros ---- */
 .pxocc{margin:4px 0 8px;min-width:0}.pxhd{font-size:12px;overflow-wrap:break-word}
@@ -1200,7 +1204,7 @@ table.mott{font-size:12px}table.mott td{vertical-align:middle;font-variant-numer
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script id="workerSrc" type="text/plain">'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.6';
+const APP_VERSION='3.12.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -1502,7 +1506,7 @@ self.postMessage({t:'ready',v:APP_VERSION});
 <script>
 'use strict';
 /* ===================== Utilidades ===================== */
-const APP_VERSION='3.11.6';
+const APP_VERSION='3.12.0';
 /* lotação padrão das viagens (2.8: 42 lugares) */
 const CAP_DEF=42;
 /* cores do mapa (2.7.1): IDA azul e VOLTA verde-água, sempre em linha contínua; deslocamento ocioso (garagem) tracejado cinza-escuro */
@@ -7394,7 +7398,7 @@ async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de
  await motParte('frota').catch(()=>null);if(rede&&paxCan()&&!PAX.doc)await paxLoad();
  const ant=rede?await motPacAtual():{sig:new Map(),fv:new Map()},rel={bytes:0,nL:0,nT:0,nP:0,valhalla:0,geom:0,reuso:0,fotos:0,fotosBytes:0,semTracado:[],avisos:[]};
  prog('Vistorias e fotos dos pontos…');const VI=await portalVist(PL),P={},F={},U={};/* U = cada foto uma vez: é ela que o teto de 12 MB da unidade conta; a cópia em cada linha que passa pelo ponto fica no teto de 1,5 MB da linha */
- const pt=r=>{const id=r.pid||'t_'+gHash(norm(r.n)+'|'+(+r.lat).toFixed(5)+'|'+(+r.lon).toFixed(5));if(!P[id]){const v=VI[r.pid],d=motS(CAT.mot?.dicas?.[r.pid],120),n=r.b&&!norm(r.n).includes(norm(r.b))?r.n+' – '+r.b:r.n;
+ const pt=r=>{const id=motPid(r);if(!P[id]){const v=VI[r.pid],d=motS(CAT.mot?.dicas?.[r.pid],120),n=r.b&&!norm(r.n).includes(norm(r.b))?r.n+' – '+r.b:r.n;
   P[id]={n,...(r.r?{r:r.r}:{}),ll:[+(+r.lat).toFixed(6),+(+r.lon).toFixed(6)],...(r.k==='t'?{t:1}:{}),...(v?{s:v.cls,asp:v.asp.map(String),rest:v.rest.map(String)}:{}),...(d?{dica:d}:{}),...(v?.phs?.[0]?{f:1}:{})};}return id;};
  let vivo=rede;const nT=Ls.reduce((a,l)=>a+l.trips.length,0),cercas=(CAT.mot?.cercas||[]).filter(c=>Array.isArray(c.ring)&&c.ring.length>2),L=[];let i=0;
  for(const[q,ln]of Ls.entries()){const T=[],f={};
@@ -7403,7 +7407,7 @@ async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de
    /* m2 = regra das manobras: mudou a regra, muda a assinatura e nada antigo é reaproveitado */const sig=gHash('m2'+b.line)+gHash(S.map(x=>x.p+'@'+x.m).join('|'));let man=ant.sig.get(sig),src='valhalla';if(man)rel.reuso++;
    else if(b.line){man=null;if(vivo)try{man=await motManVh(g,pos);}catch(e){if(e.noServer)vivo=false;}if(man)rel.valhalla++;else{man=motManGeom(g);src='geom';rel.geom++;}}else{man=[];src='geom';}
    T.push({id:rt.id,dir:rt.dir,dias:[...new Set(rt.days||[])].sort(),t0:S[0]?.t||'',t1:S.at(-1)?.t||'',km:b.line?motKm(lineGeo(g).L):+(v.km||0),...(b.est?{est:1}:{}),sv:motServ(ln),li:R[0].n,lf:R.at(-1).n,S,line:b.line,
-    oc:(v.idle||[]).filter(x=>x?.line).map(x=>({k:x.k==='idleBack'?'idleBack':'idleOut',line:encodePoly(rdp(decodePoly(x.line),3))})),sig,src,man,cer:cercas.filter(c=>!c.linhas?.length||c.linhas.includes(ln.key)).map(c=>c.id),
+    lsig:legSigOf(tripNodes(v).P),oc:(v.idle||[]).filter(x=>x?.line).map(x=>({k:x.k==='idleBack'?'idleBack':'idleOut',line:encodePoly(rdp(decodePoly(x.line),3))})),sig,src,man,cer:cercas.filter(c=>!c.linhas?.length||c.linhas.includes(ln.key)).map(c=>c.id),
     x:(b.xs||[]).map(x=>({k:x.key,n:x.name,v:x.vig,d:x.m||{},line:x.l||'',S:b.rows.filter(r=>r.xt?.[x.key]&&r.xt[x.key]!=='—').map(r=>({p:pt(r),t:r.xt[x.key]}))}))});}
   if(!T.length)continue;
   for(const x of T)for(const s of[...x.S,...x.x.flatMap(e=>e.S)]){const d=VI[s.p]?.phs?.[0];if(d)f[s.p]=U[s.p]=d;}
@@ -7424,12 +7428,12 @@ async function motPacote(o={}){if(!motCan())throw new Error('sem a permissão de
 /* ---------- trava Zero-Data do pacote ---------- */
 /* contrato: chave que não está aqui recusa o pacote inteiro. 1 = valor simples ou lista de valores simples; '*' = qualquer chave (ids e meses) */
 const MOT_SC={kind:1,v:1,rev:1,at:1,app:1,minApp:1,uni:{nome:1,tz:1},pub:{company:1,color:1,logo:1},cfg:{raio:1,desvio:1,trava:1},frota:[{pre:1,cap:1,hod:1,hodEm:1,al:1}],ck:[{k:1,g:1,l:1,val:1}],
- P:{'*':{n:1,r:1,ll:1,t:1,s:1,asp:1,rest:1,dica:1,f:1}},L:[{k:1,fr:1,cod:1,bairros:1,ver:1,tl:1,fv:1,T:[{id:1,dir:1,dias:1,t0:1,t1:1,km:1,est:1,sv:1,li:1,lf:1,S:[{p:1,t:1,m:1}],line:1,oc:[{k:1,line:1}],sig:1,src:1,man:[{k:1,m:1,rua:1,sai:1}],cer:1,x:[{k:1,n:1,v:1,d:{'*':1},line:1,S:[{p:1,t:1}]}]}]}],cercas:[{id:1,nome:1,tipo:1,ring:1}]};
+ P:{'*':{n:1,r:1,ll:1,t:1,s:1,asp:1,rest:1,dica:1,f:1}},L:[{k:1,fr:1,cod:1,bairros:1,ver:1,tl:1,fv:1,T:[{id:1,dir:1,dias:1,t0:1,t1:1,km:1,est:1,sv:1,li:1,lf:1,S:[{p:1,t:1,m:1}],line:1,oc:[{k:1,line:1}],sig:1,lsig:1,src:1,man:[{k:1,m:1,rua:1,sai:1}],cer:1,x:[{k:1,n:1,v:1,d:{'*':1},line:1,S:[{p:1,t:1}]}]}]}],cercas:[{id:1,nome:1,tipo:1,ring:1}]};
 function motFora(o,sc,p,out){if(sc===1){if(o&&typeof o==='object'&&(!Array.isArray(o)||JSON.stringify(o).includes('{')))out.push(p);return out;}
  if(Array.isArray(sc)){if(Array.isArray(o))o.forEach(x=>motFora(x,sc[0],p+'[]',out));else if(o!==undefined)out.push(p);return out;}
  if(!isMap(o)){if(o!==undefined)out.push(p);return out;}for(const k of Object.keys(o)){const s=motTem(sc,'*')?sc['*']:motTem(sc,k)?sc[k]:null;if(!s)out.push(p+'.'+k);else motFora(o[k],s,p+'.'+(motTem(sc,'*')?'*':k),out);}return out;}
 /* textos que uma pessoa lê ou digitou (traçado, logo, chaves de linha e assinatura ficam fora) — a mesma lista do servidor */
-function motTextos(o,out=[]){if(typeof o==='string')out.push(o);else if(o&&typeof o==='object')for(const k of Object.keys(o))if(!['line','logo','k','sig','kind'].includes(k))motTextos(o[k],out);return out;}
+function motTextos(o,out=[]){if(typeof o==='string')out.push(o);else if(o&&typeof o==='object')for(const k of Object.keys(o))if(!['line','logo','k','sig','lsig','kind'].includes(k))motTextos(o[k],out);return out;}
 /* quem não pode aparecer: avaliadores, auditores e motoristas dos acompanhamentos, quem está usando e, para o ADMIN, o cadastro (o servidor confere de novo) */
 function motPessoas(){const N=new Set(),M=new Set(),nm=x=>{x=motS(x,120);if(/\S+\s+\S+/.test(x)&&x.length>=8)N.add(x);},mt=x=>{x=motS(x,30);if(x.length>=4)M.add(x.toLowerCase());};
  for(const v of Object.values(CAT.insp||{})){nm(v.by);mt(v.mat);}for(const a of Object.values(CAT.acomps||{})){const h=a?.head||{};nm(h.acomp);nm(h.motorista);mt(h.matAcomp);mt(h.matMot);}
@@ -7485,7 +7489,8 @@ const motReconDe=d=>{const e=motEf(d);return motRecon(e.hi,e.hf,d.km?.[0],d.km?.
 function motErro(it){const x=it?.dados,e=it?.env;if(it?.ruim||!x||!e)return it?.erro||'arquivo ilegível';if(typeof x.kind!=='string'||typeof x.tipo!=='string'||!motTem(MOT_PARES,x.kind)||!MOT_PARES[x.kind].includes(x.tipo))return'tipo de registro inválido';
  if(!/^20\d\d(0[1-9]|1[0-2])\d\d-\d{4}-[A-Za-z0-9]{6,24}(~[2-9])?$/.test(String(e.arq||'')))return'identificação inválida';if(!it.int?.sha)return'o conteúdo não confere com o SHA-256 gravado';if(!it.int.selo)return'o selo do servidor não confere';return'';}
 /* horários previstos de cada ponto da viagem (os mesmos da Divulgação), na ordem; linha que passa duas vezes no ponto casa a 1ª com a 1ª */
-function motPrev(rid,P){const rt=CAT.routes[rid],b=rt?pubTrip(rt):null,R=(b?.rows||[]).filter(r=>!r.xo),us=new Set();return P.map(x=>{const i=R.findIndex((r,j)=>!us.has(j)&&r.pid&&r.pid===x.p);if(i<0)return null;us.add(i);return R[i].m==null?null:((Math.round(R[i].m)%1440)+1440)%1440;});}
+const motPid=r=>r.pid||'t_'+gHash(norm(r.n)+'|'+(+r.lat).toFixed(5)+'|'+(+r.lon).toFixed(5));/* o terminal não tem código: o id sai do nome e do lugar, igual no pacote e na volta */
+function motPrev(rid,P){const rt=CAT.routes[rid],b=rt?pubTrip(rt):null,R=(b?.rows||[]).filter(r=>!r.xo),us=new Set();return P.map(x=>{const i=R.findIndex((r,j)=>!us.has(j)&&x.p&&motPid(r)===x.p);if(i<0)return null;us.add(i);return R[i].m==null?null:((Math.round(R[i].m)%1440)+1440)%1440;});}
 const motHm=ep=>{const d=new Date(ep*1000);return d.getHours()*60+d.getMinutes()+d.getSeconds()/60;};
 /* minutos entre o real e o previsto (positivo = atrasado), inclusive na virada da noite */
 const motDif=(ep,prev)=>ep==null||prev==null?null:((motHm(ep)-prev+2160)%1440)-720;
@@ -7497,7 +7502,7 @@ function motResumo(it){const x=it.dados,e=it.env,b={kd:x.kind,id:e.arq,mat:motS(
  if(x.tipo==='fechamento')return{...b,tp:'f',pre:motPre(x.pre),hf:motN(x.hodFim),lf:motS(x.lFim),vs:(Array.isArray(x.viagens)?x.viagens:[]).slice(0,40).map(v=>motS(v,60)),obs:motS(x.obs,300)};
  const P=(Array.isArray(x.P)?x.P:[]).slice(0,200),pv=motPrev(motS(x.rid,40),P.map(p=>({p:motS(p?.p,40)}))),ep=t=>{const i=motIso(t);return i?Math.round(Date.parse(i)/1000):null;},ds=(Array.isArray(x.desv)?x.desv:[]).filter(isMap),lc=(Array.isArray(x.lac)?x.lac:[]).filter(isMap),ln=catLines().find(l=>l.key===x.linha);
  return{...b,tp:'v',pre:motPre(x.pre),rid:motS(x.rid,40),lk:motS(x.linha,120),cod:motS(x.cod,40),fr:motS(x.fr),dir:motS(x.dir,10),tl:motS(x.tl,30),sv:motS(x.sv,30),li:motS(x.lIni),lf:motS(x.lFim),t0:motS(x.t0p,5),t1:motS(x.t1p,5),hi:motN(x.hodIni),hf:motN(x.hodFim),
-  km:[motN(x.km?.gps),motN(x.km?.rota),motN(x.km?.ocioso),motN(x.km?.cob)],P:P.map((p,i)=>[motS(p?.p,40),motTem(MOT_ST,p?.st)?p.st:'sem_gps',ep(p?.che),motN(p?.par),pv[i]]),dv:[ds.length,Math.max(0,...ds.map(d=>motN(d.max)||0)),+ds.reduce((a,d)=>a+(motN(d.km)||0),0).toFixed(2)],
+  km:[motN(x.km?.gps),motN(x.km?.rota),motN(x.km?.ocioso),motN(x.km?.cob)],P:P.map((p,i)=>[motS(p?.p,40),motTem(MOT_ST,p?.st)?p.st:'sem_gps',ep(p?.che),motN(p?.par),pv[i],ep(p?.sai),motN(p?.dm)]),lsig:motS(x.lsig,20),dv:[ds.length,Math.max(0,...ds.map(d=>motN(d.max)||0)),+ds.reduce((a,d)=>a+(motN(d.km)||0),0).toFixed(2)],
   oc:(Array.isArray(x.oc)?x.oc:[]).length,lac:[lc.length,Math.round(lc.reduce((a,l)=>a+Math.max(0,((ep(l.fim)||0)-(ep(l.ini)||0))/60),0))],pk:motS(x.pk,60),ver:ln?lineVersionTxt(ln):''};}
 const motPre=v=>motS(v,20).replace(/[^\w-]/g,'');
 /* frota: hodômetro só avança com leitura que bate com o GPS e não anda para trás; o resto espera uma pessoa (hp). N do checklist vira alerta;
@@ -7538,7 +7543,7 @@ const MOT_SIT={conferir:['Conferir','bad'],aberto:['Sem fechamento','warn'],ok:[
 function motSit(d){const visto=(d.corr||[]).some(c=>c.campo==='ok'),r=motReconDe(d);if(!visto&&(d.cf||r.st==='conf'))return'conferir';return motEf(d).hf==null&&!motFech(d)?'aberto':'ok';}
 /* PDMs = viagens de operação; treino nunca entra */
 function motPdms(f=MOT.f){return motTodos().filter(d=>d.kd==='operacao'&&d.tp==='v'&&(!f.de||d.dia>=f.de)&&(!f.ate||d.dia<=f.ate)&&(!f.mat||d.mat===f.mat)&&(!f.lk||d.lk===f.lk)&&(!f.pre||motEf(d).pre===f.pre)&&(!f.st||motSit(d)===f.st)).sort((a,b)=>b.dia.localeCompare(a.dia)||b.ini.localeCompare(a.ini));}
-/* o calibrador (Onda 3) só pode partir daqui: filtra o tipo de novo, mesmo que a parte mensal venha misturada */
+/* o Calibrador só pode partir daqui: filtra o tipo de novo, mesmo que a parte mensal venha misturada */
 const motParaCalibrar=ym=>Object.values(MOT.mes[ym]?.doc?.d||{}).filter(d=>d.kd==='operacao'&&d.tp==='v');
 const motAcha=id=>motTodos().find(d=>d.id===id)||null;
 const motFrenteNm=k=>CAT.frentes[k]?.name||k||'';
@@ -7553,12 +7558,12 @@ const motPlanilha=rows=>integLe_('motoristas',rows,n=>frenteOf(n)?frenteKey(n):'
 /* a mesma conta da gravação, numa cópia: nada muda */
 const motPrevia=(alvo,P,esp)=>integAplica_(alvo,clone(alvo==='motoristas'?MOT.cad||{}:MOT.frota.doc?.f||{}),P.itens,esp,P.vistos,nowIso(),'');
 /* servidor anterior ao @40 não conhece a origem e passaria por cima: só recebe quem ainda não existe */
-async function motCadLote(P,esp){const velho=!Object.values(MOT.cad||{}).some(x=>x.origem),itens=velho?P.itens.filter(i=>!motTem(MOT.cad,i.mat)):P.itens;return itens.length?motCadGravar({itens,origem:'sync',espelhar:!!esp,vistos:P.vistos}):0;}
-async function motFrotaLote(P,esp){let R=null;await motMuda(['frota'],M=>{R=integAplica_('frota',M.frota.f,P.itens,esp,P.vistos,nowIso(),AUTH.nome||'');},'planilha da frota',true);return R.novos+R.atualizados+R.inativar;}
+async function motCadLote(P,esp){const velho=!Object.values(MOT.cad||{}).some(x=>x.origem),itens=velho?P.itens.filter(i=>!motTem(MOT.cad,i.mat)):P.itens;if(MOT.sync)MOT.sync.cfg=null;return itens.length?motCadGravar({itens,origem:'sync',espelhar:!!esp,vistos:P.vistos}):0;}
+async function motFrotaLote(P,esp){let R=null;await motMuda(['frota'],M=>{R=integAplica_('frota',M.frota.f,P.itens,esp,P.vistos,nowIso(),AUTH.nome||'');},'planilha da frota',true);const n=R.novos+R.atualizados+R.inativar;if(MOT.sync)MOT.sync.cfg=null;/* relê a situação e o histórico */if(n)await livePost({acao:'mot-sync-cfg',modo:'anotar',alvo:'frota',R:{novos:R.novos,atualizados:R.atualizados,inativar:R.inativar,preservados:R.preservados}}).catch(()=>null);return n;}
 /* integração externa: a configuração mora no servidor e nunca traz endereço nem token do ERP */
 const motSheetId=t=>/\/spreadsheets\/d\/([\w-]+)/.exec(t||'')?.[1]||String(t||'').trim();
-async function motSyncPede(b){const j=await livePost(b);if(!j?.ok)throw new Error(/pedido desconhecido/.test(j?.erro||'')?'o script do link ainda não é o @40':j?.erro||'o servidor não respondeu');return j;}
-async function motSyncLer(){const j=await motSyncPede({acao:'mot-sync-cfg',modo:'ler'});MOT.sync={...MOT.sync,cfg:j.cfg||{},api:j.apiPronta||{}};return MOT.sync;}
+async function motSyncPede(b){const j=await livePost(b);if(!j?.ok)throw new Error(/pedido desconhecido/.test(j?.erro||'')?'o script do link ainda não é o @43':j?.erro||'o servidor não respondeu');return j;}
+async function motSyncLer(){const j=await motSyncPede({acao:'mot-sync-cfg',modo:'ler'});MOT.sync={...MOT.sync,err:'',cfg:j.cfg||{},api:j.apiPronta||{},hist:Array.isArray(j.hist)?j.hist:[]};return MOT.sync;}
 
 /* INTEG-INI (3.11.5): trecho IGUAL em src/js/58c_mot_dados.js e src/gas/portal.gs (v3115.test.js confere): a prévia do Estúdio e a gravação do servidor seguem a mesma regra.
    Registro sem origem 'sync' (feito à mão, ou de antes da 3.11.5) é de uma pessoa: nenhuma carga altera nem inativa. */
@@ -7628,10 +7633,11 @@ function integAplica_(alvo, M, L, espelhar, vistos, agora, por) {
 }
 /* INTEG-FIM */
 /* ===================== Motorista (3.11.0): telas — PDMs, Motoristas & Frota =====================
- Quinto módulo de MODS, visível só com motCan() (login do Google + permissão mot). Telemetria e Calibrador chegam na Onda 3: dependem de viagens reais. */
-const MOT_ABAS=[['pdm','PDMs','sheet'],['frota','Motoristas & Frota','bus'],['tele','Telemetria','route','Telemetria Real × Cadastro'],['calib','Calibrador','spark','Calibrador Estatístico']];
-const motAba=k=>{MOT.aba=MOT_ABAS.some(a=>a[0]===k)?k:'pdm';renderTabs();renderTab();if($('panel'))$('panel').scrollTop=0;};
-function motTabs(){const n=motPdms({st:'conferir'}).length,al=motAlertas().length;return MOT_ABAS.map(([k,l,i,full])=>{const o3=!!full,c=k==='pdm'?n:k==='frota'?al:0;return`<button class="${MOT.aba===k?'on':''}${o3?' motoff':''}" data-act="motAba" data-v="${k}" title="${o3?full+': disponível na Onda 3':esc(l)}">${ic(i)}${l}${o3?'<span class="motw">Onda 3</span>':c?`<span class="n">${c}</span>`:''}</button>`;}).join('');}
+ Quinto módulo de MODS, visível só com motCan() (login do Google + permissão mot). Telemetria e Calibrador ficam em 58f_mot_tele. */
+const MOT_ABAS=[['pdm','PDMs','sheet'],['frota','Motoristas & Frota','bus'],['sync','Sincronização','refresh'],['tele','Telemetria','route','Telemetria Real × Cadastro'],['calib','Calibrador','spark','Calibrador Estatístico']];
+const motAbas=()=>MOT_ABAS.filter(a=>a[0]!=='sync'||motSyncAlvos().length);
+const motAba=k=>{MOT.aba=motAbas().some(a=>a[0]===k)?k:'pdm';motTeleLimpa();renderTabs();renderTab();if($('panel'))$('panel').scrollTop=0;};
+function motTabs(){const n=motPdms({st:'conferir'}).length,al=motAlertas().length,sy=motSyncPend();return motAbas().map(([k,l,i,full])=>{const c=k==='pdm'?n:k==='frota'?al:k==='sync'?sy:0;return`<button class="${MOT.aba===k?'on':''}" data-act="motAba" data-v="${k}" title="${esc(full||l)}">${ic(i)}${l}${c?`<span class="n"${k==='sync'?' title="Fonte com erro ou ainda não sincronizada"':''}>${c}</span>`:''}</button>`;}).join('');}
 const motOpt=(v,l,cur)=>`<option value="${esc(v)}" ${String(cur??'')===String(v)?'selected':''}>${esc(l)}</option>`;
 const motDt=d=>d?d.split('-').reverse().join('/'):'—';
 const motHr=iso=>{const d=new Date(iso);return iso&&!isNaN(d)?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'—';};
@@ -7641,14 +7647,14 @@ const motKmTx=v=>v==null?'—':nf(v,Number.isInteger(v)?0:1);
 /* ---------- carga: busca só os meses do filtro que ainda não estão na memória ---------- */
 let MOT_LER=null;
 function motFalta(){const f=MOT.f;return Object.keys(MOT.ver?.meses||{}).filter(ym=>!MOT.mes[ym]?.doc&&(!f.de||ym>=f.de.slice(0,7))&&(!f.ate||ym<=f.ate.slice(0,7)));}
-function motCarrega(){if(MOT_LER||!MOT.ver||syncLocked())return;const L=motFalta();if(!MOT.frota.doc)L.push('frota');const cad=MOT.aba==='frota'&&motAdm()&&!MOT.cad;if(!L.length&&!cad)return;
+function motCarrega(){if(MOT.ver&&motSyncAlvos().length&&!MOT.sync?.cfg&&!MOT.sync?.err&&!syncLocked())motSyncAbre();if(MOT_LER||!MOT.ver||syncLocked())return;const L=MOT.aba==='calib'?motCalFalta():motFalta();if(!MOT.frota.doc)L.push('frota');const cad=MOT.aba==='frota'&&motAdm()&&!MOT.cad;if(!L.length&&!cad)return;
  MOT_LER=(async()=>{for(const id of L)await motParte(id==='frota'?id:'mot:'+id);if(cad)await motCadLer();MOT.err='';})().catch(e=>{MOT.err=e.message;}).finally(()=>{const ok=!MOT.err;MOT_LER=null;if(MOD==='mot'){if(ok)renderTabs();motPinta(!ok);}});}
 /* erro de leitura não chama a leitura de novo sozinho: espera a pessoa */
 function motPinta(parado){const b=$('tabBody');if(PTR_DOWN){PEND.add(motPinta);return;}b.innerHTML=motHtml();helpDecorate(b);motQr();if(!parado)motCarrega();}
-function tabMot(){if(!MOT.f.ini)MOT.f={...MOT.f,de:MOT.f.de||todayIso(new Date(Date.now()-7*864e5)),ini:1};setTimeout(()=>{if(MOD==='mot'){motQr();motCarrega();}},0);return motHtml();}
+function tabMot(){if(!MOT.f.ini)MOT.f={...MOT.f,de:MOT.f.de||todayIso(new Date(Date.now()-7*864e5)),ini:1};setTimeout(()=>{if(MOD==='mot'){motQr();motCarrega();if(MOT.tele&&!LY.temp?.getLayers().length)motTeleMapa();/* voltou de outro módulo: o mapa foi limpo */}},0);return motHtml();}
 function motHtml(){if(!motCan())return emptyBox('mot','Motorista','Entre com o Google numa conta que tenha a permissão “Motorista”.');
  const er=MOT.err?`<div class="note bad" role="alert">⚠ ${esc(MOT.err)} <button class="sm" data-act="motRetry">Tentar de novo</button></div>`:!MOT.ver?'<div class="note info">Esperando o servidor. Se continuar assim, o script do link ainda não é o @39.</div>':'';
- return er+(MOT.aba==='frota'?motFrotaView():MOT.aba==='pdm'?motPdmView():emptyBox(MOT.aba==='tele'?'route':'spark',MOT.aba==='tele'?'Telemetria Real × Cadastro':'Calibrador Estatístico',MOT.aba==='tele'?'Disponível na Onda 3. Horário previsto × real de cada ponto, tempo parado, desvios no mapa e falhas de GPS. Os dados já são guardados em cada PDM; esta tela chega depois do piloto.':'Disponível na Onda 3. Sugestão de tempo por trecho com amostra, dispersão e confiança. Precisa de 5 ou mais viagens reais por linha, e quem aplica é sempre uma pessoa.'));}
+ return er+({frota:motFrotaView,sync:motSyncView,tele:motTeleView,calib:motCalView}[motAbas().some(a=>a[0]===MOT.aba)?MOT.aba:'pdm']||motPdmView)();}
 
 /* ---------- aba PDMs ---------- */
 function motPdmView(){const f=MOT.f,T=motPdms({de:f.de,ate:f.ate}),L=motPdms(),U=(k,nm)=>[...new Map(T.map(d=>[k(d),nm(d)])).entries()].filter(x=>x[0]).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'pt',{numeric:true})),
@@ -7702,10 +7708,10 @@ function motFrotaView(){const M=CAT.mot||{},ed=can('base')?'':'disabled',code=mo
    <p class="small">${pac?`Pacote no servidor: <b>${motPl(pac.nL,'linha','linhas')}</b>, ${esc(String(pac.kb))} KB, gerado em ${esc(fmtDT(pac.at))}${pac.by?' por '+esc(pac.by):''}.`:'Nenhum pacote gerado ainda.'}</p>${R?`<p class="small muted" id="motRel">Último: ${motPl(R.nT,'viagem','viagens')}, ${motPl(R.nP,'ponto','pontos')}, ${nf(R.bytes/1e6,2)} MB de 3 MB · ${motPl(R.fotos,'foto','fotos')}, ${nf(R.fotosBytes/1e6,1)} MB de 12 MB · manobras: ${R.valhalla+R.reuso} com nome de rua, ${R.geom} só pela curva.${R.avisos.length?'<br>⚠ '+R.avisos.map(esc).join(' · '):''}</p>`:''}
    <div class="actions"><button class="primary" data-act="motGerar" ${M.on&&nl?'':'disabled'} title="${M.on?'':'Ligue o app primeiro'}">Gerar pacote (${nl} ${nl===1?'linha':'linhas'})</button><span class="motdw" id="motDwell" title="Minutos somados em cada parada nos horários estimados. Vem de Planejamento → Rota do cenário aberto${CEN?.nome?': '+esc(CEN.nome):''}; versão da Base com embarque próprio usa o dela">Embarque do cenário atual: <b>${nf(dwellOf(),dwellOf()%1?1:0)} min/ponto</b></span></div><p class="muted small">Gere de novo quando mudar linha, horário, ponto, cerca ou veículo. O pacote não leva nome, matrícula nem telefone.</p></div>
    <div class="motcode"><h4>Código da unidade</h4>${code?`<div class="motqr" id="motQr" aria-hidden="true"></div><code id="motCod" tabindex="0">${esc(code)}</code><button class="sm" data-act="motCopy">Copiar código</button><p class="muted small">Só o endereço da unidade, sem segredo: a entrada é pela matrícula e pelo PIN.</p>`:'<p class="muted small">Sem o link do script (💾 Dados) não há código.</p>'}</div></div>
- ${motCadView()}${motVeicView()}${motSyncView()}
+ ${motCadView()}${motVeicView()}
  <div class="sec"><h3>Linhas liberadas <span class="hint">${nl} de ${catLines(rt=>rt.status==='vigente').length}</span></h3>${motLinView(ed)}</div>
  <div class="sec"><h3>Cercas levadas ao motorista <span class="hint">${(M.cercas||[]).length}</span></h3>${(M.cercas||[]).length?M.cercas.map(c=>`<div class="fence"><span>⛔</span><span>${esc(c.nome||'Cerca')} <span class="muted small">${c.linhas?.length?esc(c.linhas.map(k=>k.split('§')[1]||k).join(', ').toUpperCase()):'todas as linhas'}</span></span><button class="sm danger" data-act="motCercaDel" data-id="${esc(c.id)}" ${ed} aria-label="Tirar a cerca ${esc(c.nome||'')} do app do motorista">✕</button></div>`).join(''):'<p class="muted small">Nenhuma. Em Planejamento → Cercas, use “Levar ao motorista”: o app avisa quando o ônibus se aproxima.</p>'}</div>
- <div class="sec"><h3>Dicas de ponto <span class="hint">${Object.keys(M.dicas||{}).length}</span></h3>${motDicaView(ed)}</div>`;}
+ <div class="sec"><h3>Dicas de ponto <span class="hint">${Object.keys(M.dicas||{}).length}</span></h3>${motDicaView(ed)}</div>${motParView(ed)}`;}
 function motLinView(ed){const M=CAT.mot||{},by=new Map();for(const L of catLines(rt=>rt.status==='vigente')){const k=frenteKey(L.client);if(!by.has(k))by.set(k,{nm:L.client||'Sem frente',L:[]});by.get(k).L.push(L);}
  return[...by].map(([k,x])=>`<details class="motfr" ${by.size===1?'open':''}><summary><label class="check"><input type="checkbox" data-mot="frente" data-k="${esc(k)}" ${M.frentes?.[k]?'checked':''} ${ed}> <b>${esc(x.nm)}</b></label> <span class="muted small">${x.L.filter(motOn).length} de ${x.L.length} liberadas</span></summary><table class="t"><thead><tr><th>Linha</th><th>Bairros</th><th>Tipo no PDM</th></tr></thead><tbody>${x.L.map(L=>{const on=M.linhas?.[L.key]??!!M.frentes?.[k];return`<tr><td><label class="check"><input type="checkbox" data-mot="linha" data-k="${esc(L.key)}" ${on?'checked':''} ${ed}> <b>${esc(L.code||lineName(L))}</b></label></td><td class="small">${esc(lineBairros(L).slice(0,4).join(' · '))}</td><td><select data-mot="tipo" data-k="${esc(L.key)}" aria-label="Tipo de linha de ${esc(L.code||lineName(L))}" ${ed}>${MOT_TL.map(t=>motOpt(t,t,motTipo(L))).join('')}</select></td></tr>`;}).join('')}</tbody></table></details>`).join('')||'<p class="muted small">Nenhuma linha vigente na Base.</p>';}
 let MOT_DL='';
@@ -7729,12 +7735,15 @@ function motCercaLeva(id){const f=S.fences.find(x=>x.id===id);if(!f?.ring?.lengt
  motCat('cerca “'+c.nome+'” levada ao motorista',M=>{const i=(M.cercas||(M.cercas=[])).findIndex(x=>x.id===id);if(i<0)M.cercas.push(c);else M.cercas[i]=c;});toast('✓ Cerca copiada para o app do motorista. Gere o pacote (Motorista → Motoristas & Frota) para valer no aparelho.','ok',8000);}
 const motCercaBtn=f=>motCan()&&fenceTarget(f)!=='walk'?`<button class="sm edit-only" data-act="motCerca" data-id="${f.id}" title="Copia esta cerca para o app do motorista: ele avisa quando o ônibus se aproxima">🚌 ${CAT.mot?.cercas?.some(c=>c.id===f.id)?'Atualizar no motorista':'Levar ao motorista'}</button>`:'';
 document.addEventListener('change',e=>{const t=e.target,q=t.dataset?.mot;if(!q||MOD!=='mot')return;const k=t.dataset.k;
- if(q==='f'){MOT.f={...MOT.f,[k]:t.value};MOT.err='';renderTab();return;}if(q==='sync'){MOT.sync={...MOT.sync,[k]:t.value,...(k==='alvo'?{tipo:''}:{})};renderTab();return;}if(q==='dl'){MOT_DL=t.value;renderTab();return;}if(q==='todos'){qsa('#motCadT [data-mc]').forEach(x=>x.checked=t.checked);return;}
+ if(q==='f'){MOT.f={...MOT.f,[k]:t.value};MOT.err='';renderTab();return;}if(q==='sync'){MOT.sync.tipo={...MOT.sync.tipo,[k]:t.value};renderTab();return;}if(q==='tf'||q==='cf'){motTeleFiltro(q,k,t);return;}if(q==='dl'){MOT_DL=t.value;renderTab();return;}if(q==='todos'){qsa('#motCadT [data-mc]').forEach(x=>x.checked=t.checked);return;}
  if(q==='on')motCat(t.checked?'app do motorista ligado':'app do motorista desligado',M=>{M.on=t.checked;});
  else if(q==='frente')motCat('frente '+motFrenteNm(k)+(t.checked?' liberada':' desligada')+' no app do motorista',M=>{M.frentes[k]=t.checked;for(const l of Object.keys(M.linhas))if(l.split('§')[0]===k)delete M.linhas[l];});   /* a frente manda de novo em todas as linhas dela */
  else if(q==='linha')motCat('linha '+(k.split('§')[1]||k)+(t.checked?' liberada':' desligada')+' no app do motorista',M=>{M.linhas[k]=t.checked;});
  else if(q==='tipo')motCat('tipo da linha no PDM: '+t.value,M=>{M.tipos[k]=t.value;});
- else if(q==='dica'){const v=motS(t.value,120),ruim=[...paxGuard(v,'dica'),...[...motPessoas().N].filter(n=>motNomeEm(motPlano(v),n))];if(ruim.length||/@|\d{4,5}[- ]?\d{4}\b/.test(v)){toast('A dica não pode ter nome, telefone nem e-mail.','warn',8000);t.value=CAT.mot?.dicas?.[k]||'';return;}motCat('dica de ponto',M=>{if(v)M.dicas[k]=v;else delete M.dicas[k];});}});
+ else if(q==='cfg')motParMuda(k,t);
+ else if(q==='ckVal')motCat('checklist: validade do extintor '+(t.checked?'pedida':'não pedida'),M=>{M.cfg={...MOT_CFG,...M.cfg,ckExtVal:t.checked};});
+ else if(q==='ckOn')motCkLiga(k,t.checked,t);
+ else if(q==='dica'){const v=motS(t.value,120);if(motTxtRuim(v)){toast('A dica não pode ter nome, telefone nem e-mail.','warn',8000);t.value=CAT.mot?.dicas?.[k]||'';return;}motCat('dica de ponto',M=>{if(v)M.dicas[k]=v;else delete M.dicas[k];});}});
 
 /* ---------- diálogos ---------- */
 const motFaz=async(fn,ok)=>{try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok,'ok',8000);if(MOD==='mot'){renderTabs();renderTab();}return r;}catch(e){toast('Não deu certo: '+e.message,'bad',10000);return null;}};
@@ -7767,26 +7776,55 @@ function motImpDlg(alvo){const D=MOT_IMP[alvo],mot=alvo==='motoristas',pinta=()=
  $('mlF').onchange=async e=>{const p=(await readFiles([...e.target.files]))[0];if(!$('mlP'))return;$('dlg')._lote=p?.rows?(mot?motPlanilha:motFrotaPlanilha)(p.rows):{itens:[],vistos:[],erros:['não consegui ler o arquivo']};pinta();};}
 const motLoteDlg=()=>motImpDlg('motoristas'),motFrotaLoteDlg=()=>motImpDlg('frota');
 
-/* ---------- integração externa: Google Sheets e API do ERP (3.11.5, script @40) ---------- */
-const MOT_FONTE={planilha:'Planilha local',sheets:'Google Sheets',api:'API / Data Lake ERP'},motSyncAlvos=()=>[...(motAdm()?[['motoristas','Motoristas']]:[]),...(can('base')||motAdm()?[['frota','Frota']]:[])];
-const motSyncAlvo=()=>{const A=motSyncAlvos().map(a=>a[0]);return A.includes(MOT.sync?.alvo)?MOT.sync.alvo:A[0];};
-function motSyncView(){const A=motSyncAlvos();if(!A.length)return'';const Y=MOT.sync||{},alvo=motSyncAlvo(),c=Y.cfg?.[alvo]||{},tipo=Y.tipo||c.tipo||'planilha',P=alvo==='motoristas'?'ERP_MOT':'ERP_FROTA',R=Y.R?.alvo===alvo?Y.R:null;
- const corpo=!Y.cfg?`<p class="muted small" role="status">${Y.err?'⚠ '+esc(Y.err):'Lendo a configuração…'}</p>`:`<div class="grid2"><label class="field"><span>O que sincronizar</span><select id="msA" data-mot="sync" data-k="alvo">${A.map(([k,l])=>motOpt(k,l,alvo)).join('')}</select></label><label class="field"><span>Fonte</span><select id="msT" data-mot="sync" data-k="tipo">${Object.entries(MOT_FONTE).map(([k,l])=>motOpt(k,l,tipo)).join('')}</select></label></div>
-  ${tipo==='sheets'?`<label class="field"><span>Link ou ID da planilha do Google</span><input id="msS" autocomplete="off" value="${esc(c.sheetsId||'')}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><label class="field"><span>Aba (vazio = a primeira)</span><input id="msB" maxlength="80" autocomplete="off" value="${esc(c.aba||'')}"></label><p class="muted small">Compartilhe a planilha com a conta dona do script (leitor basta). Na 1ª vez, o dono autoriza a leitura de planilhas no editor do Apps Script.</p>`
-   :tipo==='api'?`<div class="note ${Y.api?.[alvo]?'info':'warn'}">${Y.api?.[alvo]?'✓ O servidor já tem o endereço do ERP ('+P+'_URL).':'O servidor ainda não tem o endereço do ERP.'} A TI cadastra em Apps Script → Configurações do projeto → <b>Propriedades do script</b>: <code>${P}_URL</code> (https, devolve JSON) e <code>${P}_TOKEN</code>. O token vai como <i>Authorization: Bearer</i>, ou no cabeçalho escrito em <code>ERP_AUTH_HEADER</code>.</div>`
-   :`<p class="small">Use <b>📄 Importar planilha</b> em ${alvo==='motoristas'?'Motoristas':'Frota'}, acima. Aqui você liga uma fonte que o servidor lê sozinho quando alguém clica em sincronizar.</p>`}
-  ${tipo!=='planilha'?`<label class="check"><input type="checkbox" id="msE" ${c.espelhar?'checked':''}> Espelhar base (inativar o que veio da integração e sumiu da fonte — cadastros manuais ficam intactos)</label>`:''}
-  <div class="actions motsa"><button data-act="motSyncSave">Salvar configuração</button><button data-act="motSyncSim" ${tipo==='planilha'?'disabled':''}>🔍 Simular (ver prévia)</button><button class="primary" data-act="motSyncGo" ${tipo==='planilha'?'disabled':''}>🔄 Sincronizar agora</button></div>
-  <div id="msR" role="status">${R?`<p class="small"><b>${R.simulado?'Prévia: nada foi gravado':'✓ Sincronizado'}</b> · ${esc(fmtDT(R.at))}</p>${motDifHtml(R,R.erros||[],R.ignoradas||0,!R.simulado)}`:c.ultAt?`<p class="muted small">Última carga: ${esc(fmtDT(c.ultAt))} · ${esc(c.ultResumo)}</p>`:'<p class="muted small">Nenhuma carga feita ainda.</p>'}</div>`;
- return `<details class="sec motint" id="motInt" ${Y.on?'open':''}><summary>🔗 Integração externa (Google Sheets / ERP)</summary>${corpo}</details>`;}
-document.addEventListener('toggle',e=>{if(e.target.id!=='motInt')return;MOT.sync={...MOT.sync,on:e.target.open,err:e.target.open?MOT.sync?.err:''};if(e.target.open&&!MOT.sync.cfg&&!MOT.sync.err)motSyncAbre();},true);
-const motSyncAbre=()=>motSyncLer().catch(e=>{MOT.sync={...MOT.sync,err:e.message};}).finally(()=>{if(MOD==='mot')renderTab();});
-const motSyncTela=()=>({tipo:$('msT').value,sheetsId:motSheetId($('msS')?.value),aba:motS($('msB')?.value),espelhar:!!$('msE')?.checked});
-/* simular e sincronizar usam o que está salvo no servidor: tela diferente do salvo para antes */
-function motSyncSalvo(){const c=MOT.sync?.cfg?.[motSyncAlvo()]||{},t=motSyncTela();if(t.tipo===c.tipo&&t.espelhar===!!c.espelhar&&(t.tipo!=='sheets'||t.sheetsId===c.sheetsId&&t.aba===c.aba))return true;toast('Você mudou a configuração: clique em “Salvar configuração” antes.','warn',7000);return false;}
-async function motSyncRoda(simular){const alvo=motSyncAlvo(),j=await motSyncPede({acao:'mot-sync-run',alvo,simular});MOT.sync.R={...j,alvo,at:nowIso()};if(!simular){if(alvo==='motoristas')await motCadLer();else await motParte('frota',true);await motSyncLer();}return j;}
-async function motSyncGo(){if(!motSyncSalvo()||!syncWriteGuard('Sincronizar com a integração'))return;const p=await motFaz(()=>motSyncRoda(true));if(!p)return;if(!(p.novos+p.atualizados+p.inativar)){toast('Nada a mudar: a fonte já bate com o cadastro.','ok',7000);return;}
- if(!confirm('Gravar agora?\n\n'+motPl(p.novos,'novo','novos')+' · '+motPl(p.atualizados,'atualizado','atualizados')+' · '+motPl(p.inativar,'inativado','inativados')+' · '+motPl(p.preservados,'manual preservado','manuais preservados')+' · '+motPl(p.ignoradas,'linha ignorada','linhas ignoradas')))return;return motFaz(()=>motSyncRoda(false),'✓ Sincronizado. Cadastros manuais ficaram como estavam.');}
+/* ---------- aba Sincronização (3.12.0, script @43): Google Sheets e API do ERP, um cartão por alvo ---------- */
+const MOT_FONTE={planilha:'Planilha local',sheets:'Google Sheets',api:'API / ERP'},motSyncAlvos=()=>[...(motAdm()?[['motoristas','Motoristas']]:[]),...(motCan()&&(can('base')||motAdm())?[['frota','Frota']]:[])];
+const MOT_SYST={ok:['● Sincronizado','ok'],pausado:['⏸ Pausado','warn'],erro:['▲ Com erro','bad'],nao:['▲ Não sincronizado','warn'],manual:['○ Manual / Planilha local','']};
+const motSyncAuto=c=>c?.tipo==='sheets'||c?.tipo==='api';
+/* situação da fonte salva no servidor; pausada vence o erro antigo */
+const motSyncEst=c=>!motSyncAuto(c)?'manual':c.pausado?'pausado':c.ultOk===false?'erro':!c.ultAt||c.pend?'nao':'ok';
+const motSyncPend=()=>motSyncAlvos().filter(([k])=>['erro','nao'].includes(motSyncEst(MOT.sync?.cfg?.[k]))).length;
+function motSyncCard(alvo,nm){const Y=MOT.sync||{},c=Y.cfg?.[alvo]||{},est=motSyncEst(c),auto=motSyncAuto(c),R=Y.R?.[alvo],tipo=Y.tipo?.[alvo]||c.tipo||'planilha',P=alvo==='motoristas'?'ERP_MOT':'ERP_FROTA',id=k=>k+'-'+alvo,da=`data-alvo="${alvo}"`;
+ return `<section class="sec motsy" aria-labelledby="${id('msH')}"><h3 id="${id('msH')}">${nm} <span id="${id('msSt')}" data-st="${est}">${motChip(MOT_SYST[est])}</span></h3>
+  <dl class="motsl"><dt>Fonte ativa</dt><dd>${esc(MOT_FONTE[c.tipo]||MOT_FONTE.planilha)}${c.tipo==='sheets'?' · '+(c.aba?'Aba '+esc(c.aba):'primeira aba'):''}${auto&&c.espelhar?' '+motChip(['Espelhar base ligado','info'],'O que veio da integração e sumiu da fonte fica inativo'):''}</dd>
+   <dt>Última carga</dt><dd>${c.ultAt?`${esc(fmtDT(c.ultAt))}<br><span class="muted small">${esc(c.ultResumo||'')}</span>`:'Nenhuma ainda'}</dd></dl>
+  ${est==='erro'?`<div class="note bad small" role="alert"><b>A última tentativa falhou</b>${c.ultErroAt?' em '+esc(fmtDT(c.ultErroAt)):''}: ${esc(c.ultErro||'motivo não informado')}. O cadastro ficou como estava.</div>`:est==='nao'?`<p class="small">${c.pend&&c.ultAt?'A configuração mudou depois da última carga. ':''}Simule para ver a prévia e depois sincronize.</p>`:est==='pausado'?'<p class="small">Link, aba e espelho continuam salvos. Nenhuma carga roda até alguém retomar.</p>':est==='manual'?`<p class="small">A carga por arquivo fica em <b>Motoristas & Frota</b> → <b>Importar planilha</b>. Para o servidor ler sozinho, escolha uma fonte abaixo.</p>`:''}
+  <p class="muted small">Cadastros manuais ficam sempre intactos.</p>
+  <div class="actions motsa"><button class="primary" data-act="motSyncGo" ${da} ${auto&&!c.pausado?'':'disabled'} ${c.pausado&&auto?'title="Pausado: retome antes"':''}>🔄 Sincronizar agora</button><button data-act="motSyncSim" ${da} ${auto?'':'disabled'}>🔍 Simular</button>${auto?`<button data-act="motSyncPausa" ${da} data-v="${c.pausado?0:1}">${c.pausado?'▶ Retomar':'⏸ Pausar'}</button>`:''}</div>
+  <div id="${id('msR')}" role="status">${R?`<p class="small"><b>${R.simulado?'Prévia: nada foi gravado':'✓ Sincronizado'}</b> · ${esc(fmtDT(R.at))}</p>${motDifHtml(R,R.erros||[],R.ignoradas||0,!R.simulado)}`:''}</div>
+  <details class="adv" data-motab="${alvo}" ${Y.ab?.[alvo]?'open':''}><summary>⚙ Configurar fonte</summary><label class="field"><span>Fonte</span><select id="${id('msT')}" data-mot="sync" data-k="${alvo}">${Object.entries(MOT_FONTE).map(([k,l])=>motOpt(k,l,tipo)).join('')}</select></label>
+  ${tipo==='sheets'?`<label class="field"><span>Link ou ID da planilha do Google</span><input id="${id('msS')}" autocomplete="off" value="${esc(c.sheetsId||'')}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><label class="field"><span>Aba (vazio = a primeira)</span><input id="${id('msB')}" maxlength="80" autocomplete="off" value="${esc(c.aba||'')}"></label><p class="muted small">Compartilhe a planilha com a conta dona do script (leitor basta).</p>`
+   :tipo==='api'?`<div class="note ${Y.api?.[alvo]?'info':'warn'}">${Y.api?.[alvo]?'✓ O servidor já tem o endereço do ERP ('+P+'_URL).':'O servidor ainda não tem o endereço do ERP.'} A TI cadastra em Apps Script → Configurações do projeto → <b>Propriedades do script</b>: <code>${P}_URL</code> (https, devolve JSON) e <code>${P}_TOKEN</code>. O token vai como <i>Authorization: Bearer</i>, ou no cabeçalho escrito em <code>ERP_AUTH_HEADER</code>.</div>`:''}
+  ${tipo!=='planilha'?`<label class="check"><input type="checkbox" id="${id('msE')}" ${c.espelhar?'checked':''}> Espelhar base (inativar o que veio da integração e sumiu da fonte)</label>`:''}
+  <button data-act="motSyncSave" ${da}>Salvar configuração</button></details></section>`;}
+function motSyncView(){const A=motSyncAlvos(),Y=MOT.sync||{};if(!A.length)return emptyBox('refresh','Sincronização','Só o administrador ou quem edita a Base ativa vê as fontes de motoristas e frota.');
+ if(!Y.cfg)return Y.err?`<div class="note bad" role="alert">⚠ ${esc(Y.err)} <button class="sm" data-act="motSyncLe">Tentar de novo</button></div>`:'<p class="muted small" role="status">Lendo a configuração…</p>';
+ const H=Y.hist||[];return `<div class="grid2 motsyg">${A.map(a=>motSyncCard(...a)).join('')}</div>
+ <div class="sec"><h3>Histórico recente de sincronizações <span class="hint">últimas 10</span></h3>${H.length?`<div class="scn-wrap"><table class="t mott" id="msHist"><thead><tr><th>Data e hora</th><th>Alvo</th><th>Fonte</th><th>Resultado</th><th>Resumo</th><th>Quem executou</th></tr></thead><tbody>${H.map(h=>`<tr><td>${esc(fmtDT(h.at))}</td><td>${h.alvo==='frota'?'Frota':'Motoristas'}</td><td>${esc(MOT_FONTE[h.fonte]||'—')}</td><td>${motChip(h.ok?['OK','ok']:['Erro','bad'])}</td><td>${esc(h.resumo)}</td><td>${esc(h.por||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Nenhuma carga registrada ainda. Simulações não entram aqui.</p>'}</div>`;}
+document.addEventListener('toggle',e=>{const t=e.target,k=t.dataset?.motab;if(k&&MOT.sync)MOT.sync.ab={...MOT.sync.ab,[k]:t.open};else if(t.id==='motPar')MOT.par=t.open;},true);
+/* lê uma vez ao abrir o módulo (o contador da sub-aba depende disso); erro espera a pessoa */
+let MOT_SLE=null;
+const motSyncAbre=()=>MOT_SLE||(MOT_SLE=motSyncLer().catch(e=>{MOT.sync={...MOT.sync,err:e.message};}).finally(()=>{MOT_SLE=null;if(MOD==='mot'){renderTabs();if(MOT.aba==='sync')renderTab();}}));
+const motSyncTela=a=>({tipo:$('msT-'+a).value,sheetsId:motSheetId($('msS-'+a)?.value),aba:motS($('msB-'+a)?.value),espelhar:!!$('msE-'+a)?.checked});
+/* simular e sincronizar usam o que está salvo no servidor: tela aberta e diferente do salvo para antes */
+function motSyncSalvo(a){const c=MOT.sync?.cfg?.[a]||{},t=motSyncTela(a);if(!MOT.sync?.ab?.[a]||(t.tipo===c.tipo&&t.espelhar===!!c.espelhar&&(t.tipo!=='sheets'||t.sheetsId===c.sheetsId&&t.aba===c.aba)))return true;toast('Você mudou a configuração: clique em “Salvar configuração” antes.','warn',7000);return false;}
+async function motSyncRoda(alvo,simular){try{const j=await motSyncPede({acao:'mot-sync-run',alvo,simular});MOT.sync.R={...MOT.sync.R,[alvo]:{...j,at:nowIso()}};if(!simular){if(alvo==='motoristas')await motCadLer();else await motParte('frota',true);}return j;}finally{if(!simular){await motSyncLer().catch(()=>{});if(MOD==='mot'){renderTabs();renderTab();}}}}/* deu errado: a situação e o histórico vêm do servidor e aparecem na hora */
+async function motSyncGo(a){if(!motSyncSalvo(a)||!syncWriteGuard('Sincronizar com a integração'))return;const p=await motFaz(()=>motSyncRoda(a,true));if(!p)return;const nada=!(p.novos+p.atualizados+p.inativar);
+ if(!nada&&!confirm('Gravar agora?\n\n'+motPl(p.novos,'novo','novos')+' · '+motPl(p.atualizados,'atualizado','atualizados')+' · '+motPl(p.inativar,'inativado','inativados')+' · '+motPl(p.preservados,'manual preservado','manuais preservados')+' · '+motPl(p.ignoradas,'linha ignorada','linhas ignoradas')))return;return motFaz(()=>motSyncRoda(a,false),nada?'Nada a mudar: a fonte já bate com o cadastro.':'✓ Sincronizado. Cadastros manuais ficaram como estavam.');}
+const motSyncSave=a=>motFaz(async()=>{await motSyncPede({acao:'mot-sync-cfg',modo:'gravar',alvo:a,cfg:motSyncTela(a)});Object.assign(MOT.sync,{tipo:{...MOT.sync.tipo,[a]:''},R:{...MOT.sync.R,[a]:null}});await motSyncLer();},'✓ Configuração salva.');
+const motSyncPausa=(a,on)=>motFaz(async()=>{await motSyncPede({acao:'mot-sync-cfg',modo:'gravar',alvo:a,cfg:{pausado:on}}).catch(e=>{throw/escolha a fonte/.test(e.message)?new Error('o script do link ainda não é o @43'):e;});await motSyncLer();},on?'⏸ Pausado. A configuração ficou salva.':'▶ Retomado. Sincronize quando quiser.');
+/* ---------- parâmetros do app e checklist (§2.4) ---------- */
+const MOT_PARM=[['raio','Raio do ponto (m)',30,120,'Distância que conta como chegada.'],['desvio','Desvio do traçado (m)',50,300,'Acima disso a viagem marca desvio.'],['nMin','Mínimo de viagens por trecho',5,30,'Abaixo disso o Calibrador não sugere.'],['dias','Janela do Calibrador (dias)',15,90,'Só viagens mais novas que isso entram.']];
+function motParView(ed){const c=motCfg(),off=new Set(c.ckOff||[]),li=(k,l,x)=>`<div class="fence"><label class="check"><input type="checkbox" data-mot="ckOn" data-k="${esc(k)}" ${off.has(k)?'':'checked'} ${ed}> ${esc(l)}</label>${x?`<button class="sm danger" data-act="motCkDel" data-id="${esc(k)}" ${ed} aria-label="Excluir o item ${esc(l)}">✕</button>`:'<span class="muted small">oficial CSC</span>'}</div>`;
+ return `<details class="sec motint" id="motPar" ${MOT.par?'open':''}><summary>⚙ Parâmetros do app e checklist</summary><div class="motflt">${MOT_PARM.map(([k,l,a,b,p])=>`<label class="field" title="${esc(p)}"><span>${l}</span><input type="number" min="${a}" max="${b}" step="1" data-mot="cfg" data-k="${k}" value="${c[k]}" ${ed}><small class="muted">${a} a ${b}</small></label>`).join('')}</div>
+  <label class="check"><input type="checkbox" data-mot="ckVal" ${c.ckExtVal?'checked':''} ${ed}> Pedir a validade escrita no extintor</label>
+  <h4>Itens do checklist</h4>${MOT_CK.map(([k,,l])=>li(k,l)).join('')}${(c.ckExtra||[]).map(x=>li(x.k,x.l,1)).join('')}
+  <div class="row"><input id="mkNovo" maxlength="80" placeholder="Item extra do contrato, ex.: calço e corrente" aria-label="Item extra do contrato" ${ed}><button class="sm" data-act="motCkAdd" ${ed}>＋ Adicionar</button></div><p class="muted small">Mudou alguma coisa? Gere o pacote de novo para o app receber.</p></details>`;}
+const motTxtRuim=v=>[...paxGuard(v,'texto'),...[...motPessoas().N].filter(n=>motNomeEm(motPlano(v),n))].length>0||/@|\d{4,5}[- ]?\d{4}\b/.test(v);   /* nome, telefone ou e-mail */
+function motParMuda(k,el){const[,l,a,b]=MOT_PARM.find(x=>x[0]===k),n=Math.round(+el.value);if(!el.value.trim()||!(n>=a&&n<=b)){toast(l+': use de '+a+' a '+b+'.','warn');el.value=motCfg()[k];return;}if(n!==motCfg()[k])motCat('app do motorista: '+l+' = '+n,M=>{M.cfg={...MOT_CFG,...M.cfg,[k]:n};});}
+function motCkLiga(k,on,el){const off=new Set(motCfg().ckOff||[]);on?off.delete(k):off.add(k);if(!on&&!motCk().some(x=>x.k!==k)){toast('Deixe pelo menos um item no checklist.','warn');el.checked=true;return;}motCat('checklist: '+motCkNm(k)+(on?' ligado':' desligado'),M=>{M.cfg={...MOT_CFG,...M.cfg,ckOff:[...off]};});}
+function motCkAdd(){const v=motS($('mkNovo').value).replace(/\s+/g,' '),X=motCfg().ckExtra||[];if(v.length<3){toast('Escreva o nome do item.','warn');$('mkNovo').focus();return;}if(motTxtRuim(v)){toast('O item não pode ter nome de pessoa, telefone nem e-mail.','warn',8000);return;}
+ if(X.length>=12){toast('São no máximo 12 itens extras.','warn');return;}if([...MOT_CK.map(x=>x[2]),...X.map(x=>x.l)].some(l=>norm(l)===norm(v))){toast('Esse item já está no checklist.','warn');return;}
+ motCat('checklist: item extra “'+v+'”',M=>{M.cfg={...MOT_CFG,...M.cfg,ckExtra:[...(M.cfg?.ckExtra||[]),{k:uid('ex').replace(/[^\w]/g,'').slice(0,30),g:'extra',l:v}]};});renderTab();}
 function motVeicDlg(p){const v=(p&&MOT.frota.doc?.f?.[p])||{pre:'',modelo:'',cap:null,st:'ativo',hod:{}};
  dialog(p?'Veículo '+p:'Novo veículo',`<div class="grid2"><label class="field"><span>${p?'Prefixo':'Prefixo (vários: separe por vírgula)'} *</span><input id="mvP" value="${esc(v.pre)}" ${p?'readonly':''} maxlength="400"></label><label class="field"><span>Modelo</span><input id="mvM" maxlength="60" value="${esc(v.modelo||'')}"></label><label class="field"><span>Lugares</span><input id="mvC" type="number" min="1" max="99" value="${v.cap||''}"></label><label class="field"><span>Hodômetro (km)</span><input id="mvH" inputmode="numeric" value="${v.hod?.km??''}"></label><label class="field"><span>Situação</span><select id="mvS">${motOpt('ativo','Ativo',v.st)}${motOpt('manutencao','Em manutenção',v.st)}${motOpt('inativo','Inativo (sai do app)',v.st)}</select></label></div>${p?motOrigP(v):''}`,
   [['Cancelar',null],['Salvar',()=>{const L=[...new Set($('mvP').value.split(/[,;\s]+/).map(motPre).filter(Boolean))],h=$('mvH').value.replace(/[.\s]/g,''),cap=motN($('mvC').value);if(!L.length){toast('Informe o prefixo.','warn');return false;}if(h&&!/^\d{1,7}$/.test(h)){toast('Hodômetro: só números, em km.','warn');return false;}if(!p&&L.some(x=>motTem(MOT.frota.doc.f,x))){toast('Já existe veículo com esse prefixo.','warn');return false;}
@@ -7798,7 +7836,7 @@ async function motFotoDlg(id,k){const j=await livePost({acao:'mot-foto',id,k:+k}
 const MOT_ACT={motAba:el=>motAba(el.dataset.v),motRetry:()=>{MOT.err='';renderTab();},motBuscar:()=>motCaixa(true),motAbrir:el=>motAbrir(el.dataset.id),motCorr:el=>motCorr(el.dataset.id),motDiaDlg:el=>motDiaDlg(el.dataset.d),
  motGerar:async()=>{showProgress('Montando o pacote do motorista…');try{const r=await motPacoteGerar({prog:showProgress});toast('✓ Pacote gravado: '+motPl(r.rel.nL,'linha','linhas')+', '+motPl(r.rel.nT,'viagem','viagens')+', '+nf(r.rel.bytes/1e6,2)+' MB. Os aparelhos baixam sozinhos.','ok',10000);}catch(e){dialog('Pacote do motorista não gerado',`<p>${esc(e.message)}</p><p class="small muted">${/^Pacote recusado/.test(e.message)?'Nada foi gravado. O pacote é público para quem tem o aparelho: por isso não pode levar nome, matrícula, e-mail nem chave. Corrija o texto apontado e gere de novo.':/^Pacote grande/.test(e.message)?'Nada foi gravado e o pacote anterior continua valendo. Não é problema de nome nem de número de pessoa: em “Linhas liberadas”, desligue uma frente ou algumas linhas e gere de novo.':'Não há texto para corrigir: a falha foi na gravação ou na conexão, e o pacote anterior continua valendo. Se a tela pedir, reconecte ou entre de novo; depois espere um minuto e gere outra vez.'}</p>`);}finally{hideProgress();if(MOD==='mot')renderTab();}},
  motCopy:async()=>{toast(await copyText(motCode())?'Código copiado.':'Selecione o código e copie.','ok');},motCerca:el=>motCercaLeva(el.dataset.id),motCercaDel:el=>motCat('cerca tirada do app do motorista',M=>{M.cercas=(M.cercas||[]).filter(c=>c.id!==el.dataset.id);}),
- motCadDlg:el=>motCadDlg(el.dataset.id),motLote:()=>motLoteDlg(),motFrotaLote:()=>motFrotaLoteDlg(),motSyncSave:()=>motFaz(async()=>{const cfg=motSyncTela();await motSyncPede({acao:'mot-sync-cfg',modo:'gravar',alvo:motSyncAlvo(),cfg});MOT.sync.tipo='';MOT.sync.R=null;await motSyncLer();},'✓ Configuração salva.'),motSyncSim:()=>motSyncSalvo()?motFaz(()=>motSyncRoda(true)):null,motSyncGo:()=>motSyncGo(),motPins:()=>motPinsGo(qsa('#motCadT [data-mc]:checked').map(x=>x.dataset.mc)),motLibera:el=>motFaz(()=>motCadGravar({liberar:[el.dataset.id]}),'✓ Desbloqueado. O PIN continua o mesmo.'),
+ motCadDlg:el=>motCadDlg(el.dataset.id),motLote:()=>motLoteDlg(),motFrotaLote:()=>motFrotaLoteDlg(),motSyncSave:el=>motSyncSave(el.dataset.alvo),motSyncSim:el=>motSyncSalvo(el.dataset.alvo)?motFaz(()=>motSyncRoda(el.dataset.alvo,true)):null,motSyncGo:el=>motSyncGo(el.dataset.alvo),motSyncPausa:el=>motSyncPausa(el.dataset.alvo,el.dataset.v==='1'),motSyncLe:()=>{MOT.sync=null;renderTab();},motCkAdd:()=>motCkAdd(),motCkDel:el=>motCat('checklist: item extra excluído',M=>{M.cfg.ckExtra=(M.cfg.ckExtra||[]).filter(x=>x.k!==el.dataset.id);M.cfg.ckOff=(M.cfg.ckOff||[]).filter(x=>x!==el.dataset.id);}),motPins:()=>motPinsGo(qsa('#motCadT [data-mc]:checked').map(x=>x.dataset.mc)),motLibera:el=>motFaz(()=>motCadGravar({liberar:[el.dataset.id]}),'✓ Desbloqueado. O PIN continua o mesmo.'),
  motSolta:el=>{if(!confirm('Desligar este aparelho? Ele precisa entrar de novo com matrícula e PIN.'))return;$('dlg').close();return motFaz(()=>motCadGravar({soltar:[{mat:el.dataset.id,ap:el.dataset.ap}]}),'✓ Aparelho desligado.');},motFreio:()=>motFaz(()=>motCadGravar({freio:false}),'✓ Entrada de aparelho novo liberada.'),
  motVeicDlg:el=>motVeicDlg(el.dataset.id),motTrat:el=>motTratDlg(el.dataset.v,el.dataset.id),motFoto:el=>motFotoDlg(el.dataset.id,el.dataset.k),
  motHodOk:el=>{const p=el.dataset.id,h=MOT.frota.doc?.f?.[p]?.hp;if(!h||!confirm('Validar '+h.km+' km no veículo '+p+'?\nMotivo da pendência: '+h.por))return;return motFaz(()=>motMuda(['frota'],M=>{const v=M.frota.f[p];if(v?.hp){v.hod={km:v.hp.km,at:v.hp.at,pdm:v.hp.pdm,by:AUTH.nome||''};delete v.hp;}},'hodômetro do veículo '+p),'✓ Hodômetro validado.');}};
@@ -7859,6 +7897,119 @@ async function motDiaDoc({dia,mat,fr}){const T=motPdms({de:dia,ate:dia}).filter(
 
 /* ---------- folha de PINs provisórios: impressa e entregue em mãos; nunca vira arquivo na pasta ---------- */
 const motPinsDoc=L=>motPag('PIN provisório',`<style>.cartoes{display:grid;grid-template-columns:1fr 1fr;gap:0}.cartoes div{border:1px dashed #8a97a5;padding:9px 12px;break-inside:avoid}.cartoes b{display:block;font-size:13px}.cartoes strong{font:700 27px/1.2 Consolas,monospace;letter-spacing:5px}.cartoes span{color:var(--mut);font-size:10.5px}</style><div class="cartoes">${L.map(([m,p])=>`<div><b>${esc(MOT.cad?.[m]?.nome||'')}</b><span>Matrícula ${esc(m)}</span><br><strong>${esc(p)}</strong><br><span>PIN provisório do app do motorista. Troque no primeiro acesso e não mostre a ninguém.</span></div>`).join('')}</div>`);
+/* ===================== Motorista (3.12.0): Telemetria Real × Cadastro e Calibrador Estatístico =====================
+ Gate 0 §6.1, §7 e §9.4. As contas são funções puras (recebem os dados e devolvem o resultado); a tela só mostra.
+ Regras que não mudam: treino nunca entra na calibração, trecho manual nunca é trocado, quem aplica é sempre uma pessoa e não existe ranking nem nota de motorista (D22). */
+
+/* ---------- contas ---------- */
+/* quartil por interpolação linear entre as posições */
+function motQt(a,q){const b=[...a].sort((x,y)=>x-y);if(!b.length)return null;const h=(b.length-1)*q,i=Math.floor(h);return b[i]+((b[i+1]??b[i])-b[i])*(h-i);}
+const motIqr=a=>a.length?motQt(a,.75)-motQt(a,.25):0;
+/* tira o que foge do comum: [Q1 − 1,5·IQR ; Q3 + 1,5·IQR]. Com IQR < 0,5 min vale ±1 min em volta da mediana, senão dados quase iguais se excluiriam */
+function motSemFora(X){const t=X.map(x=>x.tot),q1=motQt(t,.25),q3=motQt(t,.75),r=q3-q1,m=motQt(t,.5),[a,b]=r<.5?[m-1,m+1]:[q1-1.5*r,q3+1.5*r];return X.filter(x=>x.tot>=a-1e-9&&x.tot<=b+1e-9);}
+function motConf(n,med,iqr,nMin){return n<Math.max(5,nMin)?'':n>=15&&(iqr<=.25*med||iqr<=1)?'alta':n>=8&&(iqr<=.4*med||iqr<=1.5)?'media':'baixa';}
+const MOT_CONF={alta:['Alta','ok'],media:['Média','info'],baixa:['Baixa','warn'],'':['Amostra insuficiente','']};
+const motMedido=p=>(p?.[1]==='parou'||p?.[1]==='passou')&&p[2]!=null;
+/* lugar do 1º ponto da viagem nos nós da versão, ou null se a sequência não é a mesma */
+function motEncaixa(P,N){const T=x=>/^t_/.test(x||''),off=N.hs&&!T(P[0]?.[0])?1:0;return P.length&&P.length+off<=N.P.length&&P.length+off>=N.hs+N.SS.length&&P.every((p,j)=>{const s=N.SS[j+off-N.hs];return s?s.pid===p[0]:T(p[0]);})?off:null;}
+/* por que a viagem não serve (§7.2); vazio = serve */
+function motForaPor(d,o){const r=[];if(d.kd!=='operacao'||d.tp!=='v')return['treino nunca entra na calibração'];
+ if(d.dia<o.desde||d.dia>o.hoje)r.push('fora da janela de '+o.C.dias+' dias');
+ if(!d.lsig)r.push('sem a assinatura do itinerário: gere o pacote do app de novo');else if(d.lsig!==o.sig)r.push('itinerário diferente do vigente');else if(o.off==null)r.push('sequência de pontos diferente da vigente');
+ if((d.dv?.[1]||0)>o.C.desvio)r.push('desvio de '+Math.round(d.dv[1])+' m (limite '+o.C.desvio+' m)');
+ const c=d.km?.[3];if(c==null||c<.9)r.push('GPS em '+(c==null?'—':Math.floor(c*100)+'%')+' do percurso (mínimo 90%)');
+ const i=motDif(Date.parse(d.ini)/1000,timeToMin(d.t0));if(i==null)r.push('sem horário previsto de início');else if(Math.abs(i)>60)r.push('começou '+Math.round(Math.abs(i))+' min '+(i>0?'depois':'antes')+' do previsto (limite 60)');
+ const n=(d.P||[]).length,m=(d.P||[]).filter(motMedido).length;if(!n||m/n<.8)r.push('horário medido em '+m+' de '+motPl(n,'ponto','pontos')+' (mínimo 80%)');
+ return r;}
+/* minutos por trecho: mov = andando, par = parado no ponto anterior, tot = os dois. No 1º ponto, esperar o horário de saída não é embarque: só conta o que passou dele */
+function motTrecho(a,b,primeiro){if(!motMedido(a)||!motMedido(b)||a[5]==null)return null;let par=(a[3]||0)/60;if(primeiro){const x=motDif(a[5],a[4]);if(x!=null)par=Math.min(par,Math.max(0,x));}const mov=(b[2]-a[5])/60;return mov>=0&&mov+par>0&&mov+par<=240?{mov,par,tot:mov+par}:null;}
+/* sugestão por trecho de uma viagem da Base. D = PDMs do resumo mensal, C = configuração */
+function motCal(rt,D,C=motCfg(),hoje=todayIso()){const v=catVerActive(rt);if(!v?.stops?.length)return null;const N=tripNodes(v),P=N.P,L=P.length-1;if(L<1)return null;
+ const o={C,hoje,sig:legSigOf(P),desde:todayIso(new Date(Date.parse(hoje+'T12:00')-C.dias*864e5))},K=legKnown(v,P),w=tripLegMin(v,P,dwellOf(v),null,rt.dir),S=Array.from({length:L},()=>[]),ok=[],fora=[];
+ for(const d of D){if(d.rid!==rt.id)continue;o.off=motEncaixa(d.P||[],N);const por=motForaPor(d,o);if(por.length){fora.push({d,por});continue;}ok.push(d);for(let j=1;j<d.P.length;j++){const x=motTrecho(d.P[j-1],d.P[j],j+o.off===1);if(x)S[j-1+o.off].push(x);}}
+ return{rt,v,P,ok,fora,legs:S.map((X,i)=>{const F=X.length?motSemFora(X):[],n=F.length,med=n?motQt(F.map(x=>x.tot),.5):null,iqr=n?motIqr(F.map(x=>x.tot)):null;
+  return{i,n,fora:X.length-n,med,mov:n?motQt(F.map(x=>x.mov),.5):null,par:n?motQt(F.map(x=>x.par),.5):null,iqr,conf:n?motConf(n,med,iqr,C.nMin):'',manual:K?.[i]?.s==='manual',atual:w[i+1],s:K?.[i]?.s||''};})};}
+const motCalPode=l=>!!l.conf&&!l.manual;
+/* minutos novos dos trechos escolhidos por cima do que está gravado; o manual fica */
+function motCalK(R,ix){const K=(legKnown(R.v,R.P)||R.P.slice(1).map(()=>null)).slice();let n=0;for(const l of R.legs)if(ix.has(l.i)&&motCalPode(l)&&K[l.i]?.s!=='manual'){K[l.i]={m:+l.med.toFixed(1),s:'campo'};n++;}return{K,n};}
+/* rotograma inteiro antes × depois, nas mesmas contas do recálculo limpo (tripFit) */
+function motCalRoto(R,ix){const{rt,v,P}=R,N=tripNodes(v),L=P.length-1,s=timeToMin(tripT0(rt));let e=timeToMin(tripT1(rt));if(s==null||e==null)return null;if(e<s)e+=1440;
+ const{K,n}=motCalK(R,ix),v2={...v};legSet(v2,P,K);const w=tripLegMin(v2,P,dwellOf(v2),null,rt.dir),F=n?tripFit(w,s,e,rt.dir!=='VOLTA',tripLocks(v2,P)):null;
+ return{falta:tripMiss(e-s,w.reduce((a,b)=>a+b,0)),rows:P.map((p,i)=>{const a=N.hs&&i===0?s:N.he&&i===L?e:timeToMin(N.SS[i-N.hs].t),d=!F?a:Math.round(F[i]);return{nm:(N.hs&&i===0)||(N.he&&i===L)?cleanText(p.name)||'Terminal':catPointLabel(p),a,d,x:a==null||d==null?null:((d-a+2160)%1440)-720};})};}
+/* rastro do original: posições com a hora (s) e a velocidade */
+function motRastro(r){try{const g=decodePoly(String(r?.enc||'')),D=String(r?.dt||'').split(','),V=String(r?.vel||'').split(',');let t=+r?.t0||0;return g.map(([lat,lon],i)=>({lat,lon,t:t+=i?Math.max(0,+D[i]||0):0,v:+V[i]||0})).filter(validLL);}catch(e){return[];}}
+
+/* ---------- aba Telemetria (sem nome de motorista: a tela é da linha, não da pessoa) ---------- */
+function motTeleLimpa(){if(MOT.tele&&typeof LY!=='undefined')LY.temp?.clearLayers();MOT.tele=null;}
+const motTreinos=()=>motMeses().flatMap(k=>Object.values(k.doc.t||{})).filter(t=>t.kd==='treino');
+const motNaTela=(d,f)=>(!f.de||d.dia>=f.de)&&(!f.ate||d.dia<=f.ate)&&(!f.lk||d.lk===f.lk)&&(!MOT.td||d.dir===MOT.td);
+function motTeleView(){const f=MOT.f,T=motPdms({de:f.de,ate:f.ate}),L=T.filter(d=>motNaTela(d,f)&&(!f.pre||motEf(d).pre===f.pre)),tr=motTreinos().filter(d=>motNaTela(d,f)).sort((a,b)=>b.ini.localeCompare(a.ini)),
+  U=(A,k,nm)=>[...new Map(A.map(d=>[k(d),nm(d)])).entries()].filter(x=>x[0]).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'pt',{numeric:true})),lin=k=>catLines().find(l=>l.key===k)?.code||k,
+  sel=(k,l,o,todos,cur)=>`<label class="field"><span>${l}</span><select data-mot="tf" data-k="${k}">${motOpt('',todos,cur)}${o.map(([v,t])=>motOpt(v,t,cur)).join('')}</select></label>`;
+ return `<div class="sec"><div class="motflt"><label class="field"><span>De</span><input type="date" data-mot="tf" data-k="de" value="${esc(f.de)}"></label><label class="field"><span>Até</span><input type="date" data-mot="tf" data-k="ate" value="${esc(f.ate)}"></label>
+  ${sel('lk','Linha',U([...T,...motTreinos()],d=>d.lk,d=>d.cod||lin(d.lk)),'Todas',f.lk)}${sel('dir','Sentido',[['IDA','IDA'],['VOLTA','VOLTA']],'Os dois',MOT.td||'')}${sel('pre','Veículo',U(T,d=>motEf(d).pre,d=>motEf(d).pre),'Todos',f.pre)}</div></div>
+ ${MOT.tele?motTeleDet():''}
+ <div class="sec"><h3>Viagens de operação <span class="hint">${L.length}</span></h3>${L.length?`<div class="scn-wrap motscr"><table class="t mott" id="mtLista"><thead><tr><th>Dia</th><th>Horário</th><th>Linha</th><th>Veículo</th><th class="r">No horário</th><th class="r">Maior desvio</th><th class="r">Sem GPS</th><th></th></tr></thead><tbody>${L.slice(0,300).map(d=>{const p=motPont(d);return `<tr${MOT.tele?.id===d.id?' class="rec"':''}><td>${motDt(d.dia)}</td><td>${motHr(d.ini)}–${motHr(d.fim)}<br><span class="muted small">previsto ${esc(d.t0||'—')}–${esc(d.t1||'—')}</span></td><td>${esc(motLinhaTxt(d))}</td><td>${esc(motEf(d).pre||'—')}</td><td class="r">${p.n?p.ok+' de '+p.n:'—'}</td><td class="r">${d.dv?.[0]?Math.round(d.dv[1])+' m':'—'}</td><td class="r">${d.lac?.[0]?d.lac[1]+' min':'—'}</td><td class="r"><button class="sm" data-act="motTeleAbre" data-id="${esc(d.id)}">🗺 Ver no mapa</button></td></tr>`;}).join('')}</tbody></table></div>${L.length>300?'<p class="muted small">Mostrando as 300 mais recentes: use os filtros para ver as outras.</p>':''}`
+  :MOT_LER?'<p class="muted small" role="status">Lendo o período…</p>':emptyBox('route','Nenhuma viagem de operação neste período','Mude as datas ou os filtros. As viagens chegam quando o app do motorista envia o PDM.')}</div>
+ <div class="sec" id="mtTreino"><h3>Treinos (Aprendendo Trajeto) <span class="hint">${tr.length}</span></h3><p class="muted small">Ficam separados: não viram PDM, não entram nos números acima e não calibram horário.</p>${tr.length?motTreinoTbl(tr):'<p class="muted small">Nenhum treino no período.</p>'}</div>`;}
+/* sugestão de “pronto” (§4.5): 90% ou mais em 2 dias diferentes na mesma viagem. O domínio mede o conhecimento da rota, e quem libera é uma pessoa */
+function motTreinoTbl(T){const dias=new Map();for(const t of motTreinos())if(t.dom?.[0]>=90){const k=t.mat+'|'+t.rid;if(!dias.has(k))dias.set(k,new Set());dias.get(k).add(t.dia);}
+ const pc=v=>v==null?'—':Math.round(v)+'%';return `<div class="scn-wrap motscr"><table class="t mott"><thead><tr><th>Dia</th><th>Linha</th><th>Em treino</th><th class="r">Domínio</th><th class="r">Pontos</th><th class="r">Trajeto</th><th class="r">Manobras</th><th>Rever</th></tr></thead><tbody>${T.slice(0,200).map(t=>`<tr><td>${motDt(t.dia)}</td><td>${esc(motLinhaTxt({...t,cod:CAT.routes[t.rid]?.code}))}</td><td>${esc(t.nm||'—')}</td><td class="r">${t.fase==='estudo'?'estudo':t.dom?.[0]==null?'parcial':'<b>'+pc(t.dom[0])+'</b>'}${(dias.get(t.mat+'|'+t.rid)?.size||0)>1?'<br>'+motChip(['Meta alcançada','ok'],'90% ou mais em 2 dias diferentes. Quem libera é uma pessoa'):''}</td><td class="r">${pc(t.dom?.[1])}</td><td class="r">${pc(t.dom?.[2])}</td><td class="r">${pc(t.dom?.[3])}</td><td>${(t.rever||[]).slice(0,6).map(r=>esc(motPtNm(r[0])+(r[1]?' ('+r[1]+')':''))).join('<br>')||'—'}</td></tr>`).join('')}</tbody></table></div>`;}
+/* acompanhamento do Campo da mesma linha, sentido e dia (§9.4); o da própria viagem vem primeiro */
+function motTeleAc(d){return Object.values(CAT.acomps||{}).filter(a=>!acCar(a)&&a.head?.data===d.dia&&(a.head?.sentido==='VOLTA'?'VOLTA':'IDA')===d.dir&&(a.route?.rid===d.rid||(CAT.routes[a.route?.rid]&&lineKey(CAT.routes[a.route.rid])===d.lk))).sort((a,b)=>(b.route?.rid===d.rid)-(a.route?.rid===d.rid))[0]||null;}
+async function motTeleAbre(id){const d=motAcha(id);if(!d)return;const j=await motOriginal(id);if(MOD!=='mot'||MOT.aba!=='tele')return;MOT.tele={id,x:j.dados||{},R:motRastro(j.dados?.rastro)};renderTab();$('panel').scrollTop=0;motTeleMapa(true);}
+function motTeleDet(){const d=motAcha(MOT.tele.id),x=MOT.tele.x;if(!d)return'';const a=motTeleAc(d),us=new Set(),rt=CAT.routes[d.rid],v=rt&&catVerActive(rt),mud=v&&d.lsig&&d.lsig!==legSigOf(tripNodes(v).P),
+  camp=p=>{const s=(a?.stops||[]).find(s=>!us.has(s)&&s.match?.pid===p[0]&&s.inTol);if(!s)return null;us.add(s);return Date.parse(s.at)/1000||null;};
+ return `<div class="sec motd" id="mtDet"><h3>${esc(motLinhaTxt(d))} · ${motDt(d.dia)} · ${motHr(d.ini)} <button class="sm" data-act="motTeleFecha">✕ Fechar</button></h3>
+  <div class="motleg small"><span><i style="background:${dirColor(d.dir)}"></i>Traçado oficial</span><span><i style="background:#f97316"></i>Rastro real</span><span><i style="background:#dc2626"></i>Desvio</span><span><i class="lc"></i>Sem GPS</span><span><i class="pt" style="background:#15803d"></i>Parou</span><span><i class="pt" style="background:#d97706"></i>Passou</span><span><i class="pt" style="background:#b91c1c"></i>Não atendido</span></div>
+  ${!rt?'<div class="note warn small">Esta viagem não está mais na Base: o mapa mostra só o rastro.</div>':mud?'<div class="note warn small">O itinerário mudou desde esta viagem: o traçado oficial no mapa é o de hoje.</div>':''}${MOT.tele.R.length<2?'<div class="note warn small">O original veio sem rastro de GPS.</div>':''}
+  <div class="scn-wrap"><table class="t mott" id="mtPts"><thead><tr><th>Nº</th><th>Ponto</th><th class="r">Previsto</th><th class="r">Real</th><th class="r">Diferença</th>${a?'<th class="r">Campo</th>':''}<th class="r">Parado</th><th class="r">Distância</th><th>Situação</th></tr></thead><tbody>${(d.P||[]).map((p,i)=>{const z=motDif(p[2],p[4]),dm=motN(p[6]??x.P?.[i]?.dm),c=a?camp(p):null;return `<tr><td>${i+1}</td><td>${esc(motPtNm(p[0]))}</td><td class="r">${p[4]==null?'—':hhmm(p[4])}</td><td class="r">${p[2]==null?'—':motHr(new Date(p[2]*1000).toISOString())}</td><td class="r ${z!=null&&Math.abs(z)>5?'warn-t':''}">${z==null?'—':motDifTx(z)}</td>${a?`<td class="r">${c==null?'—':motHr(new Date(c*1000).toISOString())+(p[2]==null?'':'<br><span class="muted small">'+(Math.abs(c-p[2])<60?'igual ao app':motDifTx((c-p[2])/60))+'</span>')}</td>`:''}<td class="r">${p[3]==null?'—':Math.round(p[3])+' s'}</td><td class="r">${dm==null?'—':Math.round(dm)+' m'}</td><td>${motChip([MOT_ST[p[1]]||'—',p[1]==='parou'?'ok':p[1]==='pulado'?'bad':'warn'])}</td></tr>`;}).join('')}</tbody></table></div>
+  ${a?`<p class="small">Acompanhamento do Campo no mesmo dia: a coluna <b>Campo</b> traz o horário anotado por quem auditou. <button class="sm" data-act="motTeleCampo" data-id="${esc(a.id)}">Abrir o acompanhamento</button></p>`:'<p class="muted small">Sem acompanhamento do Campo para esta linha neste dia.</p>'}
+  <p class="small">${d.dv?.[0]?motPl(d.dv[0],'desvio','desvios')+', o maior com '+Math.round(d.dv[1])+' m do traçado e '+nf(d.dv[2])+' km no total':'Nenhum desvio registrado'} · ${d.lac?.[0]?motPl(d.lac[0],'falha de GPS','falhas de GPS')+' ('+d.lac[1]+' min): '+[...new Set((x.lac||[]).map(l=>l?.por==='oculto'?'app em segundo plano':'sinal perdido'))].join(' e '):'GPS sem falhas'} · cobertura ${d.km?.[3]==null?'—':Math.floor(d.km[3]*100)+'%'}</p></div>`;}
+/* mapa: traçado oficial de hoje, rastro por cima, desvios, falhas de GPS e pontos pela situação */
+function motTeleMapa(enq){const t=MOT.tele,d=t&&motAcha(t.id);if(!d||!MAP||!LY.temp)return;LY.temp.clearLayers();const b=L.latLngBounds([]),add=x=>x.addTo(LY.temp),rt=CAT.routes[d.rid],v=rt&&catVerActive(rt),g=v?tripGeom(v):[],R=t.R,x=t.x,ep=s=>Date.parse(s)/1000,c=p=>[p.lat,p.lon];
+ if(g.length>1){add(L.polyline(g,{color:'#fff',weight:9,opacity:.85,interactive:false}));add(L.polyline(g,{color:dirColor(d.dir),weight:6,opacity:.75}).bindTooltip('Traçado oficial'));g.forEach(p=>b.extend(p));}
+ const lac=(x.lac||[]).filter(isMap).map(l=>[ep(l.ini),ep(l.fim),l.por]).filter(l=>l[1]>l[0]),des=(x.desv||[]).filter(isMap).map(l=>[ep(l.ini),ep(l.fim),motN(l.max)]).filter(l=>l[1]>=l[0]);
+ /* o rastro é cortado em cada falha: linha cheia só onde houve GPS */
+ const buraco=(p,q)=>lac.find(l=>p.t<=l[0]+2&&q.t>=l[1]-2),run=[[]];R.forEach((p,i)=>{if(i&&buraco(R[i-1],p))run.push([]);run.at(-1).push(p);b.extend(c(p));});
+ for(const r of run)if(r.length>1)add(L.polyline(r.map(c),{color:'#f97316',weight:4}).bindTooltip('Rastro real (GPS)'));
+ R.forEach((p,i)=>{const l=i&&buraco(R[i-1],p);if(l)add(L.polyline([c(R[i-1]),c(p)],{color:'#334155',weight:3,dashArray:'4 8'}).bindTooltip(esc('Sem GPS por '+Math.max(1,Math.round((l[1]-l[0])/60))+' min · '+(l[2]==='oculto'?'app em segundo plano':'sinal perdido'))));});
+ for(const l of des){const s=R.filter(p=>p.t>=l[0]-1&&p.t<=l[1]+1);if(s.length>1)add(L.polyline(s.map(c),{color:'#dc2626',weight:7,opacity:.9}).bindTooltip(esc('Desvio de até '+Math.round(l[2]||0)+' m')));else if(s.length)add(L.circleMarker(c(s[0]),{radius:9,color:'#dc2626',weight:3,fillOpacity:.2}).bindTooltip('Desvio'));}
+ const cor={parou:'#15803d',passou:'#d97706',pulado:'#b91c1c',sem_gps:'#64748b'};(d.P||[]).forEach((p,i)=>{const q=motTem(CAT.points,p[0])?CAT.points[p[0]]:/^t_/.test(p[0])?(i?v?.end:v?.start):null;if(!validLL(q))return;b.extend(c(q));add(L.circleMarker(c(q),{radius:8,color:'#fff',weight:2,fillColor:cor[p[1]]||cor.sem_gps,fillOpacity:1}).bindTooltip(esc((i+1)+' · '+motPtNm(p[0])+' · '+(MOT_ST[p[1]]||'')+(p[2]==null?'':' '+motHr(new Date(p[2]*1000).toISOString())))));});
+ if(enq&&b.isValid())MAP.fitBounds(b.pad(.08));}
+
+/* ---------- aba Calibrador ---------- */
+/* meses que cobrem a janela e ainda não foram lidos */
+function motCalFalta(){const de=todayIso(new Date(Date.now()-motCfg().dias*864e5)).slice(0,7);return Object.keys(MOT.ver?.meses||{}).filter(ym=>ym>=de&&!MOT.mes[ym]?.doc);}
+const motCalDados=()=>Object.keys(MOT.mes).filter(ym=>MOT.mes[ym]?.doc).flatMap(motParaCalibrar);
+function motCalView(){const C=motCfg(),D=motCalDados(),rt=MOT.cal&&CAT.routes[MOT.cal.rid];if(rt)return motCalDet(rt,D,C);
+ const L=Object.values(CAT.routes).filter(r=>r.status==='vigente'&&D.some(d=>d.rid===r.id)).map(r=>motCal(r,D,C)).filter(Boolean).sort((a,b)=>b.ok.length-a.ok.length||catRouteTitle(a.rt).localeCompare(catRouteTitle(b.rt),'pt',{numeric:true}));
+ return `<div class="sec"><h3>Calibrador Estatístico <span class="hint">últimos ${C.dias} dias · mínimo de ${C.nMin} viagens</span></h3><p class="small">O sistema sugere o tempo de cada trecho pela mediana das viagens reais. Nada muda na Base até uma pessoa conferir e aplicar.</p>
+  ${L.length?`<div class="scn-wrap"><table class="t mott" id="mcLista"><thead><tr><th>Viagem</th><th class="r">Viagens usadas</th><th class="r">Descartadas</th><th class="r">Trechos com sugestão</th><th></th></tr></thead><tbody>${L.map(R=>`<tr><td><b>${esc(catRouteTitle(R.rt))}</b><br><span class="muted small">${esc(tripLabel(R.rt))}</span></td><td class="r">${R.ok.length}</td><td class="r">${R.fora.length}</td><td class="r">${R.legs.filter(motCalPode).length} de ${R.legs.length}</td><td class="r"><button class="sm" data-act="motCalAbre" data-id="${esc(R.rt.id)}">Ver sugestão</button></td></tr>`).join('')}</tbody></table></div>`
+  :MOT_LER||motCalFalta().length?'<p class="muted small" role="status">Lendo as viagens da janela…</p>':emptyBox('spark','Ainda sem viagens para calibrar','A sugestão aparece depois de '+C.nMin+' viagens reais da mesma linha e horário, enviadas pelo app do motorista.')}</div>`;}
+const motCalNo=(R,i)=>{const N=tripNodes(R.v);return(N.hs&&i===0)||(N.he&&i===R.P.length-1)?cleanText(R.P[i].name)||'Terminal':catPointLabel(R.P[i]);};
+const motMin=v=>v==null?'—':nf(v,1);
+function motCalSel(R){if(!MOT.cal.sel)MOT.cal.sel=new Set(R.legs.filter(l=>motCalPode(l)&&l.conf!=='baixa').map(l=>l.i));return MOT.cal.sel;}
+function motCalDet(rt,D,C){const R=motCal(rt,D,C),volta='<button class="sm" data-act="motCalVolta">← Todas as viagens</button>';if(!R)return `<div class="sec">${volta}<p class="small">Esta viagem não tem itinerário vigente.</p></div>`;
+ const sel=motCalSel(R),T=motCalRoto(R,sel),n=motCalK(R,sel).n,ed=can('base')?'':'disabled',OR={manual:'🔒 manual',campo:'campo',router:'roteador'};
+ return `<div class="sec motd"><h3>${esc(catRouteTitle(rt))} · ${esc(tripLabel(rt))} ${volta}</h3><p class="small">${motPl(R.ok.length,'viagem usada','viagens usadas')} · ${motPl(R.fora.length,'descartada','descartadas')} · últimos ${C.dias} dias</p>
+  <div class="scn-wrap"><table class="t mott" id="mcLegs"><thead><tr><th></th><th>De → Para</th><th class="r">Hoje</th><th class="r">Sugerido</th><th class="r">Andando</th><th class="r">Parado</th><th class="r">Viagens</th><th class="r">IQR</th><th>Confiança</th></tr></thead><tbody>${R.legs.map(l=>{const nm=motCalNo(R,l.i)+' → '+motCalNo(R,l.i+1);return `<tr><td><input type="checkbox" data-mot="cf" data-k="${l.i}" ${sel.has(l.i)&&motCalPode(l)?'checked':''} ${motCalPode(l)?ed:'disabled'} aria-label="Aplicar em ${esc(nm)}"></td><td>${esc(nm)}</td><td class="r">${motMin(l.atual)}<br><span class="muted small">${OR[l.s]||'estimado'}</span></td><td class="r">${l.conf?'<b>'+motMin(l.med)+'</b>':'—'}</td><td class="r">${motMin(l.mov)}</td><td class="r">${motMin(l.par)}</td><td class="r">${l.n}${l.fora?`<br><span class="muted small">${l.fora} fora da curva</span>`:''}</td><td class="r">${motMin(l.iqr)}</td><td>${motChip(MOT_CONF[l.conf])}${l.manual?'<br><span class="muted small">trecho manual: fica como está</span>':''}</td></tr>`;}).join('')}</tbody></table></div>
+  <p class="muted small">Minutos. Sugerido = mediana de andando + parado; as medianas separadas podem não somar igual. Confiança baixa não vem marcada.</p></div>
+  ${T?`<div class="sec"><h3>Rotograma: antes × depois</h3>${T.falta?`<div class="note warn small">⚠ Com estes tempos a janela fica curta: ${faltaTxt(T.falta)}. Início e fim não mudam sozinhos; ajuste em Base ativa → Linhas.</div>`:''}<div class="scn-wrap motscr"><table class="t mott" id="mcRoto"><thead><tr><th>Ponto</th><th class="r">Antes</th><th class="r">Depois</th><th class="r">Diferença</th></tr></thead><tbody>${T.rows.map(r=>`<tr><td>${esc(r.nm)}</td><td class="r">${r.a==null?'—':hhmm(r.a)}</td><td class="r"><b>${r.d==null?'—':hhmm(r.d)}</b></td><td class="r">${r.x==null?'—':r.x?(r.x>0?'+':'−')+Math.abs(r.x)+' min':'igual'}</td></tr>`).join('')}</tbody></table></div>${rt.timeMode==='sistema'?'<p class="muted small">Esta viagem usa o horário calculado pelo sistema: os tempos novos valem no próximo recálculo no Planejamento.</p>':''}</div>`:'<div class="note warn small">A viagem não tem início e fim: preencha em Base ativa → Linhas para ver o rotograma.</div>'}
+  <div class="actions"><button class="primary" data-act="motCalAplica" ${n&&T?ed:'disabled'}>Aplicar calibração${n?' ('+motPl(n,'trecho','trechos')+')':''}</button></div>${ed?'<p class="muted small">Para aplicar é preciso a permissão da Base ativa.</p>':''}
+  <div class="sec"><h3>Viagens descartadas <span class="hint">${R.fora.length}</span></h3>${R.fora.length?`<div class="scn-wrap motscr"><table class="t mott" id="mcFora"><thead><tr><th>Dia</th><th>Início</th><th>Motivo</th></tr></thead><tbody>${R.fora.sort((a,b)=>b.d.ini.localeCompare(a.d.ini)).map(o=>`<tr><td>${motDt(o.d.dia)}</td><td>${motHr(o.d.ini)}</td><td>${o.por.map(esc).join('<br>')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Nenhuma: todas serviram.</p>'}</div>`;}
+/* a versão automática vem antes; a conta é refeita depois dela, porque a Base pode ter mudado no meio */
+async function motCalAplica(){const rid=MOT.cal?.rid,sel=new Set(MOT.cal?.sel||[]);if(!can('base')){toast('Seu perfil não muda a Base ativa.','warn');return;}if(!syncWriteGuard('Calibração de horários'))return;
+ if(!await snapTake('antes de calibrar horários',true)){toast('Não consegui guardar a versão automática. Nada foi mudado.','bad',8000);return;}if(!syncWriteGuard('Calibração de horários'))return;
+ const C=motCfg(),rt=CAT.routes[rid],R=rt&&motCal(rt,motCalDados(),C);if(!R)return;const{K,n}=motCalK(R,sel);if(!n){toast('Nenhum trecho marcado para aplicar.','warn');return;}
+ const v=R.v,r1=x=>x==null?null:+x.toFixed(2),nota=motPl(n,'trecho calibrado','trechos calibrados')+' por telemetria ('+motPl(R.ok.length,'viagem','viagens')+', '+C.dias+' dias)';
+ legSet(v,R.P,K);v.tele={at:nowIso(),by:who(),dias:C.dias,legs:R.legs.map(l=>({n:l.n,med:r1(l.med),mov:r1(l.mov),par:r1(l.par),iqr:r1(l.iqr),conf:l.conf}))};
+ /* só os pontos do meio: início, fim e horário de referência da viagem ficam */
+ tripRescale(rt,tripT0(rt),tripT1(rt),null,{fresh:true});if(v.work)v.work.tfix=rt.timeMode==='sistema'?null:tfixOf(rt,v);
+ lineRevAdd(lineOfTrip(rt),'Horários',rt.dir+(rt.time?' '+rt.time:'')+' — tempos: '+nota);catLog('alterar','viagem',rt.id,nota);MOT.cal=null;catChanged({base:true});
+ const f=tripShort(rt);toast('✓ '+nota[0].toUpperCase()+nota.slice(1)+'.'+(f?' ⚠ A janela ficou curta: '+faltaTxt(f)+'.':''),f?'warn':'ok',9000);}
+function motTeleFiltro(q,k,t){if(q==='cf'){t.checked?MOT.cal?.sel?.add(+k):MOT.cal?.sel?.delete(+k);renderTab();return;}if(k==='dir')MOT.td=t.value;else MOT.f[k]=t.value;renderTab();}
+Object.assign(MOT_ACT,{motTeleAbre:el=>motFaz(()=>motTeleAbre(el.dataset.id)),motTeleFecha:()=>{motTeleLimpa();renderTab();},motTeleCampo:el=>{const id=el.dataset.id;setMod('acomp');acompShow(id);},motCalAbre:el=>{MOT.cal={rid:el.dataset.id};renderTab();$('panel').scrollTop=0;},motCalVolta:()=>{MOT.cal=null;renderTab();},motCalAplica:()=>motFaz(motCalAplica)});
 /* ===================== Material de divulgação (módulo “Divulgação”) =====================
  Tudo sai da Base ativa (só viagens VIGENTES de frentes publicadas), nunca do Planejamento:
  · Folheto da linha (A4): horários, pontos com horário previsto, mapa e QR para o portal
@@ -10453,7 +10604,7 @@ const HELP=[
 <li>Trecho travado (campo ou manual) na janela da viagem vale mais que o rotograma: veja “Horários dos pontos no material”.</li>
 <li>Viagem em “⚙ Horários do sistema” (Traçados) não recebe os horários dos pontos do rotograma.</li></ul>`},
 /* ---------------- Motorista (3.11.0) ---------------- */
-{id:'m-frota',m:'mot',t:'Motoristas & Frota: cadastro, PIN, veículos e pacote do app',k:'motorista frota pin cadastro matricula aparelho veiculo prefixo hodometro alerta pacote codigo rsm1 qr liberar linha planilha desbloquear importar modelo csv chapa espelhar manual integracao google sheets erp api data lake sincronizar simular embarque',at:['h:motoristas','h:frota','h:app do motorista','h:linhas liberadas','h:cercas levadas ao motorista','h:dicas de ponto'],go:{mod:'mot',view:'frota'},b:`
+{id:'m-frota',m:'mot',t:'Motoristas & Frota: cadastro, PIN, veículos e pacote do app',k:'parametros raio desvio checklist extintor item extra art calco corrente motorista frota pin cadastro matricula aparelho veiculo prefixo hodometro alerta pacote codigo rsm1 qr liberar linha planilha desbloquear importar modelo csv chapa espelhar manual integracao google sheets erp api data lake sincronizar simular embarque',at:['h:motoristas','h:frota','h:app do motorista','h:linhas liberadas','h:cercas levadas ao motorista','h:dicas de ponto'],go:{mod:'mot',view:'frota'},b:`
 <p>A aba <b>Motorista</b> só aparece para quem entrou com o Google e tem a permissão <b>mot</b> (Configurações → Equipe). O cadastro de motoristas e os PINs são só do <b>administrador</b>.</p>
 <ol><li><b>Ligue</b> o app do motorista nesta unidade e marque as <b>linhas liberadas</b>: pela frente inteira ou linha por linha. Escolha o tipo de linha que sai no PDM (Urbana, Fretamento ou Especial).</li>
 <li>Cadastre os <b>veículos</b> (prefixo, lugares e hodômetro).</li>
@@ -10463,7 +10614,8 @@ const HELP=[
 <ul><li><b>Importar planilha</b> (motoristas e frota): baixe o <b>Modelo (.csv)</b> ou use a planilha do RH ou da manutenção; nomes de coluna como Chapa, Colaborador, Nº Ordem, Tipo do chassi ou Odômetro são entendidos. Na frota, colunas como Status documental não contam como situação do veículo. A prévia mostra novos, atualizados, a inativar, manuais preservados e linhas ignoradas antes de gravar.</li>
 <li><b>Manual × Integração</b>: o que uma pessoa cadastrou ou editou aqui leva o selo <b>Manual</b>, e nenhuma carga altera nem inativa. O que veio de planilha, Google Sheets ou ERP leva o selo <b>Integração</b>; ao editar e salvar, vira Manual.</li>
 <li><b>Espelhar base</b> (desmarcado por padrão) inativa o que veio da integração e não está mais no arquivo. Motorista inativado perde o acesso na hora. Na frota, os alertas abertos ficam e o hodômetro nunca volta para um valor menor.</li>
-<li><b>🔗 Integração externa</b>: escolha Google Sheets ou API do ERP, salve, clique em <b>Simular</b> e só depois em <b>Sincronizar agora</b>. O nome da aba aceita diferença de maiúscula, acento, hífen e espaço; se ela não existir, o aviso lista as abas. O endereço e o token do ERP ficam só nas Propriedades do script e nunca aparecem aqui.</li>
+<li><b>Google Sheets e ERP</b> ficam na aba <b>Sincronização</b>.</li>
+<li><b>⚙ Parâmetros do app e checklist</b>: raio do ponto (30 a 120 m), desvio (50 a 300 m), mínimo de viagens e janela do Calibrador, validade escrita no extintor e itens extras do contrato (ART, calço, corrente). Dá para desligar um item. Mudou algo? Gere o pacote de novo.</li>
 <li><b>Embarque do cenário atual</b>, ao lado de Gerar pacote, mostra os minutos por ponto do cenário aberto. Ele muda os horários estimados: confira antes de gerar.</li>
 <li><b>PIN errado várias vezes</b> trava a matrícula: use <b>Desbloquear</b>. Bloquear, inativar ou gerar outro PIN derruba os aparelhos na hora.</li>
 <li><b>Alertas da frota</b>: cada item “Não satisfatório” do checklist abre um alerta no veículo. O mesmo item repetido não abre outro. Clique em <b>Tratar</b> e escreva o que foi feito.</li>
@@ -10479,7 +10631,45 @@ const HELP=[
 <li><b>Imprimir</b>: o <b>individual</b> sai de dentro do PDM; o <b>consolidado do dia</b>, por motorista ou por frente, sai do botão ao lado da data.</li>
 <li><b>Treino</b> não vira PDM, não entra em KM nem em indicador.</li></ul>
 <p class="small">O PDM tem nome e matrícula: é documento interno. O Estúdio não deixa publicar um PDM no portal, no Folheto nem no Dossiê.</p>
-<p class="small"><b>Telemetria Real × Cadastro</b> e <b>Calibrador Estatístico</b> chegam na Onda 3.</p>`},
+<p class="small">Para ver a viagem no mapa, use a aba <b>Telemetria</b>.</p>`},
+{id:'m-sync',m:'mot',t:'Sincronização: motoristas e frota pelo Google Sheets ou ERP',k:'sincronizacao integracao google sheets erp api data lake pausar retomar simular espelhar historico erro fonte planilha',at:['h:historico recente de sincronizacoes'],go:{mod:'mot',view:'sync'},b:`
+<p>Há um cartão para <b>Motoristas</b> (só o administrador) e outro para <b>Frota</b> (quem edita a Base ativa). O selo diz como está a fonte:</p>
+<ul><li><b>● Sincronizado</b>: a última carga deu certo.</li>
+<li><b>⏸ Pausado</b>: link, aba e espelho ficam salvos e nada roda até alguém clicar em <b>Retomar</b>.</li>
+<li><b>▲ Com erro</b>: a última tentativa falhou. O cartão mostra o motivo e a data, e o cadastro fica como estava.</li>
+<li><b>▲ Não sincronizado</b>: a fonte foi configurada ou mudou, e falta rodar.</li>
+<li><b>○ Manual / Planilha local</b>: sem fonte automática. A carga por arquivo fica em <b>Motoristas & Frota</b> → <b>Importar planilha</b>.</li></ul>
+<ol><li>Abra <b>⚙ Configurar fonte</b>, escolha Google Sheets ou API / ERP e salve.</li>
+<li>Clique em <b>Simular</b>: a prévia não grava nada.</li>
+<li>Clique em <b>Sincronizar agora</b> e confirme os números.</li></ol>
+<ul><li>A planilha do Google precisa estar compartilhada com a conta dona do script (leitor basta). O nome da aba aceita diferença de maiúscula, acento, hífen e espaço; se ela não existir, o aviso lista as abas.</li>
+<li>O endereço e o token do ERP ficam só nas Propriedades do script e nunca aparecem aqui.</li>
+<li>O que uma pessoa cadastrou ou editou (selo <b>Manual</b>) nunca muda numa carga.</li>
+<li>O <b>histórico</b> guarda as últimas 10 cargas. Simulação não entra.</li></ul>`},
+{id:'m-app',m:'mot',t:'App do motorista: turno, viagem, treino e sem internet',k:'app motorista celular tablet turno checklist viagem voz mapa hud tela escura bolso trava movimento treino aprendendo trajeto boletim dominio offline baixar mapa rsm1 pin revogado',at:[],go:{mod:'mot',view:'frota'},b:`
+<ol><li>O motorista abre o app, lê o QR ou cola o código <b>RSM1</b> e entra com a matrícula e o PIN. No primeiro acesso, troca o PIN.</li>
+<li><b>Abrir o turno</b>: prefixo, hodômetro e os 10 itens do checklist. Item <b>N</b> pede observação ou foto e vai para a oficina na hora. Ele não impede a saída.</li>
+<li><b>Escolher a viagem</b>, o jeito da tela (mapa 3D, só a seta ou tela escura) e a voz, e iniciar.</li>
+<li><b>Encerrar</b> parado e informar o hodômetro. O envio sai sozinho.</li></ol>
+<ul><li><b>Com o veículo andando, a tela não aceita toque nenhum.</b> Ela destrava depois de 5 segundos parado de verdade.</li>
+<li><b>Sem internet</b> o app abre e guia. O mapa de fundo só aparece se alguém tocou em <b>Baixar mapa desta rota</b> antes; sem ele ficam o traçado e os pontos. Os envios esperam na fila.</li>
+<li><b>Não apertar o botão de bloquear</b>: com a tela apagada o GPS para. O trecho fica marcado como sem registro, não como desvio.</li>
+<li><b>Aprendendo Trajeto</b>: primeiro o estudo dos pontos, parado; depois a prática sem régua de horário. O <b>Boletim de Domínio</b> (0 a 100%) mede quanto a pessoa conhece a rota, não o jeito de dirigir. A sugestão de pronto é 90% ou mais em 2 dias diferentes; quem libera é uma pessoa.</li>
+<li><b>Acesso revogado</b>: o app apaga linhas, fotos e mapas do aparelho e mantém os envios pendentes, com um botão para exportar.</li></ul>`},
+{id:'m-tele',m:'mot',t:'Telemetria: a viagem real sobre o traçado oficial',k:'telemetria rastro gps traçado tracado desvio falha sinal lacuna ponto pulado previsto real diferenca acompanhamento campo treino dominio',at:['h:viagens de operacao','h:treinos'],go:{mod:'mot',view:'tele'},b:`
+<p>Filtre por período, linha, sentido e veículo e clique em <b>Ver no mapa</b>. O traçado oficial aparece na cor do sentido e o <b>rastro real</b> em laranja, com o desvio em vermelho e a falha de GPS tracejada.</p>
+<ul><li>A tabela mostra, ponto a ponto: previsto, real, diferença, tempo parado, distância e situação.</li>
+<li>Se alguém acompanhou a mesma linha pelo app de Campo no mesmo dia, a coluna <b>Campo</b> mostra o horário anotado ao lado do horário do app.</li>
+<li><b>Falha de GPS</b> é falta de registro: não conta como desvio nem como ponto pulado.</li>
+<li>Os <b>treinos</b> ficam numa seção própria e nunca entram nos números das viagens.</li>
+<li>Esta tela é da linha. Não existe ranking nem nota de motorista.</li></ul>`},
+{id:'m-calib',m:'mot',t:'Calibrador: tempos por trecho a partir das viagens reais',k:'calibrador calibracao mediana iqr quartil outlier confianca alta media baixa trecho manual tempo real rotograma aplicar horario',at:['h:calibrador estatistico','h:rotograma: antes × depois','h:viagens descartadas'],go:{mod:'mot',view:'calib'},b:`
+<p>O Calibrador sugere o tempo de cada trecho pela <b>mediana</b> das viagens reais. Nada muda na Base até uma pessoa conferir e clicar em <b>Aplicar calibração</b>.</p>
+<ul><li><b>Entram</b> só viagens de operação, dentro da janela (30 dias), com o itinerário de hoje, desvio de até 100 m, GPS em 90% ou mais do percurso, início a até 60 min do previsto e horário medido em 80% dos pontos. As que ficam de fora aparecem embaixo <b>com o motivo</b>.</li>
+<li><b>Andando</b> e <b>Parado</b> aparecem separados. O <b>IQR</b> mostra o quanto as viagens variam; o que foge do comum sai da conta.</li>
+<li><b>Confiança</b>: Alta com 15 viagens ou mais, Média com 8 ou mais e Baixa com 5 ou mais, sempre que a variação for pequena. A Baixa não vem marcada.</li>
+<li>Trecho <b>manual</b> nunca é trocado: a sugestão só aparece ao lado.</li>
+<li>Aplicar guarda uma versão automática, registra a revisão da linha e mantém o início e o fim da viagem. Se a janela ficar curta, a tela avisa.</li></ul>`},
 ];
 
 /* ===================== Central de dúvidas =====================
@@ -12839,6 +13029,10 @@ function motPacLe_(S) {
 function motPacote_(d) {
   const A = props_(), S = motSessao_(A, d); if (S.r) return S.r;
   const pac = JSON.parse(A.MOT_PAC || '{}'), r = { ok: true, rev: pac.rev || '', minApp: MOT_MIN }; if (S.novo) { r.token = S.novo.token; r.exp = S.novo.exp; }
+  if (Array.isArray(d.conf)) r.imp = d.conf.slice(0, 8).filter(function (id) {   // 3.12.0 @43: “✓✓ importado” — só os envios da própria matrícula; o resto responde igual a “ainda não”
+    if (typeof id !== 'string' || !MOT_ID_.test(id)) return false; const q = motAcha_(id); if (!q || q.onde !== 'importado') return false;
+    try { return JSON.parse(q.f.getBlob().getDataAsString('UTF-8')).dados.mat === S.mat; } catch (x) { return false; }
+  });
   if (pac.rev && d.rev === pac.rev) { r.igual = true; return json_(r); }
   r.dados = motPacLe_(S); if (!r.dados) r.vazio = true; return json_(r);
 }
@@ -12993,23 +13187,44 @@ function integAplica_(alvo, M, L, espelhar, vistos, agora, por) {
 /* INTEG-FIM */
 function motSyncPode_(u, alvo, grava) { const P = permDe_(u); return alvo === 'motoristas' ? !!P.admin : alvo === 'frota' && (grava ? !!(P.admin || P.base) : !!P.mot); }
 function motSyncLe_(A) { try { return JSON.parse(A.MOT_SYNC_CFG || '{}') || {}; } catch (x) { return {}; } }
-/* relê sob a trava: a configuração de um alvo nunca apaga a do outro */
-function motSyncPoe_(alvo, o) {
+/* relê sob a trava: a configuração de um alvo nunca apaga a do outro. h (3.12.0 @43) = linha do histórico curto: 10 no total, longe do teto de 9 KB da Propriedade */
+function motSyncPoe_(alvo, o, h) {
   const lk = LockService.getScriptLock(); if (!lk.tryLock(15000)) return false;
-  try { const C = motSyncLe_(props_()); C[alvo] = Object.assign({}, C[alvo], o); PropertiesService.getScriptProperties().setProperty('MOT_SYNC_CFG', JSON.stringify(C)); return true; } finally { lk.releaseLock(); }
+  try { const C = motSyncLe_(props_()); C[alvo] = Object.assign({}, C[alvo], o); if (h) C.hist = [h].concat(Array.isArray(C.hist) ? C.hist : []).slice(0, 10); PropertiesService.getScriptProperties().setProperty('MOT_SYNC_CFG', JSON.stringify(C)); return true; } finally { lk.releaseLock(); }
+}
+/* quem executou fica como marca do e-mail: o nome só aparece na leitura, para quem já pode ver a integração */
+function motSyncQuem_(e) { return sha_('sync|' + String(e || '').toLowerCase()).slice(0, 8); }
+/* texto que pode ficar guardado e ir para a tela: sem endereço, sem e-mail e sem nada com cara de chave */
+function motSyncLimpa_(t) { return String(t || '').replace(/https?:\\/\\/\\S+/gi, '(endereço)').replace(/\\S+@\\S+/g, '(e-mail)').replace(/[A-Za-z0-9_.-]{24,}/g, '(…)').slice(0, 160); }
+/* fim de uma carga de verdade: situação do alvo + histórico. Planilha local com fonte automática ligada entra só no histórico (não prova que a fonte funciona) */
+function motSyncFim_(alvo, u, fonte, txt, erro) {
+  const at = new Date().toISOString(), auto = fonte !== 'planilha', e = motSyncLimpa_(erro), x = motSyncLe_(props_())[alvo] || {};
+  const o = e ? { ultOk: false, ultErro: e, ultErroAt: at } : auto || x.tipo !== 'sheets' && x.tipo !== 'api' ? { ultOk: true, ultErro: '', ultErroAt: '', ultAt: at, ultResumo: txt } : {};
+  return motSyncPoe_(alvo, o, { at: at, a: alvo, f: fonte, ok: !e, r: e || txt, q: motSyncQuem_(u.email) });
 }
 function motSyncCfg_(d, u) {
   const grava = d.modo === 'gravar', alvo = String(d.alvo || ''); if ((alvo || grava) && !motSyncPode_(u, alvo, grava)) return negado_('a integração de ' + (alvo === 'frota' ? 'frota' : 'motoristas'));
-  if (grava) {
+  if (d.modo === 'anotar') {   // 3.12.0 @43: a carga da frota por planilha é gravada pelo Estúdio (partes-gravar); aqui entram só os números dela no histórico
+    if (alvo !== 'frota' || !motSyncPode_(u, alvo, true)) return negado_('a integração de frota'); const n = function (k) { return Math.max(0, Math.min(INTEG_MAX_, Math.round(+(d.R || {})[k]) || 0)); };
+    return motSyncFim_(alvo, u, 'planilha', motSyncTxt_({ novos: n('novos'), atualizados: n('atualizados'), inativar: n('inativar'), preservados: n('preservados') })) ? json_({ ok: true }) : motOcupado_();
+  }
+  if (grava && (d.cfg || {}).tipo === undefined && typeof (d.cfg || {}).pausado === 'boolean') {   // 3.12.0 @43: pausar ou retomar não mexe em link, aba nem espelho
+    const x = motSyncLe_(props_())[alvo] || {}; if (x.tipo !== 'sheets' && x.tipo !== 'api') return json_({ ok: false, erro: 'não há fonte automática para pausar' });
+    if (!motSyncPoe_(alvo, { pausado: d.cfg.pausado })) return motOcupado_(); motHist_(u, d.cfg.pausado ? 'integração pausada' : 'integração retomada', alvo);
+  } else if (grava) {
     const c = d.cfg || {}, tipo = ['planilha', 'sheets', 'api'].indexOf(c.tipo) >= 0 ? c.tipo : '', q = /\\/spreadsheets\\/d\\/([\\w-]+)/.exec(String(c.sheetsId || '')), id = q ? q[1] : String(c.sheetsId || '').trim();
     if (!tipo) return json_({ ok: false, erro: 'escolha a fonte: planilha local, Google Sheets ou API' });
     if (id && !/^[\\w-]{20,100}$/.test(id) || (tipo === 'sheets' && !id)) return json_({ ok: false, erro: 'cole o link ou o ID da planilha do Google' });
-    if (!motSyncPoe_(alvo, { tipo: tipo, sheetsId: id, aba: txt80_(c.aba), espelhar: c.espelhar === true })) return motOcupado_();
+    const n = { tipo: tipo, sheetsId: id, aba: txt80_(c.aba), espelhar: c.espelhar === true }, x = motSyncLe_(props_())[alvo] || {}; if (typeof c.pausado === 'boolean') n.pausado = c.pausado;
+    if (tipo !== (x.tipo || 'planilha') || id !== (x.sheetsId || '') || n.aba !== (x.aba || '') || n.espelhar !== !!x.espelhar) { n.cfgAt = new Date().toISOString(); n.ultOk = null; n.ultErro = ''; n.ultErroAt = ''; }   // fonte nova: o erro antigo não vale e falta sincronizar
+    if (!motSyncPoe_(alvo, n)) return motOcupado_();
     motHist_(u, 'integração configurada', alvo + ': ' + tipo + (c.espelhar === true ? ' · espelhar' : ''));
   }
   const A = props_(), C = motSyncLe_(A), o = {};
-  ['motoristas', 'frota'].forEach(function (k) { if (!motSyncPode_(u, k, false)) return; const x = C[k] || {}; o[k] = { tipo: x.tipo || 'planilha', sheetsId: x.sheetsId || '', aba: x.aba || '', espelhar: !!x.espelhar, ultAt: x.ultAt || '', ultResumo: x.ultResumo || '' }; });
-  return json_({ ok: true, cfg: o, apiPronta: { motoristas: !!A.ERP_MOT_URL, frota: !!A.ERP_FROTA_URL } });
+  ['motoristas', 'frota'].forEach(function (k) { if (!motSyncPode_(u, k, false)) return; const x = C[k] || {}; o[k] = { tipo: x.tipo || 'planilha', sheetsId: x.sheetsId || '', aba: x.aba || '', espelhar: !!x.espelhar, ultAt: x.ultAt || '', ultResumo: x.ultResumo || '',
+    pausado: x.pausado === true, ultOk: typeof x.ultOk === 'boolean' ? x.ultOk : x.ultAt && !x.cfgAt ? true : null, ultErro: x.ultErro || '', ultErroAt: x.ultErroAt || '', pend: !!x.cfgAt && typeof x.ultOk !== 'boolean' }; });
+  const H = (Array.isArray(C.hist) ? C.hist : []).filter(function (h) { return h && tem_(o, h.a); }), N = {}; if (H.length) { const U = usrLer_().us || {}; Object.keys(U).forEach(function (e) { N[motSyncQuem_(e)] = U[e].nome || ''; }); }
+  return json_({ ok: true, cfg: o, apiPronta: { motoristas: !!A.ERP_MOT_URL, frota: !!A.ERP_FROTA_URL }, hist: H.map(function (h) { return { at: h.at, alvo: h.a, fonte: h.f, ok: h.ok === true, resumo: h.r || '', por: N[h.q] || '' }; }) });
 }
 /* conectores: devolvem [cabeçalho, linhas…] ou param com um erro que se pode mostrar */
 function motSyncSheets_(c) {
@@ -13047,17 +13262,19 @@ function motSyncRun_(d, u) {
   const alvo = String(d.alvo || ''), sim = d.simular !== false, mot = alvo === 'motoristas'; if (!motSyncPode_(u, alvo, true)) return negado_('sincronizar ' + (alvo === 'frota' ? 'a frota' : 'os motoristas'));
   const A = props_(), c = motSyncLe_(A)[alvo] || {}, agora = new Date().toISOString(); let R = null;
   if (!mot && fmt_(A) !== 2) return json_({ ok: false, erro: 'a base ainda não foi dividida' });
+  if (c.pausado === true && !sim) return json_({ ok: false, pausado: true, erro: 'Sincronização pausada — clique em Retomar antes de sincronizar.' });   // 3.12.0 @43
   try {
     if (c.tipo !== 'sheets' && c.tipo !== 'api') return json_({ ok: false, erro: 'a fonte salva é a planilha local: use “Importar planilha”' });
     const T = c.tipo === 'api' ? motSyncApi_(A, alvo) : motSyncSheets_(c), F = {};
     if (mot) { const fr = (JSON.parse(ptTxt_('catalogo') || '{}').cat || {}).frentes || {}; Object.keys(fr).forEach(function (k) { F[integNm_(k)] = k; F[integNm_((fr[k] || {}).name || k)] = k; }); }
-    const P = integLe_(alvo, T, function (n) { const k = integNm_(n); return tem_(F, k) ? F[k] : ''; }); if (!P.itens.length) return json_({ ok: false, erro: 'nenhuma linha válida na fonte' + (P.erros.length ? ' (' + P.erros[0] + ')' : '') + ' — nada foi gravado', erros: P.erros.slice(0, 100) });
+    const P = integLe_(alvo, T, function (n) { const k = integNm_(n); return tem_(F, k) ? F[k] : ''; }); if (!P.itens.length && !sim) motSyncFim_(alvo, u, c.tipo, '', 'nenhuma linha válida na fonte');
+    if (!P.itens.length) return json_({ ok: false, erro: 'nenhuma linha válida na fonte' + (P.erros.length ? ' (' + P.erros[0] + ')' : '') + ' — nada foi gravado', erros: P.erros.slice(0, 100) });
     const poe = function (o) { R = integAplica_(alvo, mot ? o.m : o.f, P.itens, !!c.espelhar, P.vistos, agora, u.email); return R.novos + R.atualizados + R.inativar > 0; };
     if (sim) poe(mot ? motCadLe_() : motFrotaLe_());
     else if (!(mot ? motCadMuda_(A, u.email, function (o) { motPastas_(); return poe(o); }) : motFrotaMuda_(u.nome, poe))) return motOcupado_();
-    if (!sim) { motSyncPoe_(alvo, { ultAt: agora, ultResumo: motSyncTxt_(R) }); motHist_(u, 'sincronizou ' + alvo + ' (' + c.tipo + ')', motSyncTxt_(R)); }
+    if (!sim) { motSyncFim_(alvo, u, c.tipo, motSyncTxt_(R)); motHist_(u, 'sincronizou ' + alvo + ' (' + c.tipo + ')', motSyncTxt_(R)); }
     return json_(Object.assign({ ok: true, simulado: sim, erros: P.erros.slice(0, 100), ignoradas: P.erros.length }, R));
-  } catch (x) { return json_({ ok: false, erro: x.message }); }
+  } catch (x) { if (!sim) motSyncFim_(alvo, u, c.tipo, '', x.message || 'falha na leitura'); return json_({ ok: false, erro: x.message }); }   // só a situação e o histórico: o cadastro não foi tocado
 }
 /* carga da planilha local (o Estúdio leu o arquivo): mesma regra; nada inválido passa e, com espelho, a lista tem de vir inteira */
 function motCadSync_(d, u) {
@@ -13065,7 +13282,7 @@ function motCadSync_(d, u) {
   const I = L.map(function (i) { i = i || {}; const o = { mat: motMat_(i.mat), nome: txt80_(i.nome) }; if (i.frente !== undefined) o.frente = txt80_(i.frente); if (['ativo', 'bloqueado', 'inativo'].indexOf(i.st) >= 0) o.st = i.st; if (i.extId) o.extId = txt80_(i.extId); return o; });
   const ruim = I.filter(function (i) { return !i.mat || !i.nome; }).length; if (ruim) return json_({ ok: false, erro: ruim + ' linha(s) com matrícula ou nome inválido — nada foi gravado' });
   const o = motCadMuda_(A, u.email, function (o) { motPastas_(); R = integAplica_('motoristas', o.m, I, d.espelhar === true, (Array.isArray(d.vistos) ? d.vistos : []).map(motMat_).filter(String), agora, u.email); return R.novos + R.atualizados + R.inativar > 0; }); if (!o) return motOcupado_();
-  motSyncPoe_('motoristas', { ultAt: agora, ultResumo: motSyncTxt_(R) }); motHist_(u, 'importou planilha de motoristas', motSyncTxt_(R));
+  motSyncFim_('motoristas', u, 'planilha', motSyncTxt_(R)); motHist_(u, 'importou planilha de motoristas', motSyncTxt_(R));
   return json_(Object.assign({ ok: true, n: R.novos + R.atualizados + R.inativar, rev: o.rev }, R));
 }
 /* PIN provisório: devolvido UMA vez, nunca gravado aberto nem em histórico */
@@ -13088,7 +13305,7 @@ function motNomeEm_(txt, nome) {
   for (; i >= 0; i = t.indexOf(' ' + n + ' ', i + 1)) if (!/ (r|rua|av|avenida|tv|travessa|pc|praca|rod|rodovia|al|alameda|estr|estrada|marg|marginal|escola|e m|e e|hospital|ponte|bairro|jardim|vila)( (dr|dra|doutor|doutora|ver|vereador|vereadora|prof|profa|professor|professora|cel|coronel|pe|padre|pres|presidente|gov|governador|dep|deputado|eng|engenheiro|cap|capitao|gen|general|mons|monsenhor|sen|senador))?$/.test(t.slice(0, i))) return true;
   return false;
 }
-function motTextos_(o, out) { if (typeof o === 'string') out.push(o); else if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (['line', 'logo', 'k', 'sig'].indexOf(k) < 0) motTextos_(o[k], out); }); return out; }
+function motTextos_(o, out) { if (typeof o === 'string') out.push(o); else if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (['line', 'logo', 'k', 'sig', 'lsig'].indexOf(k) < 0) motTextos_(o[k], out); }); return out; }
 /* {fotos:{'<L.key>':'<json>'}, pacote:'<json>'} — as fotos podem vir em pedidos separados, antes do pacote */
 function motPacoteGravar_(d, u) {
   const A = props_(), C = motCadLe_(), F = d.fotos && typeof d.fotos === 'object' ? d.fotos : {}, ks = Object.keys(F), ruim = function (e) { return json_({ ok: false, recusado: true, erro: e + ' — nada foi gravado' }); };
